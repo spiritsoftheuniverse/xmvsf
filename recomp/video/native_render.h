@@ -103,7 +103,7 @@ public:
     // (`scrollExtra`: with another set's graphics, which of the maps' tiles are drawn from them, a byte for each four of
     // video RAM)
     void Line(int line, const Layers &layers, const uint8_t *videoRam, const PictureOptions &options, uint32_t *out,
-              const uint8_t *scrollExtra = nullptr) const;
+              const uint8_t *scrollExtra = nullptr, uint8_t *stunOcclusion = nullptr) const;
     // The tiles the game's sources give beyond the board's columns on a line (options.tile asked, as Line asks it)
     void Overrides(int line, const Layers &layers, const uint8_t *videoRam, const PictureOptions &options,
                    std::vector<TileOverride> &out) const;
@@ -137,7 +137,8 @@ private:
     // (a CPS-1's line: Video::RenderLineCps1)
     void LineCps1(int line, const Layers &layers, const uint8_t *videoRam, const PictureOptions &options, uint32_t *out) const;
     void DrawObjects(int rasterLine, const Layers &layers, const PictureOptions &options, int width, uint16_t *pens, uint8_t *priority,
-                     const uint32_t *masks, uint8_t *marks = nullptr, uint8_t *hudInk = nullptr) const;
+                     const uint32_t *masks, uint8_t *marks = nullptr, uint8_t *hudInk = nullptr,
+                     uint8_t *stunOcclusion = nullptr) const;
 
     const uint8_t *m_graphics = nullptr, *m_extraGraphics = nullptr;
     size_t m_graphicsSize = 0, m_extraGraphicsSize = 0;

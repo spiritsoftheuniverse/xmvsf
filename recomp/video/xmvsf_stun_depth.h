@@ -7,7 +7,6 @@ namespace cps2recomp::stun_depth {
 inline constexpr unsigned Width=384, First=43, Last=50, Threshold=5;
 inline constexpr unsigned Size=Width*(Last-First+1);
 inline constexpr bool Object(unsigned priority) { return priority>=Threshold; }
-inline constexpr bool Scroll(uint32_t priorityMask, unsigned coverage) {
-    return ((priorityMask >> (coverage&7u)) & 1u)!=0;
-}
+// Scrolls always sit behind this authored HUD; only visible OBJ ink
+// at priority 5..7 occludes it. No whole-layer priority mask.
 }

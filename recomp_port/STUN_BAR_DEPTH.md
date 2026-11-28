@@ -1,3 +1,12 @@
 # Stun bar priority correction
 
-Original SDL2 source `dev/stable/buildtree/src/burn/drv/capcom/xmvsf_stage87_46_hud_layers.h` explicitly places the meter before priority 5/6/7 sprites. Later 87.122 uses a true fighter opacity mask, not sprite rectangles. Recomp now captures an 8-row native stencil from the primary board raster pass. Scroll occlusion comes from masks[5] before object drawing. Only the winning visible opaque object pen can replace it, using its native OAM priority. A blocked or transparent pen cannot overwrite the stencil. F6 and the classic presentation consume the same mask; F9 remains original native pixels. Missing or unsupported alternate renderer data fails closed. No guest state, original artwork, OAM priorities or Stable changes. The fixed-panel zoom retains the previous support scope; check native tree overlap in the unzoomed 384x224 view first. Local Windows build and visual confirmation pending.
+The original SDL2 rule in xmvsf_stage87_46_hud_layers.h placed the meter
+before priority 5/6/7 sprites. 87.122 kept it above scenery. The first
+SDL3 depth patch mistakenly initialized the stencil from scroll masks[5],
+which could cover the entire HUD (reported in the mall). It also only
+captured the board rasterizer, leaving native-record rendering fully
+occluded. Both are corrected: scroll-only pixels start clear; only actual
+winning opaque object pens at levels 5..7 can block the bar. The exact
+same capture is wired to both primary CPU rasterizers; the panel-free
+zoom pass cannot overwrite it. No changes to OAM, guest RAM or shock.
+Local Windows build and visual confirmation remain pending.

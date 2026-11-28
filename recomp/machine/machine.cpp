@@ -186,8 +186,8 @@ void Machine::RunFrame() {
     }
     video.wide.side = std::clamp(video.wide.side, 0, static_cast<int>(Video::kMaxSide));
     m_pictureWidth = video.Width();
-    // Fail closed for skipped/alternate renderer lines. Only the actual
-    // primary board raster pass may publish an unoccluded pixel.
+    // Fail closed for skipped lines. Either primary CPU rasterizer
+    // may publish the actual visible foreground object stencil.
     if (captureStunDepth && m_pictureWidth==stun_depth::Width)
         m_stunDepth.assign(stun_depth::Size,1u);
     else m_stunDepth.clear();
@@ -299,13 +299,15 @@ void Machine::RunLine() {
         // (--video native: the line drawn from the game's side's records, with no model of the board's video chips; but
         // before the game's first object list, and for a tool that probes the layers: video.cpp)
         auto draw = [&](uint32_t *to) {
-            if (!(nativeVideo.drawsPicture && !video.layerProbe && nativeVideo.DrawLine(row, to, video.Options()))) {
-                // Do not capture the second, panel-free zoom pass, which
-                // has different object visibility from the displayed frame.
+            // Both CPU rasterizers must publish the same primary-picture
+            // occlusion; never take it from the panel-free second pass.
+            uint8_t *depth=nullptr;
+            if (to==out && m_stunDepth.size()==stun_depth::Size &&
+                row>=int(stun_depth::First) && row<=int(stun_depth::Last))
+                depth=m_stunDepth.data()+(row-stun_depth::First)*stun_depth::Width;
+            if (!(nativeVideo.drawsPicture && !video.layerProbe && nativeVideo.DrawLine(row, to, video.Options(), depth))) {
                 auto *previous = video.captureStunOcclusion;
-                if (to==out && m_stunDepth.size()==stun_depth::Size &&
-                    row>=int(stun_depth::First) && row<=int(stun_depth::Last))
-                    video.captureStunOcclusion=m_stunDepth.data()+(row-stun_depth::First)*stun_depth::Width;
+                video.captureStunOcclusion=depth;
                 video.RenderLine(row, to);
                 video.captureStunOcclusion=previous;
             }

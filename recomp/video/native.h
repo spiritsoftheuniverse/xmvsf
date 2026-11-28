@@ -36,7 +36,8 @@ public:
     bool drawsPicture = false;
     // A line of the picture drawn from the game's side's records (its registers as they are now, its list, its palette;
     // the game's video RAM): false, and nothing drawn, before the game's first object list
-    bool DrawLine(int line, uint32_t *out, const native_video::PictureOptions &options) const;
+    bool DrawLine(int line, uint32_t *out, const native_video::PictureOptions &options,
+                  uint8_t *stunOcclusion = nullptr) const;
     bool Active() const {
         return checking || recording;
     }

@@ -20,7 +20,7 @@ int main() {
     assert(picture[45*384+61]!=0x123456); assert(picture[0]==0x123456);
     using namespace cps2recomp::stun_depth;
     static_assert(!Object(4) && Object(5) && Object(6) && Object(7));
-    static_assert(Scroll(0xAA,1) && !Scroll(0xAA,2));
+    // Scroll-only scenery is always a clear stencil, as below.
     std::vector<uint8_t> depth(Size,0u);
     depth[(45-First)*Width+61]=1;
     std::fill(picture.begin(),picture.end(),0x123456u);

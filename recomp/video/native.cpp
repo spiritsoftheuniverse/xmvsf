@@ -435,12 +435,13 @@ void NativeVideo::FrameEnd() {
     }
 }
 
-bool NativeVideo::DrawLine(int line, uint32_t *out, const native_video::PictureOptions &options) const {
+bool NativeVideo::DrawLine(int line, uint32_t *out, const native_video::PictureOptions &options,
+                           uint8_t *stunOcclusion) const {
     if (m_bank < 0) {
         return false;
     }
     m_raster.Line(line, native_video::DecodeLayers(m_cpsA, m_cpsB, m_objectRegs, layerControl, cps1Masks), videoRam, options, out,
-                  scrollFromExtra);
+                  scrollFromExtra, stunOcclusion);
     return true;
 }
 

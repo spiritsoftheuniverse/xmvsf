@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Tommy McLeroy. Part of cps2recomp.
 
 #include "native_render.h"
+#include "xmvsf_stun_depth.h"
 #include "dummy_selector_sources.h" // 87.495 exact paired dummy selector sources
 #include "../port/xmvsf_source_identity.h" // 87.490 native OAM wall exemption
 #include "../port/xmvsf_vs_handoff.h" // 87.482: shared original FBNeo HUD shock
@@ -281,7 +282,7 @@ void Raster::Overrides(int line, const Layers &layers, const uint8_t *videoRam, 
 // The objects' tiles, front to back: a pixel once an object's stays the front one's; whether it shows over the scroll
 // screens' pens there is by its level (masks)
 void Raster::DrawObjects(int rasterLine, const Layers &layers, const PictureOptions &options, int width, uint16_t *pens, uint8_t *priority,
-                         const uint32_t *masks, uint8_t *marks, uint8_t *hudInk) const {
+                         const uint32_t *masks, uint8_t *marks, uint8_t *hudInk, uint8_t *stunOcclusion) const {
     const int xOffset = 64 - layers.xOffset, yOffset = 16 - layers.yOffset;
     for (const ObjectTile &t : m_tiles) {
         if (t.hidden || (options.hideObject && options.hideObject(t.entryTile, t.attributes))) {
@@ -367,6 +368,7 @@ void Raster::DrawObjects(int rasterLine, const Layers &layers, const PictureOpti
                     continue;
                 if (shown) {
                     pens[px] = static_cast<uint16_t>(t.colour + pen);
+                    if (stunOcclusion) stunOcclusion[px]=stun_depth::Object(t.level);
                     // 87.492: report only an OAM pixel that actually
                     // survived alpha, priority, native HUD concealment.
                     // OAM entry identity survives 16px tile expansion.
@@ -501,7 +503,7 @@ void Raster::LineCps1(int line, const Layers &layers, const uint8_t *videoRam, c
 }
 
 void Raster::Line(int line, const Layers &layers, const uint8_t *videoRam, const PictureOptions &options, uint32_t *out,
-                  const uint8_t *scrollExtra) const {
+                  const uint8_t *scrollExtra, uint8_t *stunOcclusion) const {
     if (m_cps1) {
         LineCps1(line, layers, videoRam, options, out);
         return;
@@ -596,9 +598,10 @@ void Raster::Line(int line, const Layers &layers, const uint8_t *videoRam, const
         memset(marks, 0, sizeof(marks));
     }
     uint8_t hudInk[kMaxWidth] = {};
+    if (stunOcclusion) memset(stunOcclusion,0,width);
     if (options.layerMask & 1) {
         DrawObjects(rasterLine, layers, options, width, pens, priority, masks,
-                    marking ? marks : nullptr, hudInk);
+                    marking ? marks : nullptr, hudInk, stunOcclusion);
     }
     for (int x = 0; x < width; x++) {
         out[x] = m_colours[pens[x]];

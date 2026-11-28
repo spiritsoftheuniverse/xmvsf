@@ -895,13 +895,11 @@ void Video::RenderLineAs(int line, uint32_t *out) {
         memset(marks, 0, sizeof(marks));
     }
     uint8_t hudInk[kMaxWidth] = {};
-    if (captureStunOcclusion) {
-        // Scroll priority is still available here, before DrawObjects changes
-        // priority[] to its claimed-object sentinel 31. Keep the exact scroll
-        // mask, then replace only on a genuinely visible, nontransparent OBJ pen.
-        for (int x=0;x<width;++x)
-            captureStunOcclusion[x]=stun_depth::Scroll(masks[stun_depth::Threshold],priority[x]);
-    }
+    // The meter is HUD over the scroll scenery, not a virtual priority-5
+    // object tested against scroll masks. Only visible foreground OBJ ink
+    // may occlude it. Scroll coverage alone never hides the meter.
+    if (captureStunOcclusion)
+        memset(captureStunOcclusion,0,width);
     if (layerMask & 1) {
         DrawObjects<kWide>(rasterLine, pens, priority, masks,
                            marking ? marks : nullptr, hudInk);
