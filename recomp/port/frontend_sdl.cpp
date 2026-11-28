@@ -1336,6 +1336,9 @@ int RunWindowed(Port &port) {
         if (port.machine)
             port.machine->video.EnableInkInspection(
                 homeEnabled && graphicsInspector.Active());
+        // Capture the primary raster pass even on the transition into combat.
+        // Do not rely on F9 or recalculate object bounds after the frame.
+        if (port.machine) port.machine->captureStunDepth=stunEnabled;
         const bool ran = port.Tick();
         stunBar.Observe(port.machine->ram,static_cast<std::uint64_t>(port.machine->frame),
                         stunEnabled && !cps2recomp::model::On());
@@ -1425,9 +1428,9 @@ int RunWindowed(Port &port) {
             // width and 224 rows. F12 continues to use Port::Screenshot().
             std::vector<uint32_t> nativeGamePixels;
             port.Shown(nativeGamePixels);
-            if (!graphicsInspector.Active())
+            if (!graphicsInspector.Active() && port.machine->StunDepth())
                 stunBar.Paint(nativeGamePixels.data(),nativeGamePixels.size(),port.ShownWidth(),
-                              Video::kHeight,stunShockStep());
+                              Video::kHeight,stunShockStep(),port.machine->StunDepth());
             if (graphicsInspector.Active() && homeEnabled) {
                 graphicsInspector.Paint(nativeGamePixels, port.ShownWidth(),
                     Video::kHeight, graphicsSnapshot, port.machine->frame);
@@ -1607,12 +1610,12 @@ int RunWindowed(Port &port) {
             presenter.Show(upright.data(), Video::kHeight, port.ShownWidth(), where, nullptr);
         } else if (!drawn) {
             const bool isZoomed = port.Windowed(shown, zoomed);
-            if (!graphicsInspector.Active() && !zoomed.columns) {
+            if (!graphicsInspector.Active() && !zoomed.columns && port.machine->StunDepth()) {
                 if (!isZoomed)
-                    stunBar.Paint(shown.data(),shown.size(),port.ShownWidth(),Video::kHeight,stunShockStep());
+                    stunBar.Paint(shown.data(),shown.size(),port.ShownWidth(),Video::kHeight,stunShockStep(),port.machine->StunDepth());
                 else if (zoomed.panel && port.ShownWidth()==384 && shown.size()>=2*xmvsf_stun::kPixels)
                     stunBar.Paint(shown.data()+xmvsf_stun::kPixels,shown.size()-xmvsf_stun::kPixels,
-                                  port.ShownWidth(),Video::kHeight,stunShockStep());
+                                  port.ShownWidth(),Video::kHeight,stunShockStep(),port.machine->StunDepth());
             }
             if (graphicsInspector.Active() && homeEnabled)
                 graphicsInspector.Paint(shown, port.ShownWidth(), Video::kHeight,

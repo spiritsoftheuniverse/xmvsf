@@ -16,6 +16,7 @@
 #include "../sound/qsound.h"
 #include "../sound/z80.h"
 #include "../video/video.h"
+#include "../video/xmvsf_stun_depth.h"
 #include "cps1_sound.h"
 #include "eeprom.h"
 #include "m68k.h"
@@ -130,6 +131,11 @@ public:
     }
     const uint8_t *PanelPixels() const {
         return m_panelDrawn ? m_panelPixels.data() : nullptr;
+    }
+    // Presentation-only native depth capture, restricted to the stun strip.
+    bool captureStunDepth = false;
+    const uint8_t *StunDepth() const {
+        return captureStunDepth && m_stunDepth.size()==stun_depth::Size ? m_stunDepth.data() : nullptr;
     }
     // Sound made and not yet taken: left and right samples at QSound::kSampleRate
     std::vector<int16_t> audio;
@@ -290,6 +296,7 @@ private:
         }
     }
     std::vector<uint32_t> m_picture;
+    std::vector<uint8_t> m_stunDepth; // one byte per pixel in HUD strip; never saved
     std::vector<uint32_t> m_unpanelled; // (Unpanelled, PanelPixels)
     std::vector<uint8_t> m_panelPixels;
     bool m_panelDrawing = false, m_panelDrawn = false;

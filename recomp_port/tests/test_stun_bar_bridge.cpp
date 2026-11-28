@@ -18,6 +18,19 @@ int main() {
     assert(!m.Paint(picture.data(),picture.size(),384,224,0));
     assert(m.Paint(picture.data(),picture.size(),384,224,30));
     assert(picture[45*384+61]!=0x123456); assert(picture[0]==0x123456);
+    using namespace cps2recomp::stun_depth;
+    static_assert(!Object(4) && Object(5) && Object(6) && Object(7));
+    static_assert(Scroll(0xAA,1) && !Scroll(0xAA,2));
+    std::vector<uint8_t> depth(Size,0u);
+    depth[(45-First)*Width+61]=1;
+    std::fill(picture.begin(),picture.end(),0x123456u);
+    assert(m.Paint(picture.data(),picture.size(),384,224,30,depth.data()));
+    assert(picture[45*384+61]==0x123456u); // foreground tree ink
+    assert(picture[45*384+62]!=0x123456u); // transparent gap beside it
+    std::fill(depth.begin(),depth.end(),1u);
+    std::fill(picture.begin(),picture.end(),0x123456u);
+    m.Paint(picture.data(),picture.size(),384,224,30,depth.data());
+    for(auto px:picture) assert(px==0x123456u);
     ram[0x5000]=8; ram[0x4053]=0; ram[0x40B9]=50;
     ram[0x4453]=0x24; ram[0x44B9]=60;
     m.Observe(ram,2,true); assert(m.Reading(0).total==50); assert(m.Reading(1).total==60);

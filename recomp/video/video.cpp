@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Tommy McLeroy. Part of cps2recomp.
 
 #include "video.h"
+#include "xmvsf_stun_depth.h"
 #include "dummy_selector_sources.h" // 87.495 source-exact Training P2 selectors
 #include "../port/xmvsf_source_identity.h" // 87.490 native OAM wall exemption
 #include "../port/xmvsf_vs_handoff.h" // 87.482: original FBNeo 120+30 HUD shock
@@ -575,6 +576,8 @@ void Video::DrawObjects(int rasterLine, uint16_t *pens, uint8_t *priority, const
                             continue;
                         if (shown) {
                             pens[px] = static_cast<uint16_t>(colour + pen);
+                            if (captureStunOcclusion)
+                                captureStunOcclusion[px] = stun_depth::Object(level);
                             if (m_inkReady)
                                 RecordInk(static_cast<unsigned>(i / 4),
                                           px, rasterLine - kFirstLine);
@@ -892,6 +895,13 @@ void Video::RenderLineAs(int line, uint32_t *out) {
         memset(marks, 0, sizeof(marks));
     }
     uint8_t hudInk[kMaxWidth] = {};
+    if (captureStunOcclusion) {
+        // Scroll priority is still available here, before DrawObjects changes
+        // priority[] to its claimed-object sentinel 31. Keep the exact scroll
+        // mask, then replace only on a genuinely visible, nontransparent OBJ pen.
+        for (int x=0;x<width;++x)
+            captureStunOcclusion[x]=stun_depth::Scroll(masks[stun_depth::Threshold],priority[x]);
+    }
     if (layerMask & 1) {
         DrawObjects<kWide>(rasterLine, pens, priority, masks,
                            marking ? marks : nullptr, hudInk);

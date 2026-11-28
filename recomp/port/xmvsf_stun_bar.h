@@ -4,6 +4,7 @@
 #pragma once
 #include "../../dev/stable/buildtree/src/burn/drv/capcom/xmvsf_stage87_33_dizzy_hud.h"
 #include "../../dev/stable/buildtree/src/burn/drv/capcom/xmvsf_stage87_392_hud_shock.h"
+#include "../video/xmvsf_stun_depth.h"
 #include <array>
 #include <cstdint>
 #include <vector>
@@ -123,7 +124,7 @@ public:
     // Draw on the presentation copy only. Do not change machine.Picture(),
     // guest RAM, replay hashes, or the renderer's native pixel ownership.
     bool Paint(uint32_t* dst, std::size_t count, unsigned width, unsigned height,
-               unsigned shockStep) {
+               unsigned shockStep, const uint8_t* occlusion=nullptr) {
         if (!active_ || !dst || width!=kWidth || height!=kHeight ||
             count<kPixels || shockStep==0) return false;
         std::fill(overlay_.begin()+kFirstRow*kWidth,
@@ -136,6 +137,7 @@ public:
             uint32_t pixel=overlay_[n];
             const unsigned alpha=pixel>>24;
             if (!alpha || !XM87392::visible(x,y,shockStep)) continue;
+            if (occlusion && occlusion[(y-kFirstRow)*kWidth+x]) continue;
             if (shockStep<XM87392::RevealFrames) {
                 // Legacy shock takes RRGGBB, while recomp stores BBGGRR.
                 const uint32_t rgb=((pixel&255u)<<16)|(pixel&0xFF00u)|((pixel>>16)&255u);

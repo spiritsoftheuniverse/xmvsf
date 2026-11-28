@@ -140,6 +140,8 @@ public:
     bool markObjects = false;
     // Palette Studio's optional scanline output: native object pen, or 0xFFFF.
     uint16_t *captureObjectPens = nullptr;
+    // Optional per-scanline output: 1 if actual visible native ink is in front of the stun meter.
+    uint8_t *captureStunOcclusion = nullptr;
     // ... and the pixels of these scroll screens too (layerMask's bits; 0: none): a game whose panel is a scroll
     // screen, not objects, has it laid over the other picture with its fighters
     unsigned markLayers = 0;

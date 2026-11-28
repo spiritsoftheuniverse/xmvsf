@@ -1,0 +1,13 @@
+// Read-only CPS2 HUD occlusion. Legacy 87.46 draws the stun meter before
+// priority 5/6/7 objects. Source: xmvsf_stage87_46_hud_layers.h.
+// Not serialized; no new game pixels or OAM are written.
+#pragma once
+#include <cstdint>
+namespace cps2recomp::stun_depth {
+inline constexpr unsigned Width=384, First=43, Last=50, Threshold=5;
+inline constexpr unsigned Size=Width*(Last-First+1);
+inline constexpr bool Object(unsigned priority) { return priority>=Threshold; }
+inline constexpr bool Scroll(uint32_t priorityMask, unsigned coverage) {
+    return ((priorityMask >> (coverage&7u)) & 1u)!=0;
+}
+}
