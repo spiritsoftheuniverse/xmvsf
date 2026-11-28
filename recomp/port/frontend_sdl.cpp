@@ -8,6 +8,8 @@
 #include "xmvsf_home.h" // XMVSF_RECOMP_HOME_87_435
 #include "xmvsf_menu_audio.h" // XMVSF_RECOMP_HOME_87_437
 #include "xmvsf_versus_audio.h" // 87.482: FBNeo native VS timing and one-shot song
+#include "xmvsf_stun_bar.h" // 87.526: verified native resistance, original stun artwork
+#include "../model/model.h"
 #include "xmvsf_window.h"
 #include "xmvsf_menu_textures.h" // XMVSF_RECOMP_MENU_TEXTURES_87_441
 #include "xmvsf_stage_picker.h" // XMVSF_RECOMP_STAGES_87_455
@@ -437,6 +439,20 @@ int RunWindowed(Port &port) {
     const bool homeEnabled = !std::strcmp(GAME_ID, "xmvsf") && port.opt.frames == 0 && !port.net &&
                              MultiGame().empty() && std::getenv("XMVSF_RECOMP_HOME_OFF") == nullptr;
     xmvsf_home::Menu home(homeEnabled);
+    const bool stunEnabled = homeEnabled &&
+        !(std::getenv("XM8733_DIZZY_BAR") && std::strcmp(std::getenv("XM8733_DIZZY_BAR"),"0")==0);
+    const auto stunArt = stunEnabled ? xmvsf_home::LoadPng("stunbar_base.png") : xmvsf_home::Image{};
+    const XM8733::BarArt stunBase{reinterpret_cast<const unsigned char*>(stunArt.pixels.data()),
+        stunArt.width,stunArt.height,stunArt.width*4};
+    xmvsf_stun::Meter stunBar;
+    stunBar.Configure(port.roms.program,stunBase,stunEnabled,
+                      std::getenv("XMVSF_STUN_TRACE")!=nullptr);
+    const auto stunShockStep = [&]() -> unsigned {
+        const auto &video=port.machine->video;
+        return video.hudShock ? xmvsf_vs::HudStep(
+            static_cast<unsigned>(xmvsf_vs::HudObjectPhase(video.hudShockPhase,video.hudShockGameStep)),
+            video.hudShockFrame) : XM87392::RevealFrames;
+    };
     xmvsf_home::MenuAudio homeAudio(homeEnabled);
     xmvsf_home::VersusAudio versusAudio;
     xmvsf_home::GraphicsInspector graphicsInspector; // display-copy only
@@ -1214,7 +1230,7 @@ int RunWindowed(Port &port) {
         }
 
         homeAudio.Step(home.Visible() || options.Active()); // XMVSF_RECOMP_OPTIONS_87_442
-        if (home.Visible()) versusAudio.Stop();
+        if (home.Visible()) { versusAudio.Stop(); stunBar.Reset(); }
         if (options.Active()) { // XMVSF_RECOMP_OPTIONS_87_442: three native tabs
             if (presenter.Renderer()) {
                 presenter.UseClassicMenuCanvas(true);
@@ -1321,6 +1337,8 @@ int RunWindowed(Port &port) {
             port.machine->video.EnableInkInspection(
                 homeEnabled && graphicsInspector.Active());
         const bool ran = port.Tick();
+        stunBar.Observe(port.machine->ram,static_cast<std::uint64_t>(port.machine->frame),
+                        stunEnabled && !cps2recomp::model::On());
         // 87.498: only the real FF5104=0004 chooser is replaced visually.
         // Never mask the ROM's VS, stage announcement or combat frames.
         const bool customChoosing = homeEnabled && port.machine &&
@@ -1407,6 +1425,9 @@ int RunWindowed(Port &port) {
             // width and 224 rows. F12 continues to use Port::Screenshot().
             std::vector<uint32_t> nativeGamePixels;
             port.Shown(nativeGamePixels);
+            if (!graphicsInspector.Active())
+                stunBar.Paint(nativeGamePixels.data(),nativeGamePixels.size(),port.ShownWidth(),
+                              Video::kHeight,stunShockStep());
             if (graphicsInspector.Active() && homeEnabled) {
                 graphicsInspector.Paint(nativeGamePixels, port.ShownWidth(),
                     Video::kHeight, graphicsSnapshot, port.machine->frame);
@@ -1544,6 +1565,7 @@ int RunWindowed(Port &port) {
             }
         }
         if (!drawn && !graphicsInspector.Active() && port.gpuWanted &&
+            !(stunBar.Active() && port.ShownWidth()==384) &&
             presenter.UsesGpu() && !presenter.Shaded() &&
             !turned && !port.FramedColumns()) {
             if (port.gpuPicture.Device() != presenter.Device()) {
@@ -1585,6 +1607,13 @@ int RunWindowed(Port &port) {
             presenter.Show(upright.data(), Video::kHeight, port.ShownWidth(), where, nullptr);
         } else if (!drawn) {
             const bool isZoomed = port.Windowed(shown, zoomed);
+            if (!graphicsInspector.Active() && !zoomed.columns) {
+                if (!isZoomed)
+                    stunBar.Paint(shown.data(),shown.size(),port.ShownWidth(),Video::kHeight,stunShockStep());
+                else if (zoomed.panel && port.ShownWidth()==384 && shown.size()>=2*xmvsf_stun::kPixels)
+                    stunBar.Paint(shown.data()+xmvsf_stun::kPixels,shown.size()-xmvsf_stun::kPixels,
+                                  port.ShownWidth(),Video::kHeight,stunShockStep());
+            }
             if (graphicsInspector.Active() && homeEnabled)
                 graphicsInspector.Paint(shown, port.ShownWidth(), Video::kHeight,
                                         graphicsSnapshot, port.machine->frame);
