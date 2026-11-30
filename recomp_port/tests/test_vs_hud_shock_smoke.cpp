@@ -71,10 +71,20 @@ int main() {
     assert(!ReplacedHudSource(8, 7, 2, 0x20000, 144, 20, 4, 5));
     assert(!ReplacedHudSource(8, 7, 10, 0x3f6d0, 100, 7, 2, 2));
     assert(!ReplacedHudSource(0, 7, 2, 0x159B5, 144, 20, 1, 1));
+    using namespace cps2recomp::stun_depth;
     for(unsigned priority=0;priority<8;++priority) {
-        assert(cps2recomp::stun_depth::Object(priority,true));
-        assert(cps2recomp::stun_depth::Object(priority)==(priority>=5));
+        assert(ActorObject(priority,0x0c,false));
+        assert(ActorObject(priority,0x17,false));
+        assert(!ActorObject(priority,0x1a,true));
+        assert(!ActorObject(priority,0x18,true));
+        assert(Object(priority)==(priority>=5));
     }
+    assert(Scenery(7,0x1c60a,0x18,true));
+    assert(Scenery(7,109000,25,false));
+    assert(Scenery(7,0x20000,0x1a,false));
+    assert(!Scenery(7,0x20000,0x0c,false));
+    assert(!ActorObject(7,0x18,Scenery(7,0x1c60a,0x18,true)));
+    assert(ActorObject(7,0x18,false));
     state.Observe(8, 7, 7, 0x0a, 1140, true);
     assert(!CombatHud().firstInkSeen && !clock.primed);
     state.Observe(4, 2, 2, 2, 1200, true);
