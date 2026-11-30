@@ -9,6 +9,7 @@
 #include "xmvsf_frame_pane.h"
 #include "xmvsf_replay.h"
 #include "xmvsf_character_select_rewrite.h"
+#include "xmvsf_selection_palette.h"
 #include "xmvsf_home.h" // XMVSF_RECOMP_HOME_87_435
 #include "xmvsf_menu_audio.h" // XMVSF_RECOMP_HOME_87_437
 #include "xmvsf_versus_audio.h" // 87.482: FBNeo native VS timing and one-shot song
@@ -477,6 +478,10 @@ int RunWindowed(Port &port) {
     bool musicSilent = false;
 
     // XMVSF_RECOMP_HOME_87_435: our native front end is off for headless/automation runs.
+    if(homeEnabled){
+        const bool ok=xmvsf_select_palette::Current().Load(port.opt.settingsPath);
+        std::fprintf(stderr,"XMVSF SELECT_PALETTES %s\n",ok?"READY":"catalog missing or invalid; run Palette Studio Save All");
+    }
     xmvsf_home::Menu home(homeEnabled);
     xmvsf_home::TrainingMenu trainingMenu;
     bool trainingCoinHeld=false;
@@ -1306,7 +1311,7 @@ int RunWindowed(Port &port) {
                 }
                 constexpr uint16_t directions=kLeft|kRight|kUp|kDown;
                 constexpr uint16_t selectMask=directions|kPunch1|kPunch2|kPunch3|kKick1|kKick2|kKick3;
-                uint16_t ui=pads[p]&(directions|kKick1|kKick2);
+                uint16_t ui=pads[p]&(directions|kKick1|kKick2|kPunch1|kPunch2);
                 if(auto* gp=owners.Gamepad(p)){
                     const int x=SDL_GetGamepadAxis(gp,SDL_GAMEPAD_AXIS_LEFTX);
                     const int y=SDL_GetGamepadAxis(gp,SDL_GAMEPAD_AXIS_LEFTY);
@@ -1316,6 +1321,8 @@ int RunWindowed(Port &port) {
                     if(y>kDead||SDL_GetGamepadButton(gp,SDL_GAMEPAD_BUTTON_DPAD_DOWN))ui|=kDown;
                     if(SDL_GetGamepadButton(gp,SDL_GAMEPAD_BUTTON_SOUTH))ui|=kKick1;
                     if(SDL_GetGamepadButton(gp,SDL_GAMEPAD_BUTTON_EAST))ui|=kKick2;
+                    if(SDL_GetGamepadButton(gp,SDL_GAMEPAD_BUTTON_WEST))ui|=kPunch1;
+                    if(SDL_GetGamepadButton(gp,SDL_GAMEPAD_BUTTON_NORTH))ui|=kPunch2;
                 }else if(auto* js=owners.RawJoystick(p)){
                     const int x=SDL_GetNumJoystickAxes(js)>0?SDL_GetJoystickAxis(js,0):0;
                     const int y=SDL_GetNumJoystickAxes(js)>1?SDL_GetJoystickAxis(js,1):0;
@@ -1326,11 +1333,13 @@ int RunWindowed(Port &port) {
                     if(y>9000||(hat&SDL_HAT_DOWN))ui|=kDown;
                     if(SDL_GetNumJoystickButtons(js)>0&&SDL_GetJoystickButton(js,0))ui|=kKick1;
                     if(SDL_GetNumJoystickButtons(js)>1&&SDL_GetJoystickButton(js,1))ui|=kKick2;
+                    if(SDL_GetNumJoystickButtons(js)>2&&SDL_GetJoystickButton(js,2))ui|=kPunch1;
+                    if(SDL_GetNumJoystickButtons(js)>3&&SDL_GetJoystickButton(js,3))ui|=kPunch2;
                 }
                 if(!versusSelectReady[p]){
                     // Keep held directions live; do not let a held menu
                     // confirmation become an accidental first character.
-                    versusSelectLatch[p]=ui&(kKick1|kKick2);
+                    versusSelectLatch[p]=ui&(kKick1|kKick2|kPunch1|kPunch2);
                     versusSelectReady[p]=true;
                 }
                 versusSelectLatch[p]&=ui;
