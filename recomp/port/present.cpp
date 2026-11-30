@@ -372,12 +372,19 @@ void Presenter::DrawF10Status() {
     if (!m_renderer || m_f10Message.empty()) return;
     float beforeX = 1.0f, beforeY = 1.0f;
     SDL_GetRenderScale(m_renderer, &beforeX, &beforeY);
+    SDL_Rect beforeViewport{},beforeClip{};
+    SDL_GetRenderViewport(m_renderer,&beforeViewport);
+    SDL_GetRenderClipRect(m_renderer,&beforeClip);
+    const bool clipped=SDL_RenderClipEnabled(m_renderer);
     SDL_BlendMode beforeBlend = SDL_BLENDMODE_NONE;
     SDL_GetRenderDrawBlendMode(m_renderer, &beforeBlend);
     Uint8 beforeR = 255, beforeG = 255, beforeB = 255, beforeA = 255;
     SDL_GetRenderDrawColor(m_renderer, &beforeR, &beforeG, &beforeB, &beforeA);
     // Explicitly reset clip/viewport only where the Show() pipeline already
     // owns the final output; never mutate the menu film-strip renderer.
+    SDL_SetRenderScale(m_renderer,1.f,1.f);
+    SDL_SetRenderViewport(m_renderer,nullptr);
+    SDL_SetRenderClipRect(m_renderer,nullptr);
     constexpr float scale = 2.0f;
     SDL_SetRenderScale(m_renderer, scale, scale);
     SDL_SetRenderDrawBlendMode(m_renderer, SDL_BLENDMODE_BLEND);
@@ -395,6 +402,8 @@ void Presenter::DrawF10Status() {
     SDL_SetRenderDrawColor(m_renderer, beforeR, beforeG, beforeB, beforeA);
     SDL_SetRenderDrawBlendMode(m_renderer, beforeBlend);
     SDL_SetRenderScale(m_renderer, beforeX, beforeY);
+    SDL_SetRenderViewport(m_renderer,&beforeViewport);
+    SDL_SetRenderClipRect(m_renderer,clipped?&beforeClip:nullptr);
 }
 
 void Presenter::SetOverlay(const uint32_t *pixels, int width, int height) {
