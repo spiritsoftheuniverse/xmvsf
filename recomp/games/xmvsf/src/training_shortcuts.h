@@ -135,6 +135,22 @@ struct State {
 namespace XM87100Idle {
 static constexpr unsigned MAX_HP=0x90u;
 static constexpr unsigned IDLE_FRAMES=120u;
+// A KO -> regenerate edge is independent of native fight phase.
+// Preserve it even when a lethal hit has already left active combat.
+struct DamageMode {
+    bool lethal=false;
+    bool observe(bool training,bool now){
+        const bool resumed=training&&lethal&&!now;
+        lethal=training&&now;
+        return resumed;
+    }
+};
+inline bool NeedsRoundRestore(unsigned phase,const unsigned (&hp)[4],const bool (&valid)[4]){
+    if(phase==10u)return true;
+    for(unsigned i=0;i<4;++i)
+        if(valid[i] && static_cast<int16_t>(hp[i])<=0)return true;
+    return false;
+}
 struct Fighter {
  unsigned frames=0,previousHp=MAX_HP,previousX=0,previousY=0;
  unsigned previousAction=0,previousContact=0;
