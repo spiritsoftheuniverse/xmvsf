@@ -254,6 +254,10 @@ public:
                 bars_.width,bars_.height,braces_.width,braces_.height,timerBox_.width,timerBox_.height,
                 examples_.width,examples_.height,timer_.width,timer_.height,tiny_.width,tiny_.height,
                 points_.sheet.width,points_.sheet.height);
+            for(const char* asset:{"combathud/Bars.png","combathud/Braces.png","combathud/TimerBox.png","sf2timer.png","tinyfont.png","sf2fontsmall.png"}){
+                const auto path=xmvsf_home::FindAsset(asset);
+                std::fprintf(stderr,"XMVSF COMBAT_HUD %s => %s\n",asset,path.empty()?"MISSING":path.c_str());
+            }
         }
         return ready_;
     }
@@ -269,6 +273,8 @@ public:
         const unsigned phase=r[0x5000];
         if(phase<6){Reset();return;}
         const uint64_t elapsed=active_?std::min<uint64_t>(frame-frame_,120u):1u;
+        if(!active_)std::fprintf(stderr,"XMVSF COMBAT_HUD AUTHORED_ACTIVE frame=%llu phase=%u\n",
+            static_cast<unsigned long long>(frame),phase);
         frame_=frame;active_=true;
         clock_=std::min(displayClock,99u);
         trainingPoints_=trainingPoints;
