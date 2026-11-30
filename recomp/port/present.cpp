@@ -692,6 +692,7 @@ void Presenter::Show(const uint32_t *pixels, int width, int height, const SDL_FR
             draw(m_texture, 1.0f);
         }
         overlay();
+        if(m_sidePane)m_sidePane(m_renderer);
         DrawF10Status();
         SDL_RenderPresent(m_renderer);
         return;
@@ -721,6 +722,7 @@ void Presenter::Show(const uint32_t *pixels, int width, int height, const SDL_FR
             draw(m_texture, 1.0f);
         }
         overlay();
+        if(m_sidePane)m_sidePane(m_renderer);
         SDL_RenderPresent(m_renderer);
         return;
     }
@@ -731,6 +733,7 @@ void Presenter::Show(const uint32_t *pixels, int width, int height, const SDL_FR
         SDL_RenderClear(m_renderer);
         draw(m_texture, 1);
         overlay();
+        if(m_sidePane)m_sidePane(m_renderer);
         DrawF10Status();
         SDL_RenderPresent(m_renderer);
         return;
@@ -759,6 +762,7 @@ void Presenter::Show(const uint32_t *pixels, int width, int height, const SDL_FR
     SDL_RenderClear(m_renderer);
     draw(m_enlarged ? m_enlarged : m_texture, m_enlarged ? static_cast<float>(by) : 1.0f);
     overlay();
+    if(m_sidePane)m_sidePane(m_renderer);
     DrawF10Status();
     SDL_RenderPresent(m_renderer);
 }
