@@ -332,8 +332,25 @@ void ChoosingLayoutBeforeCpu(Machine &machine) {
         // The native 03->04 transition means the second character was
         // accepted. Steps 04..06 are the game's MODE/SPEED choices and
         // MUST retain real directional input (87.477 regression lesson).
-        const unsigned phase = Ram8(record);
+        unsigned phase = Ram8(record);
         const unsigned count = Ram8(record + 3u);
+        // The previous CPU frame has committed the first pick and the
+        // custom layout has already advanced to the second cell. Its
+        // original phase-02 animation timer must not own input readiness.
+        // Phase 03 / progress 04 is the native ready pair, already used
+        // by B-cancel and the confirmed-count recovery path.
+        // Only promote a truly committed first pick, never a timeout
+        // or a transient native count. Leave phase 04+ and P2 ownership
+        // routing to the ROM/session respectively.
+        if(phase==2u&&count==1u&&g_accepted[n]==1u&&
+           g_soundAccepted[n]==1u&&g_committed[n][0]!=0xFFFFu){
+            SetRam8(record+5u,4u);
+            SetRam8(record,3u);
+            phase=3u;
+            if(!RunningAhead())
+                std::fprintf(stderr,"XMVSF SELECT INSTANT_SECOND_READY P%d frame=%llu\n",
+                    n+1,static_cast<unsigned long long>(machine.frame));
+        }
         const uint16_t physical = machine.players[n];
         const bool a = (physical & kKick1) != 0u;
         const bool b = (physical & kKick2) != 0u;
@@ -382,6 +399,7 @@ void ChoosingLayoutBeforeCpu(Machine &machine) {
             const unsigned slot = static_cast<unsigned>(g_layout.index[n]);
             SetRam16(record + kCursor, port::xmvsf_select::kSlots[slot].rom);
         }
+        // Fallback only if an unusual native path remains in phase 02.
         // A new physical A edge in the first-pick animation is a real
         // request for the visible second character. Keep it until the
         // ROM is ready, without skipping native animation or replaying
