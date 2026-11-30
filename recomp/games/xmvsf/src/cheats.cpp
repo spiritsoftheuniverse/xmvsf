@@ -31,7 +31,7 @@ namespace {
             SetLow16(c.d[5], kHealthFull + 1);
         }
         const int16_t health = static_cast<int16_t>(Ram16(record + kHealth));
-        if (session::NoKnockOut() && static_cast<int16_t>(c.d[5] & 0xFFFF) >= health) {
+        if (session::NoKnockOut() && !(session::InSession() && FeatureOn("xmvsf_training_ko")) && static_cast<int16_t>(c.d[5] & 0xFFFF) >= health) {
             SetLow16(c.d[5], static_cast<uint32_t>(health > 1 ? health - 1 : 0));
         }
         return false;
