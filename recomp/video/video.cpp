@@ -306,6 +306,46 @@ bool Video::ExportGraphicsSources(const char *path, std::uint64_t frame) const {
     return std::fclose(out) == 0;
 }
 
+// Recovery replay 3603..4164: 32x32 priority-7 OAM at y=6,
+// palette 0A, 3F6D0..3F6FC; the native object disappears between bursts.
+// Its x progresses by one per recovered HP. Read the latched source,
+// not a generated timer or a guessed sparkle frame.
+void Video::PaintRecoverySparkles(uint32_t *dst, const int (&centers)[2][2][2]) const {
+    if (!dst || !m_src.graphics || !m_src.objectRegs || hudShockGameStep != 8) return;
+    for (int i = 0; i <= m_lastObject; i += 4) {
+        const unsigned xw=m_objects[i], yw=m_objects[i+1], attr=m_objects[i+3];
+        const unsigned code=m_objects[i+2]+((yw&0x6000u)<<3);
+        if ((xw>>13)!=7u || (attr&0xff00u)!=0x1100u ||
+            code<0x3f6d0u || code>0x3f6fcu || (attr&31u)!=10u) continue;
+        const int x=int((xw+64u-((attr&0x80u)?0u:m_src.objectRegs[kObjXOffset]))&0x3ffu)-kFirstColumn;
+        const int y=int((yw+16u-((attr&0x80u)?0u:m_src.objectRegs[kObjYOffset]))&0x3ffu)-kFirstLine;
+        // Native upper/lower HUD slots are pick 0/1, not active/reserve.
+        // The lower source is the same 12px row separation as native HP.
+        if(x < -16 || x >= kWidth || (y!=6 && y!=18))continue;
+        const unsigned side=x+16>=kWidth/2?1u:0u,pick=y==6?0u:1u;
+        const int left=centers[side][pick][0]-16,top=centers[side][pick][1]-16;
+        const bool flipX=(attr&0x20u)!=0,flipY=(attr&0x40u)!=0;
+        for(int ty=0;ty<2;++ty)for(int tx=0;tx<2;++tx){
+            const unsigned cx=unsigned(flipX?1-tx:tx),cy=unsigned(flipY?1-ty:ty);
+            const unsigned tile=(!flipX&&!flipY)?(code&~15u)+((code+cx)&15u)+16u*cy:code+cx+16u*cy;
+            for(int row=0;row<16;++row){
+                const int dy=top+ty*16+row;
+                if(dy<0||dy>=kHeight)continue;
+                const size_t at=size_t(tile)*128u+unsigned(flipY?15-row:row)*8u;
+                if(at+8u>m_src.graphicsSize)continue;
+                uint8_t pixels[16];
+                Unpack(m_src.graphics+at,pixels);Unpack(m_src.graphics+at+4,pixels+8);
+                for(int col=0;col<16;++col){
+                    const int dx=left+tx*16+col;
+                    const unsigned pen=pixels[flipX?15-col:col];
+                    if(dx>=0&&dx<kWidth&&pen!=15u)
+                        dst[size_t(dy)*kWidth+unsigned(dx)]=0xff000000u|m_palette[(attr&31u)*16u+pen];
+                }
+            }
+        }
+    }
+}
+
 // The palette in video RAM is up to six pages of 512 colours (objects, scroll 1-3, two for stars);
 // the control register says which pages are there. A colour is 4 bits each of brightness, red, green, blue.
 void Video::CopyPalette() {
