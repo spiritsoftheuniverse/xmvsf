@@ -27,7 +27,7 @@ class TrainingMenu {
         case 4:value=FeatureSetting("xmvsf_training_ko")?"KO ENABLED":"REGENERATE";break;
         case 5:case 6:{int v=FeatureSetting(hpName(i));return std::string(labels_[i])+" "+std::to_string(v>0&&v<10?v*10:100)+"%";}
         case 7:value=FeatureSetting("xmvsf_training_player2")?"P2":"P1";break;
-        case 10:value=on(FeatureSetting("frame_data"));break;
+        case 10:value=on(FeatureSetting("xmvsf_training_frame_data"));break;
         }
         return std::string(labels_[i])+(*value?" ":"")+value;
     }
@@ -51,7 +51,7 @@ public:
             case 7:toggle("xmvsf_training_player2");break;
             case 8:Close();return Action::Close;
             case 9:Close();return Action::Main;
-            case 10:toggle("frame_data");SetFeature("frame_meter",FeatureSetting("frame_data")!=0);break;
+            case 10:toggle("xmvsf_training_frame_data");SetFeature("frame_data",false);SetFeature("frame_meter",false);break;
             }
             return Action::Select;
         }
