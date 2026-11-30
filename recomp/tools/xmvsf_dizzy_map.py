@@ -57,38 +57,26 @@ def resolve(mem,data):
     selectors=sorted(set(v for _,v in selects))
     selector=unique(selectors,"native recovery selector")
     select_ref=next(p for p,v in selects if v==selector)
-    # 87.99 calls US 016E76, four bytes before CLR.B 135(A6).
-    # Europe has the clear at 016E7A. The stock callers need not encode
-    # an absolute-long JSR: BSR, PC-relative JSR and tail branches count.
-    # Keep the original instruction-boundary requirement, and record the
-    # actual native reference in the runtime opcode guard.
-    finals=[]
-    final_refs={}
-    for p in hits(mem,CLEAR,0x16d70,0x16f80):
-        v=p-4
-        first=m68k.decode(mem,v)
-        refs=[]
-        for q in range(0x400,min(len(mem)-6,0x100000),2):
-            op=int.from_bytes(mem[q:q+2],"big")
-            if not ((op & 0xff00) in (0x6000,0x6100) or op in
-                    (0x4eb8,0x4eb9,0x4eba,0x4ef8,0x4ef9,0x4efa)):
-                continue
-            i=m68k.decode(mem,q)
-            if i.target==v and i.flow in ("call","branch"):
-                refs.append((q,i.length,i.text))
-        print("XMVSF DIZZY FINALIZER CANDIDATE",hex(v),first.text,
-              "length",first.length,"refs",refs[:16],flush=True)
-        if first.length==4 and not first.interp and first.flow=="next" and refs:
-            finals.append(v)
-            final_refs[v]=refs
-    finalizer=unique(finals,"combo finalizer")
-    final_ref,final_ref_len,_=final_refs[finalizer][0]
+    # The original 87.99 injected stub explicitly JSRs 016E76.
+    # A stock direct caller is NOT a prerequisite: the stub adds that call.
+    # Europe 961004 local disassembly confirmed the same entry:
+    # 016E76 LEA -0x3C00(A5),A0; 016E7A CLR.B 0x135(A6).
+    # Require both exact instructions and a unique match in this region.
+    final_sig=bytes.fromhex("41edc400422e0135")
+    finalizer=unique(hits(mem,final_sig,0x16d70,0x16f80),
+                     "combo finalizer LEA/CLR entry")
+    first=m68k.decode(mem,finalizer)
+    second=m68k.decode(mem,finalizer+4)
+    if first.length!=4 or first.flow!="next" or first.interp or second.length!=4 or second.flow!="next" or second.interp:
+        raise ValueError("combo finalizer entry decode mismatch")
+    print("XMVSF DIZZY FINALIZER VERIFIED",hex(finalizer),
+          first.text,second.text,flush=True)
     sites=dict(init=init,air=air,hand=hand,ground=ground+28,
                selector=selector,finalizer=finalizer)
     # Guard the original instruction windows, the actual call chain and
     # both destinations again against the running executable's ROM.
     windows=[(init,12),(air,22),(hand,10),(flag,4),(ground,36),
-             (select_ref,6),(selector,16),(finalizer,16),(final_ref,final_ref_len)]
+             (select_ref,6),(selector,16),(finalizer,16)]
     for p,n in windows:
         if p<0 or p+n>len(mem):
             raise ValueError("guard outside ROM")
