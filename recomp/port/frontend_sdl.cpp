@@ -442,6 +442,11 @@ int RunWindowed(Port &port) {
                              MultiGame().empty() && std::getenv("XMVSF_RECOMP_HOME_OFF") == nullptr;
     xmvsf_home::Menu home(homeEnabled);
     xmvsf_home::TrainingMenu trainingMenu;
+    // Migrate the previous Training menu's generic display preference once.
+    if(homeEnabled&&(FeatureSetting("frame_data")||FeatureSetting("frame_meter"))){
+        SetFeature("xmvsf_training_frame_data",true);
+        SetFeature("frame_data",false);SetFeature("frame_meter",false);
+    }
     bool trainingCoinHeld=false;
     bool framePaneSized=false;
     unsigned previousTrainingButtons=0;
