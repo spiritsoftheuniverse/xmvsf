@@ -15,6 +15,7 @@
 #include "dizzy_native.h"
 #include "cyclops_release.h"
 #include "dash_startup.h"
+#include "frame_data_capture.h"
 #include "../../../runtime/state.h"
 #include <cstdlib>
 #include "../../../port/xmvsf_m68k_capture.h" // 87.472 native-frame F10 diagnostics
@@ -123,6 +124,7 @@ void RegisterGame() {
         colours::BeforeFrame(machine);
         marvel::ModelBeforeFrame(machine);
         xmvsf_dizzy::Before(machine);
+        xmvsf_frames::Before(machine);
         xmvsf_f10::Capture::Get().BeforeCpu(machine);
     };
     // (the training aids see what the frame did before the cheats put things back)
@@ -135,6 +137,7 @@ void RegisterGame() {
             Ram8(xmvsf::kChoosing + xmvsf::kChoosingSize),
             Ram8(xmvsf::kFight), static_cast<unsigned>(machine.frame),
             Ram8(xmvsf::kPlaying) != 0 && machine.video.hudShock);
+        xmvsf_frames::After(machine); // sample native results before training and V4 host writes
         xmvsf_dizzy::After(machine); // native dizzy lock before Tournament knockdowns
         cyclopsRelease.frame(static_cast<unsigned>(machine.frame), machine.ram.data(),
             FeatureOn("xmvsf_version4") && !marvel::ModelViewer() &&
@@ -189,7 +192,7 @@ void RegisterGame() {
     TheGame().noRunAhead = [] {
         const bool selecting = Ram8(xmvsf::kPlaying) != 0 &&
                                Ram16(xmvsf::kGameStep) == xmvsf::kGameChoosing;
-        return selecting || modes::AttractMode() || modes::StageViewer() ||
+        return selecting || (session::InSession()&&xmvsf_frames::enabled()) || modes::AttractMode() || modes::StageViewer() ||
                BattleMode() || marvel::ModelViewer();
     };
     // With the arcade timing, the game's own code runs in place of the rewrites but where they carry what the port adds
