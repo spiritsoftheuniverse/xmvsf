@@ -3,19 +3,30 @@
 // Not serialized; no new game pixels or OAM are written.
 #pragma once
 #include <cstdint>
+#include "../../dev/stable/buildtree/src/burn/drv/capcom/xmvsf_stage86_54_object_filter.h"
 namespace cps2recomp::stun_depth {
 inline constexpr unsigned Width=384, First=43, Last=50, Threshold=5;
 inline constexpr unsigned Size=Width*(Last-First+1);
 // Full authored HUD depth capture. Keep the standalone meter's strip API.
 inline constexpr unsigned CaptureFirst=0, CaptureLast=59;
 inline constexpr unsigned CaptureSize=Width*(CaptureLast-CaptureFirst+1);
-// Legacy standalone meter: original priority-5..7 rule.
-// Authored replacement HUD: preserve every visible native OBJ pixel.
-// CPS2 priority describes scroll interaction, not fighter identity.
-inline constexpr bool Object(unsigned priority,bool authoredHud=false) {
-    return authoredHud || priority>=Threshold;
+// Original stage ownership: recomp/games/xmvsf/src/xmvsf.h documents
+// sets 0C..17 as fighter palettes and 1A..1E as stage-owned palettes.
+// Reuse the recorded scenery families and explicit wall identity as
+// well: scenery can occupy the highest CPS2 priority.
+inline bool Scenery(unsigned priority,unsigned tile,unsigned palette,bool wall) {
+    return wall || (palette>=0x1au && palette<=0x1eu) ||
+        xm8654KnownNativeScenery(priority,tile,palette);
+}
+inline constexpr bool Object(unsigned priority) {return priority>=Threshold;}
+inline constexpr bool ActorObject(unsigned priority,unsigned palette,bool scenery) {
+    if(scenery)return false;
+    // Retain fighter ink even at lower scroll priorities. Other
+    // foreground combat/effect ink follows the original HUD layer gate.
+    return (palette>=0x0cu && palette<=0x17u) || priority>=Threshold;
 }
 static_assert(!Object(0) && !Object(4) && Object(5) && Object(7));
-static_assert(Object(0,true) && Object(4,true) && Object(7,true));
+static_assert(ActorObject(0,0x0c,false) && ActorObject(7,0x18,false));
+static_assert(!ActorObject(7,0x1a,true) && !ActorObject(7,0x18,true));
 // Scroll coverage alone never occludes the HUD.
 }
