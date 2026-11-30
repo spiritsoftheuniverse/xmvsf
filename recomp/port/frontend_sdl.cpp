@@ -254,6 +254,15 @@ int RunWindowed(Port &port) {
                                     mine.empty() ? std::filesystem::path() : std::filesystem::u8path(mine)});
     }
     // (the window: so many times the board's 224 lines, --scale's or the Display page's)
+    const bool homeEnabled = !std::strcmp(GAME_ID, "xmvsf") && port.opt.frames == 0 && !port.net &&
+                             MultiGame().empty() && std::getenv("XMVSF_RECOMP_HOME_OFF") == nullptr;
+    // Migrate the previous Training menu's generic display preference once.
+    if(homeEnabled&&(FeatureSetting("frame_data")||FeatureSetting("frame_meter"))){
+        SetFeature("xmvsf_training_frame_data",true);
+        SetFeature("frame_data",false);SetFeature("frame_meter",false);
+    }
+    // Use the saved frame-pane preference before creating the window.
+    constexpr float framePaneRatio=240.f/540.f;
     const int scale = port.opt.scale > 0 ? port.opt.scale : WindowSize();
     // (the window's name: game.cfg's "title" where a game has one, else its name)
 #ifdef GAME_TITLE
@@ -324,7 +333,9 @@ int RunWindowed(Port &port) {
         fprintf(stderr, "shader: %s; the picture is drawn without it\n", shaderError.c_str());
         preset.clear();
     }
-    SDL_Window *window = makeWindow(!preset.empty(), carried ? &placed : nullptr, 0, windowHeight, port.opt.fullscreen);
+    const bool initialPane=homeEnabled&&!Turned()&&FeatureSetting("xmvsf_training_frame_data");
+    const int initialWidth=initialPane?int(std::ceil(windowHeight*(windowShape(columns)+framePaneRatio)))+1:0;
+    SDL_Window *window = makeWindow(!preset.empty(), carried ? &placed : nullptr, initialWidth, windowHeight, port.opt.fullscreen);
     // (opened as the preset says, or as without one when that fails)
     presenter.SetClassicPixels(xmvsfClassic);
     auto openPresenter = [&]() {
@@ -456,17 +467,9 @@ int RunWindowed(Port &port) {
     bool musicSilent = false;
 
     // XMVSF_RECOMP_HOME_87_435: our native front end is off for headless/automation runs.
-    const bool homeEnabled = !std::strcmp(GAME_ID, "xmvsf") && port.opt.frames == 0 && !port.net &&
-                             MultiGame().empty() && std::getenv("XMVSF_RECOMP_HOME_OFF") == nullptr;
     xmvsf_home::Menu home(homeEnabled);
     xmvsf_home::TrainingMenu trainingMenu;
-    // Migrate the previous Training menu's generic display preference once.
-    if(homeEnabled&&(FeatureSetting("frame_data")||FeatureSetting("frame_meter"))){
-        SetFeature("xmvsf_training_frame_data",true);
-        SetFeature("frame_data",false);SetFeature("frame_meter",false);
-    }
     bool trainingCoinHeld=false;
-    bool framePaneSized=false;
     unsigned previousTrainingButtons=0;
     auto trainingLive=[&](){return homeEnabled&&port.machine&&session::InSession()&&
         port.machine->ram.size()>=0x10000u&&port.machine->ram[0x5000]==8u;};
@@ -1376,10 +1379,12 @@ int RunWindowed(Port &port) {
             f10LastTitle = f10Title;
         }
 
-        // Original Stage31: reserve a 240/540 gutter beside, never over, the fight.
-        const bool framePaneWanted=trainingLive()&&!home.Visible()&&!options.Active()&&
-            !port.menu.IsOpen()&&FeatureOn("xmvsf_training_frame_data")&&presenter.Renderer();
-        const bool paneTransition=framePaneWanted!=framePaneSized;
+        // Reserve the pane layout as soon as the training preference is on,
+        // including selection and round intro. Visibility is a separate gate.
+        const bool framePaneReserved=homeEnabled&&session::InSession()&&
+            FeatureSetting("xmvsf_training_frame_data")&&presenter.Renderer()&&!Turned();
+        const bool framePaneWanted=framePaneReserved&&trainingLive()&&!home.Visible()&&
+            !options.Active()&&!port.menu.IsOpen();
         // The window takes the picture's shape again when that changes (widescreen, or the Display page's
         // shape), and its size when the Display page's size does: a window only, not full screen or maximized
         {
@@ -1396,19 +1401,15 @@ int RunWindowed(Port &port) {
                     if (size != shownSize || Turned() != shownTurned) {
                         windowHeight = windowTall(size);
                     }
-                    const int gutter=framePaneWanted?(windowHeight*240+270)/540:0;
+                    const int gutter=homeEnabled&&!Turned()&&FeatureSetting("xmvsf_training_frame_data")
+                        ?int(std::ceil(windowHeight*framePaneRatio))+1:0;
                     SDL_SetWindowSize(window, static_cast<int>(std::lround(windowHeight * windowShape(now)))+gutter, windowHeight);
                 }
                 shownColumns = now;
                 shownShape = DisplayShape();
                 shownSize = size;
                 shownTurned = Turned();
-            } else if(paneTransition&&!(SDL_GetWindowFlags(window)&(SDL_WINDOW_FULLSCREEN|SDL_WINDOW_MAXIMIZED))){
-                int w=0,h=0;SDL_GetWindowSize(window,&w,&h);
-                const int gutter=(h*240+270)/540;
-                SDL_SetWindowSize(window,std::max(1,w+(framePaneWanted?gutter:-gutter)),h);
             }
-            framePaneSized=framePaneWanted;
         }
         followShader();
         presenter.SetVsync(xmvsfClassic ? true : FeatureOn("display_vsync")); // 87.440 SDL2-style VSync
@@ -1425,12 +1426,24 @@ int RunWindowed(Port &port) {
         // (a framed picture, Port::Framed: in the shape of its columns)
         const int shapeColumns = port.FramedColumns() ? port.FramedColumns() : port.ShownWidth();
         const bool framePane=framePaneWanted&&presenter.Renderer()&&!turned;
-        const int gutter=framePane?std::min(width/3,(height*240+270)/540):0;
-        const SDL_FRect where = turned ? FitPicture(width, height, Video::kHeight, port.ShownWidth(), DisplayShape(), DisplayScaling())
-                                       : FitPicture(std::max(1,width-gutter), height, shapeColumns, Video::kHeight, DisplayShape(), DisplayScaling());
+        // Fit a single game+pane composition in the existing output.
+        // Never move/resize the OS window on pane visibility or toggle.
+        // Limit height first so the pane keeps its 240:540 aspect ratio.
+        int gameWidth=width,gameHeight=height;
+        if(framePaneReserved){
+            const float ratio=std::max(0.01f,windowShape(shapeColumns));
+            gameHeight=std::max(1,std::min(height,int(std::floor(width/(ratio+framePaneRatio)))));
+            gameWidth=std::max(1,width-int(std::ceil(gameHeight*framePaneRatio)));
+        }
+        SDL_FRect where = turned ? FitPicture(width, height, Video::kHeight, port.ShownWidth(), DisplayShape(), DisplayScaling())
+                                 : FitPicture(gameWidth, gameHeight, shapeColumns, Video::kHeight, DisplayShape(), DisplayScaling());
+        const float paneWidth=where.h*framePaneRatio;
+        if(framePaneReserved){
+            where.x=std::max(0.f,std::floor((width-where.w-paneWidth)/2.f));
+            where.y=std::floor((height-where.h)/2.f);
+        }
         if(framePane){
-            const SDL_FRect pane{where.x+where.w,where.y,
-                std::min(float(gutter),where.h*240.f/540.f),where.h};
+            const SDL_FRect pane{where.x+where.w,where.y,paneWidth,where.h};
             presenter.SetSidePane([pane](SDL_Renderer* r){xmvsf_home::frame_pane::Draw(r,pane);});
         }else presenter.SetSidePane({});
         const SDL_FRect menuWhere = turned ? FitPicture(width, height, port.ShownWidth(), Video::kHeight, DisplayShape(), DisplayScaling()) : where;
@@ -1834,7 +1847,7 @@ int RunWindowed(Port &port) {
                 drawn = true;
             }
         }
-        if (!drawn && !framePane && !trainingMenu.Active() && !(trainingLive()&&FeatureOn("xmvsf_training_display")) && port.gpuWanted &&
+        if (!drawn && !framePane && !trainingMenu.Active() && port.gpuWanted &&
             !(stunBar.Active() && port.ShownWidth()==384) &&
             !(combatHud.Ready() && step>=5u && step<=8u) &&
             presenter.UsesGpu() && !presenter.Shaded() &&
@@ -1896,10 +1909,6 @@ int RunWindowed(Port &port) {
                 const int w=zoomed.columns?zoomed.width:port.ShownWidth();
                 const int h=zoomed.columns?zoomed.height:Video::kHeight;
                 trainingMenu.Draw(shown,w,h);
-            }else if(trainingLive()){
-                const int w=zoomed.columns?zoomed.width:port.ShownWidth();
-                const int h=zoomed.columns?zoomed.height:Video::kHeight;
-                trainingMenu.DrawData(shown,w,h,port.machine->ram.data());
             }
             xmvsf_replay::Current().Picture(port.machine->frame,xmvsf_replay::ShownPicture,shown.data(),zoomed.columns?zoomed.width:port.ShownWidth(),zoomed.columns?zoomed.height:Video::kHeight);
             if (zoomed.columns) {
