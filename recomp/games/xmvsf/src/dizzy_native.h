@@ -33,8 +33,9 @@ inline bool Enter(M68K &c,unsigned index,const char* name){
   const auto b=c.a[6]&0xFFFFFFu;
   std::fprintf(stderr,"XMVSF DIZZY HOOK %s frame=%u pc=%06X actor=%06X verified=%u v4=%u accepted=%u",
    name,traceFrame,c.pc,b,unsigned(verified),unsigned(FeatureOn("xmvsf_version4")),unsigned(enabled&&actor));
-  if(actor)std::fprintf(stderr," action=%04X flag=%02X resistance=%02X hitgate=%02X",
-    c.Read(b+0x60,1),c.Read(b+0x135,0),c.Read(b+0xB9,0),c.Read(b+0x83,0));
+  if(actor)std::fprintf(stderr," action=%04X flag=%02X resistance=%02X hitgate=%02X y=%u floor=%u sub=%04X",
+    c.Read(b+0x60,1),c.Read(b+0x135,0),c.Read(b+0xB9,0),c.Read(b+0x83,0),
+    c.Read(b+0x10,1),c.Read(b+0x254,1),c.Read(b+8,1));
   std::fprintf(stderr,"\n");std::fflush(stderr);
  }
  return enabled&&actor;
@@ -61,8 +62,32 @@ inline void Register(){
  });
  AddHook(local::ground,"V4DizzyGroundRecovery",[](M68K& c){
   if(!Enter(c,3,"ground"))return false;
-  // The original four JSRs and ADDQ at the landing site have already
-  // executed. Finish the native combo exactly as in 87.99.
+  // E804 is an RTS, reachable before actual floor contact. Never turn
+  // a visit to this shared return into an early pop exit. Leave the
+  // stock return and trajectory alone until the victim is on the floor.
+  const auto b=c.a[6]&0xFFFFFFu;
+  const unsigned y=c.Read(b+0x10,1),floor=c.Read(b+0x254,1);
+  const unsigned action=c.Read(b+0x60,1),flag=c.Read(b+0x135,0);
+  const bool grounded=floorValid(floor)&&y>=floor;
+  const bool pop=dizzyPop(action)&&flag==0xffu;
+  // A real airborne episode must have occurred before recovery. A
+  // grounded initializer is not enough to end the newly started pop.
+  bool seenAir=false;
+  if(b==0xFF4000u||b==0xFF4400u){
+   const unsigned p=(b-0xFF4000u)/0x400u,id=c.Read(b+0x52,1);
+   const auto& prior=resistance.preFrame[p];
+   if(cap(id)&&prior.valid&&prior.id==id&&prior.floor==floor){
+    const auto& lock=resistance.victims[p][id>>1];
+    seenAir=(prior.y<floor)||(lock.armed&&lock.seenAir&&traceFrame>lock.since);
+   }
+  }
+  const bool recover=grounded&&pop&&seenAir;
+  if(std::getenv("XMVSF_DIZZY_TRACE")&&(recover||hookVisits[3]<=24u))
+   std::fprintf(stderr,"XMVSF DIZZY GROUND_%s frame=%u actor=%06X y=%u floor=%u action=%04X flag=%02X seenAir=%u\n",
+    recover?"RECOVER":"DEFER",traceFrame,b,y,floor,action,flag,unsigned(seenAir));
+  if(!recover)return false;
+  // The original four JSRs and ADDQ retain their native execution.
+  // At physical contact, finish the combo through the balanced entry.
   Call(c,local::finalizer);
   c.Write(c.a[6]+0x134,0,0);ZeroFlags(c);
   c.pc=local::selector;Spend(c,48);return true;
