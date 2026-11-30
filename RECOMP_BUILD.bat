@@ -311,6 +311,8 @@ if not exist "build\xmvsf\xmvsf.exe" (
   popd
   goto :fail
 )
+"%BASH%" -c "python3 ../recomp_port/tests/verify_replay_binary.py"
+if errorlevel 1 (popd& goto :fail)
 popd
 echo.
 echo Recomp build READY. Run RECOMP_RUN.bat.
