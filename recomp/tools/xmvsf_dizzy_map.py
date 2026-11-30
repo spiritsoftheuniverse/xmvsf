@@ -99,6 +99,7 @@ def generate(mem,data,out):
             text+=f" if(!p || n<0x{p+n:X} || std::memcmp(p+0x{p:X},sig{p:X},{n}))return false;\n"
         text+=" return true;\n}\n}\n"
         hooks={sites[k] for k in ("init","air","hand","ground","selector","finalizer")}
+        hooks.update((sites["init"]+12,sites["air"]+10)) # resume block starts
     except (ValueError,IndexError,struct.error) as e:
         print("XMVSF DIZZY MAP REFUSED:",e,flush=True)
         text="#pragma once\n#include <cstdint>\n#include <cstddef>\nnamespace cps2recomp::xmvsf_dizzy::local {\ninline constexpr bool ready=false;\ninline constexpr uint32_t init=0,air=0,hand=0,ground=0,selector=0,finalizer=0;\ninline bool Verify(const uint8_t*,std::size_t){return false;}\n}\n"

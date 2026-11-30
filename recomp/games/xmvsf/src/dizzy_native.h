@@ -15,7 +15,7 @@ inline bool Verify(const uint8_t*,std::size_t){return false;}
 #endif
 
 namespace cps2recomp::xmvsf_dizzy {
-inline bool verified=false;
+inline bool verified=false, hooksReady=false;
 inline Controller resistance;
 inline PopExit popExit;
 inline bool Enabled(){return verified && FeatureOn("xmvsf_version4");}
@@ -25,6 +25,9 @@ inline bool Actor(const M68K &c){
 }
 inline void ZeroFlags(M68K &c){c.flagC=false;c.flagV=false;c.flagN=false;c.flagZ=true;}
 inline void Register(){
+ hooksReady=local::ready && !HasHook(local::init) && !HasHook(local::air) &&
+    !HasHook(local::hand) && !HasHook(local::ground);
+ if(!hooksReady)return;
  AddHook(local::init,"V4DizzyInit",[](M68K& c){
   if(!Enabled() || !Actor(c))return false;
   c.Write(c.a[6]+0x83,0,0x80); c.Write(c.a[6]+0xF6,1,0);
@@ -52,7 +55,7 @@ inline void Register(){
 inline void Before(Machine &m){
  if(m.frame==0){
   resistance={};popExit={};
-  verified=local::ready && local::Verify(m.cpu.opcodes,m.cpu.romSize);
+  verified=hooksReady && local::Verify(m.cpu.opcodes,m.cpu.romSize);
   // Recheck the live data table, including Alpha Chun-Li.
   const uint8_t *data=m.cpu.rom;
   if(!data || m.cpu.romSize<0x08BC6C+38)verified=false;
