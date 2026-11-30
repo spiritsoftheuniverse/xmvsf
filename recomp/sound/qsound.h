@@ -33,6 +33,16 @@ public:
     // Optional game-specific complete register filter, not serialized.
     uint16_t (*registerFilter)(void*,uint8_t,uint16_t) = nullptr;
     void *registerFilterUser = nullptr;
+    // Passive observer sees the actual effective write after any game filter.
+    void (*registerObserver)(void*,uint8_t,uint16_t,uint16_t) = nullptr;
+    void *registerObserverUser = nullptr;
+    void VoiceSnapshot(uint16_t out[16][9]) const {
+        for(unsigned i=0;i<16;++i){const auto& v=m_voice[i];
+            out[i][0]=v.bank;out[i][1]=uint16_t(v.addr);out[i][2]=v.rate;
+            out[i][3]=v.phase;out[i][4]=uint16_t(v.loopLen);out[i][5]=uint16_t(v.endAddr);
+            out[i][6]=uint16_t(v.volume);out[i][7]=uint16_t(v.echo);out[i][8]=m_pan[i];
+        }
+    }
     uint8_t Read() const {
         return m_ready;
     }
