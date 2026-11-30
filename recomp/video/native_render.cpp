@@ -333,12 +333,9 @@ void Raster::DrawObjects(int rasterLine, const Layers &layers, const PictureOpti
         const bool wallSource = xmvsf_sources::IsWallBlock({
             t.entry, t.entryTile, t.attributes, t.level, across, down});
         const bool hudSource = options.hudShock && !wallSource &&
-            (options.customCombatHud
-                ? xmvsf_vs::ReplacedHudSource(nativeHudPhase, t.level,
-                    t.attributes & 0x1Fu, t.entryTile, sourceX, sourceY, across, down)
-                : XM87392::objectForPhase(nativeHudPhase, t.level,
-                    t.attributes & 0x1Fu, t.entryTile, sourceX, sourceY,
-                    across, down, false, false));
+            XM87392::objectForPhase(nativeHudPhase, t.level,
+                t.attributes & 0x1Fu, t.entryTile, sourceX, sourceY,
+                across, down, false, false);
         if (hudSource && XM87392::verifiedTransitionHud(t.level,
                 t.attributes & 0x1Fu, t.entryTile, sourceX, sourceY,
                 across, down)) {
