@@ -62,12 +62,61 @@ inline bool ReplacedHudSource(int phase,unsigned priority,unsigned palette,
                               unsigned tile,int x,int y,unsigned across,unsigned down) {
     if (!XM87392::Timeline::mayMaskNativeHud(phase) || !across || !down ||
         x>=384 || x+int(across*16u)<=0) return false;
-    if (XM87392::verifiedTransitionHud(priority,palette,tile,x,y,across,down))
+    // Keep the verified transition-only rule outside actual combat.
+    if (phase!=8)
+        return XM87392::verifiedTransitionHud(priority,palette,tile,x,y,across,down);
+    if (priority==0u)
+        return XM87392::verifiedTransitionHud(priority,palette,tile,x,y,across,down);
+    if (priority!=7u) return false;
+    // Captured from both OAM banks in 1477 gameplay frames:
+    // latest.xmr, latest(1).xmr, latest(2).xmr and 142948 capture.
+    // Match the original screen-fixed HUD entry shapes AND atlas families.
+    // In particular, a generic priority-7 sprite is never a HUD source.
+    const auto in=[tile](unsigned lo,unsigned hi){return tile>=lo && tile<=hi;};
+    const auto one=[&](unsigned p){return across==1u && down==1u && palette==p;};
+    // Health and damage strips, including animated tails and empty tiles.
+    if (across==1u && down==1u && (palette==2u || palette==4u)) {
+        const bool row=(y==20 && x>=16 && x<=352 && (x%16)==0) ||
+                       (y==32 && ((x>=5 && x<=149 && (x-5)%16==0) ||
+                                  (x>=219 && x<=363 && (x-219)%16==0)));
+        if (row && (in(0x15961u,0x15a03u) || tile==0x15420u ||
+                    in(0x15d49u,0x15d4au))) return true;
+    }
+    // KO plate, animated timer frame, digits and little lower lettering.
+    if (one(3u)) {
+        if (y==0 && ((x==176 && tile==0x15ba9u) ||
+                     (x==192 && tile==0x15baau))) return true;
+        if ((y==12 || y==28) && (x==168 || x==184 || x==200) &&
+            in(0x15b4cu,0x15b75u)) return true;
+        if (y==36 && (x==177 || x==193) && in(0x15b9fu,0x15ba8u))
+            return true;
+    }
+    // Portrait frames: the same three 16x32 objects on each side,
+    // with the native two staggered screen-space rows.
+    if (across==1u && down==2u && palette==2u && in(0x15c19u,0x15c1bu)) {
+        const int k=int(tile-0x15c19u);
+        if ((y==-2 && (x==-12+16*k || x==380-16*k)) ||
+            (y==8 && (x==-18+16*k || x==386-16*k))) return true;
+    }
+    // Portrait ink: native character atlas, fixed three entry columns.
+    if (across==1u && down==2u && y==8 &&
+        in(0x15bb0u,0x15c18u) &&
+        ((palette==12u && (x==-18 || x==-2 || x==14)) ||
+         (palette==15u && (x==386 || x==370 || x==354)))) return true;
+    // Character names: 16px high ROM text blocks anchored to the
+    // exact point/reserve text baselines, not arbitrary upper-screen tiles.
+    if (down==1u && across>=2u && across<=9u && palette==4u &&
+        in(0x15c1cu,0x15d48u) &&
+        ((y==16 && (x==26 || x+int(across)*16==340)) ||
+         (y==30 && (x==16 || x+int(across)*16==352)))) return true;
+    // Training top labels and the two bottom edge-of-portrait blank tiles.
+    if (palette==0u && y==0 && across==5u && down==1u &&
+        tile==0x1564au && (x==48 || x==240)) return true;
+    if (one(0u) && y==40 && tile==0x15420u && (x==0 || x==352))
         return true;
     // Same verified native recovery source as Video::PaintRecoverySparkles.
-    return phase==8 && priority==7u && palette==10u &&
-        across==2u && down==2u && tile>=0x3f6d0u && tile<=0x3f6fcu &&
-        x>=-16 && (y==6 || y==18);
+    return palette==10u && across==2u && down==2u &&
+        in(0x3f6d0u,0x3f6fcu) && x>=-16 && (y==6 || y==18);
 }
 inline unsigned HudStep(unsigned phase, unsigned frame) {
     return CombatHud().Step(phase, frame);
