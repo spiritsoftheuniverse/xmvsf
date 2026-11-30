@@ -15,6 +15,7 @@
 #include "dizzy_native.h"
 #include "cyclops_release.h"
 #include "dash_startup.h"
+#include "akuma_native.h"
 #include "frame_data_capture.h"
 #include "../../../runtime/state.h"
 #include <cstdlib>
@@ -28,6 +29,13 @@ static xmvsf_tournament::Rules tournamentRules;
 static xmvsf_voice::Filter stormVoice;
 static xmvsf_cyclops::Tracker cyclopsRelease;
 static xmvsf_dash::Controller dashStartup;
+static xmvsf_akuma::Mechanics akumaMechanics;
+static bool AkumaV4Live(){
+    return FeatureOn("xmvsf_version4") && !marvel::ModelViewer() &&
+        !modes::StageViewer() && !modes::AttractMode() &&
+        Ram16(xmvsf::kGameStep)==xmvsf::kGameMatch &&
+        Ram8(xmvsf::kPlaying)!=0 && Ram8(xmvsf::kFight)==xmvsf::kFighting;
+}
 
 void DescribeEngine(); // engine.cpp
 void RegisterCoins(); // coins.cpp
@@ -126,6 +134,8 @@ void RegisterGame() {
         marvel::ModelBeforeFrame(machine);
         xmvsf_dizzy::Before(machine);
         xmvsf_frames::Before(machine);
+        akumaMechanics.before(machine.ram.data(),machine.cpu.rom,machine.cpu.romSize,
+            static_cast<unsigned>(machine.frame+1),AkumaV4Live());
         xmvsf_f10::Capture::Get().BeforeCpu(machine);
     };
     // (the training aids see what the frame did before the cheats put things back)
@@ -139,6 +149,8 @@ void RegisterGame() {
             Ram8(xmvsf::kFight), static_cast<unsigned>(machine.frame),
             Ram8(xmvsf::kPlaying) != 0 && machine.video.hudShock);
         xmvsf_frames::After(machine); // sample native results before training and V4 host writes
+        akumaMechanics.after(machine.ram.data(),machine.cpu.rom,machine.cpu.romSize,
+            static_cast<unsigned>(machine.frame),AkumaV4Live());
         xmvsf_dizzy::After(machine); // native dizzy lock before Tournament knockdowns
         cyclopsRelease.frame(static_cast<unsigned>(machine.frame), machine.ram.data(),
             FeatureOn("xmvsf_version4") && !marvel::ModelViewer() &&
@@ -180,6 +192,7 @@ void RegisterGame() {
         ar.Pod(cyclopsRelease); // rollback-safe per-throw controller and frame clock
         CustomTrainingState(ar);
         ar.Pod(dashStartup); // rollback-safe native dash-entry tracking
+        akumaMechanics.serialize(ar); // rollback-safe Akuma move/projectile history
         session::State(ar);
         modes::State(ar);
         ModesState(ar);
