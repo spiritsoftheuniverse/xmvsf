@@ -361,12 +361,13 @@ public:
                                         bool showP1, bool showP2,
                                         bool cursorP1, bool cursorP2,
                                         std::uint16_t firstP1 = 0xFFFFu,
-                                        std::uint16_t firstP2 = 0xFFFFu) {
+                                        std::uint16_t firstP2 = 0xFFFFu,
+                                        bool controlsP1 = true, bool controlsP2 = true) {
         if (!Init(r)) return nullptr;
         return characterSelect_.Build(r, nativeFrames, p1, p2, showP1,
                                       showP2, cursorP1, cursorP2,
                                       menu_.selectionLarge_, false, -1,
-                                      firstP1, firstP2);
+                                      firstP1, firstP2, controlsP1, controlsP2);
     }
 
     // Source-exact SF2 large text, reserved for the custom native
