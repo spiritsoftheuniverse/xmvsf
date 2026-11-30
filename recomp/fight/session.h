@@ -125,6 +125,8 @@ void Register(const Description &description);
 void StartSession(Machine &machine);
 // A session is on
 bool InSession();
+bool HasRoundStart();
+bool RestoreRoundStart(Machine &machine);
 // True only while Training is auto-advancing to its native character-select screen.
 bool EnteringTraining();
 // Hidden native P1 mode/speed confirmation between P1's second pick and
