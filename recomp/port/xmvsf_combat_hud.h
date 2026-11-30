@@ -81,8 +81,9 @@ class Hud {
         const int top=lower?33:21,rows=lower?4:7;
         const unsigned hp=a.hp,red=std::max(a.hp,a.red);
         // Source row is exactly 144 pixels, with a single lighter inner tip.
-        const uint32_t yellow=bars_.pixels[21*W+30],tip=bars_.pixels[21*W+173];
-        const uint32_t damage=bars_.pixels[21*W+231];
+        const uint32_t yellow=lower?bars_.pixels[33*W+18]:bars_.pixels[21*W+30];
+        const uint32_t tip=lower?bars_.pixels[33*W+161]:bars_.pixels[21*W+173];
+        const uint32_t damage=lower?bars_.pixels[33*W+232]:bars_.pixels[21*W+231];
         for(int row=0;row<rows;++row){
             const int outer=lower?18-row:30-row;
             for(unsigned k=0;k<144;++k){
@@ -90,7 +91,7 @@ class Hud {
                 uint32_t c=0;
                 if(k<hp)c=(k+1==hp)?tip:yellow;
                 else if(k<red)c=damage;
-                if(c)pixel(x+dx,top+row+dy,light(c,bright));
+                if(c)pixel(x+dx,top+row+dy,c); // source-authored top/bottom bar colors
             }
         }
         // Names occupy the same authored text rows. Draw after the bars.
@@ -176,13 +177,15 @@ public:
         frame_=frame;active_=true;
         const unsigned bcd=r[0x5008];
         if((bcd>>4)<=9&&(bcd&15)<=9)clock_=(bcd>>4)*10+(bcd&15);
+        if(phase==6){round_=false;awarded_=false;}
         if(phase==8&&!round_){round_=true;awarded_=false;}
         for(unsigned side=0;side<2;++side){
             auto& t=teams_[side];const auto p=Read(r,0x4000+side*0x400),q=Read(r,0x4800+side*0x400);
-            if(t.seeded&&t.oldPick!=p.pick&&phase==8)t.swap=frame;
+            if(phase==6)t.swap=0;
+            else if(t.seeded&&t.oldPick!=p.pick&&phase==8)t.swap=frame;
             t.point=p;t.reserve=q;t.oldPick=p.pick;t.seeded=true;
         }
-        if(mode_==Mode::Versus&&round_&&!awarded_){
+        if(mode_==Mode::Versus&&round_&&!awarded_&&phase>=8){
             const bool l=teams_[0].point.hp==0&&teams_[0].reserve.hp==0;
             const bool rr=teams_[1].point.hp==0&&teams_[1].reserve.hp==0;
             if(l!=rr){++wins_[l?1:0];awarded_=true;}
