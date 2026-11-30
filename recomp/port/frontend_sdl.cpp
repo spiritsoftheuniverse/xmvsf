@@ -442,6 +442,7 @@ int RunWindowed(Port &port) {
     xmvsf_home::Menu home(homeEnabled);
     xmvsf_home::TrainingMenu trainingMenu;
     bool trainingCoinHeld=false;
+    unsigned previousTrainingButtons=0;
     auto trainingLive=[&](){return homeEnabled&&port.machine&&session::InSession()&&
         port.machine->ram.size()>=0x10000u&&port.machine->ram[0x5000]==8u;};
     const bool stunEnabled = homeEnabled &&
@@ -1022,6 +1023,25 @@ int RunWindowed(Port &port) {
             if (both) {
                 menuPressed = 0;
             }
+            // Stage23 UI owner: P1's saved controller, physical A/B only.
+            // Do not let P2 or remapped LP accidentally accept a row.
+            unsigned trainingButtons=0;
+            if(keys[SDL_SCANCODE_UP]||(pads[0]&kUp))trainingButtons|=recomp::kMenuUp;
+            if(keys[SDL_SCANCODE_DOWN]||(pads[0]&kDown))trainingButtons|=recomp::kMenuDown;
+            if(keys[SDL_SCANCODE_SPACE]||keys[SDL_SCANCODE_RETURN])trainingButtons|=recomp::kMenuConfirm;
+            if(keys[SDL_SCANCODE_BACKSPACE])trainingButtons|=recomp::kMenuBack;
+            if(auto* gp=owners.Gamepad(0)){
+                if(SDL_GetGamepadButton(gp,SDL_GAMEPAD_BUTTON_SOUTH))trainingButtons|=recomp::kMenuConfirm;
+                if(SDL_GetGamepadButton(gp,SDL_GAMEPAD_BUTTON_EAST))trainingButtons|=recomp::kMenuBack;
+                const int y=SDL_GetGamepadAxis(gp,SDL_GAMEPAD_AXIS_LEFTY);
+                if(y<-kDead||SDL_GetGamepadButton(gp,SDL_GAMEPAD_BUTTON_DPAD_UP))trainingButtons|=recomp::kMenuUp;
+                if(y>kDead||SDL_GetGamepadButton(gp,SDL_GAMEPAD_BUTTON_DPAD_DOWN))trainingButtons|=recomp::kMenuDown;
+            }else if(auto* js=owners.RawJoystick(0)){
+                if(SDL_GetNumJoystickButtons(js)>0&&SDL_GetJoystickButton(js,0))trainingButtons|=recomp::kMenuConfirm;
+                if(SDL_GetNumJoystickButtons(js)>1&&SDL_GetJoystickButton(js,1))trainingButtons|=recomp::kMenuBack;
+            }
+            const unsigned trainingPressed=trainingButtons&~previousTrainingButtons;
+            previousTrainingButtons=trainingButtons;
             // Stage picker has its own directional edge and ambiguity
             // handling, independent from HOME/Options button histories.
             unsigned stageRaw = 0u;
@@ -1054,7 +1074,7 @@ int RunWindowed(Port &port) {
             const bool stageLeftEdge = (stagePagePressed & xmvsf_home::stage_nav::Left) != 0u;
             const bool stageRightEdge = (stagePagePressed & xmvsf_home::stage_nav::Right) != 0u;
             if(trainingMenu.Active()||trainingCoinAction){
-                const auto action=trainingMenu.Press(trainingCoinAction?0u:menuPressed);
+                const auto action=trainingMenu.Press(trainingCoinAction?0u:trainingPressed);
                 using TrainingAction=xmvsf_home::TrainingMenu::Action;
                 if(!port.menu.muted&&!audioLog){
                     if(action==TrainingAction::Move)homeAudio.Move();
