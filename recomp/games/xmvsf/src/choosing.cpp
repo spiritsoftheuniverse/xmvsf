@@ -33,6 +33,8 @@ namespace {
     // byte/word bus write. Voice code comes from kSlots[...].nameVoice.
     uint8_t g_soundAccepted[2] = {0, 0};
     bool g_firstConfirmHeard[2]={false,false};
+    bool g_firstNameQueued[2]={false,false};
+    port::xmvsf_select::SelectionAudioEvidence g_frameAudio;
     unsigned g_soundTailFrames = 0u;
     // 87.509: beginning-of-frame native ring pointer and custom grid.
     // Used only to fill missing ROM 0x84 ticks on *actual* grid movement.
@@ -74,7 +76,7 @@ namespace {
             return;
         }
         const unsigned undone = count - 1u;
-        if(undone==0u)g_firstConfirmHeard[n]=false;
+        if(undone==0u){g_firstConfirmHeard[n]=false;g_firstNameQueued[n]=false;}
         const std::uint16_t old = g_committed[n][undone];
         const int at = port::xmvsf_select::Find(old);
         if (at >= 0) g_layout.index[n] = at;
@@ -117,6 +119,8 @@ namespace {
         const std::array<uint16_t, 2> selected{{
             IntendedNativeId(0u), IntendedNativeId(1u)
         }};
+        // Observe original side-coded requests BEFORE canonical name rewrite.
+        g_frameAudio.Observe(machine.ram.data(),machine.ram.size(),g_nameQueueHead,after);
         const unsigned changed = port::xmvsf_select::RewriteQueuedSelectionNames(
             g_nameQueueHead, after, machine.ram.data(),
             machine.ram.size(), selected);
@@ -310,6 +314,7 @@ void ChoosingLayoutBeforeCpu(Machine &machine) {
         g_commitPending = false;
         g_soundAccepted[0] = g_soundAccepted[1] = 0u;
         g_firstConfirmHeard[0]=g_firstConfirmHeard[1]=false;
+        g_firstNameQueued[0]=g_firstNameQueued[1]=false;
         for (unsigned n = 0u; n < 2u; ++n) {
             g_aHeld[n] = g_bHeld[n] = g_confirmQueued[n] = false;
             g_earlySecond[n] = 0xFFFFu;
@@ -327,6 +332,7 @@ void ChoosingLayoutBeforeCpu(Machine &machine) {
     g_cursorSoundBegin = Ram16(kSoundQueueEnd);
     // Reset each frame so speculative run-ahead cannot desynchronize us.
     g_nameQueueHead = g_cursorSoundBegin;
+    g_frameAudio={};
     g_gridBeforeFrame[0] = g_layout.index[0];
     g_gridBeforeFrame[1] = g_layout.index[1];
 
@@ -347,11 +353,20 @@ void ChoosingLayoutBeforeCpu(Machine &machine) {
         // routing to the ROM/session respectively.
         if(phase==2u&&count==1u&&g_accepted[n]==1u&&
            g_soundAccepted[n]==1u&&g_committed[n][0]!=0xFFFFu){
-            // Native phase 02 would normally finish the confirm SFX.
-            // Keep the instant handoff, adding only a missing ring request.
-            if(!RunningAhead()&&!g_firstConfirmHeard[n]){
-                g_firstConfirmHeard[n]=port::xmvsf_select::AppendFirstPickConfirm(machine.ram.data(),machine.ram.size(),n);
-                if(g_firstConfirmHeard[n])std::fprintf(stderr,"XMVSF SELECT FIRST_CONFIRM_RESTORED P%d code=%02X frame=%llu\n",n+1,port::xmvsf_select::FirstPickConfirmCode(n),static_cast<unsigned long long>(machine.frame));
+            // Phase 02 owns TWO distinct native requests: the announcer
+            // and the confirmation effect. Skipping it must preserve both.
+            // A canonical name appended here is already rewritten: move the
+            // queue observation head past it so P2 cannot become P1 speech.
+            if(!RunningAhead()){
+                const unsigned code=port::xmvsf_select::NativeCharacterVoice(g_committed[n][0]);
+                const bool hadName=g_firstNameQueued[n],hadConfirm=g_firstConfirmHeard[n];
+                if(!hadName&&code!=0xffffu)
+                    g_firstNameQueued[n]=port::xmvsf_select::AppendSelectionRingSound(machine.ram.data(),machine.ram.size(),code);
+                if(!hadConfirm)
+                    g_firstConfirmHeard[n]=port::xmvsf_select::AppendFirstPickConfirm(machine.ram.data(),machine.ram.size(),n);
+                g_nameQueueHead=Ram16(kSoundQueueEnd);
+                std::fprintf(stderr,"XMVSF SELECT FIRST_AUDIO P%d id=%04X name=%02X native_name=%u native_confirm=%u queued_name=%u queued_confirm=%u frame=%llu\n",
+                    n+1,g_committed[n][0],code,unsigned(hadName),unsigned(hadConfirm),unsigned(g_firstNameQueued[n]),unsigned(g_firstConfirmHeard[n]),static_cast<unsigned long long>(machine.frame));
             }
             SetRam8(record+5u,4u);
             SetRam8(record,3u);
@@ -504,7 +519,9 @@ void ChoosingLayoutAfterFrame(Machine &machine) {
             // The second character defaults to the next cell across,
             // as native Cyclops->Wolverine / Ryu->Ken did.
             if (prior == 0u && accepted == 1u) {
-                g_firstConfirmHeard[n]=port::xmvsf_select::ObservedPickConfirm(machine.ram.data(),machine.ram.size(),g_cursorSoundBegin,Ram16(kSoundQueueEnd),n);
+                CorrectNativeQueue(machine,Ram16(kSoundQueueEnd));
+                g_firstNameQueued[n]=g_frameAudio.name[n];
+                g_firstConfirmHeard[n]=g_frameAudio.confirm[n];
                 g_layout.index[n] = port::xmvsf_select::NextTeamIndex(g_layout.index[n]);
             }
         }
