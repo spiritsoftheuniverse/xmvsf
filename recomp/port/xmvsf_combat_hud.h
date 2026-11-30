@@ -52,6 +52,9 @@ class Hud {
     static int TinyIndex(unsigned c){
         if(c>='A'&&c<='Z')return int(c-'A');
         if(c>='a'&&c<='z')return 26+int(c-'a');
+        if(c>='0'&&c<='9')return 52+int(c-'0');
+        if(c=='/')return 82;
+        if(c=='\\')return 81;
         return -1;
     }
     Rect TinyGlyph(unsigned c)const{
@@ -161,17 +164,25 @@ class Hud {
         // Do not show uninitialized numbers during the round intro.
         if(!round_)return;
         char total[16];
-        std::snprintf(total,sizeof(total),"%d/%d",used,reading.total);
-        const int totalWidth=int(std::strlen(total))*4-1;
-        const int labelCenter=side?278:105;
-        auto* bytes=reinterpret_cast<unsigned char*>(overlay_.data());
-        XM8733::Text(bytes,W*4,labelCenter-totalWidth/2,46,total,
-            reading.flash?XM8733::Rainbow(static_cast<unsigned>(frame_),side):rgba(68,226,240));
-        if(reading.hitStun>0&&!reading.flash){
-            char hit[16];std::snprintf(hit,sizeof(hit),"%d",reading.hitStun);
-            const int hitWidth=int(std::strlen(hit))*4-1;
-            XM8733::Text(bytes,W*4,side?303:80-hitWidth,46,hit,rgba(255,104,220));
+        // Text.png's two examples are exactly the tinyfont glyphs:
+        // P1 0/60 at x94..116, P2 0\\60 at x267..289, both y45..51.
+        // A digit advances five pixels; the six-pixel slash has one
+        // blank pixel on each side. Keep the source's shaded ink/outline.
+        std::snprintf(total,sizeof(total),"%d%c%d",used,side?'\\':'/',reading.total);
+        int totalWidth=0;
+        for(const char* p=total;*p;++p){
+            const auto g=TinyGlyph(static_cast<unsigned char>(*p));
+            totalWidth+=g.w+((*p=='/'||*p=='\\')?2:0);
         }
+        int x=(side?278:105)-totalWidth/2;
+        for(const char* p=total;*p;++p){
+            const auto g=TinyGlyph(static_cast<unsigned char>(*p));
+            const bool slash=*p=='/'||*p=='\\';
+            if(slash)++x;
+            if(g.w)crop(tiny_,g,x,45);
+            x+=g.w+(slash?1:0);
+        }
+        // No separate per-hit stun-damage number in gameplay.
     }
     void timer(){
         const unsigned hp=std::min(teams_[0].point.hp,teams_[1].point.hp);
