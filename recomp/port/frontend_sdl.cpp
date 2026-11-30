@@ -118,7 +118,7 @@ namespace {
                key == SDL_SCANCODE_LEFT || key == SDL_SCANCODE_RIGHT;
     }
 
-    uint16_t ReadKeyboard(const bool *keys, int player) {
+    uint16_t ReadKeyboard(const bool *keys, int player, uint16_t *combined = nullptr) {
         uint16_t pad = 0;
         const bool zoomHeld = KeyZoomHeld(keys);
         for (int action = 0; action < Table().table.count; action++) {
@@ -130,7 +130,11 @@ namespace {
                 continue;
             }
             if (key != SDL_SCANCODE_UNKNOWN && keys[key]) {
-                pad |= Table().bits[action];
+                const uint16_t bit = Table().bits[action];
+                if (combined && (bit == (7u << 4) || bit == (7u << 7)))
+                    *combined |= bit;
+                else
+                    pad |= bit;
             }
         }
         // (Return starts player 1's game too, unless it has been given something to do)
@@ -140,7 +144,7 @@ namespace {
         return pad;
     }
 
-    uint16_t ReadGamepad(SDL_Gamepad *gp, int player) {
+    uint16_t ReadGamepad(SDL_Gamepad *gp, int player, uint16_t *combined = nullptr) {
         uint16_t pad = 0;
         const bool zoomHeld = ZoomHeld(gp);
         for (int action = 0; action < Table().table.count; action++) {
@@ -150,7 +154,11 @@ namespace {
             }
             if ((input.button >= 0 && SDL_GetGamepadButton(gp, static_cast<SDL_GamepadButton>(input.button))) ||
                 (input.axis >= 0 && SDL_GetGamepadAxis(gp, static_cast<SDL_GamepadAxis>(input.axis)) > kDead)) {
-                pad |= Table().bits[action];
+                const uint16_t bit = Table().bits[action];
+                if (combined && (bit == (7u << 4) || bit == (7u << 7)))
+                    *combined |= bit;
+                else
+                    pad |= bit;
             }
         }
         const int x = zoomHeld ? 0 : SDL_GetGamepadAxis(gp, SDL_GAMEPAD_AXIS_LEFTX);
@@ -558,8 +566,15 @@ int RunWindowed(Port &port) {
     // release only their OWN held buttons. Never mask another player's panel.
     uint16_t previousPlayerPad[Machine::kMaxPlayers]={};
     uint16_t heldAtClose[Machine::kMaxPlayers]={};
+    // A 3K binding that is held at menu exit must not latch LK/MK/HK.
+    // Latch each macro source separately and expand it ONLY at output.
+    uint16_t previousCombinedPad[Machine::kMaxPlayers]={};
+    uint16_t heldCombinedAtClose[Machine::kMaxPlayers]={};
     auto latchMenuInput=[&](){
-        for(int p=0;p<Machine::kMaxPlayers;++p)heldAtClose[p]=previousPlayerPad[p];
+        for(int p=0;p<Machine::kMaxPlayers;++p){
+            heldAtClose[p]=previousPlayerPad[p];
+            heldCombinedAtClose[p]=previousCombinedPad[p];
+        }
     };
     // XMVSF_RECOMP_PAD_OWNER_87_443: one deliberate key/button press
     // per menu action. Releasing all bits rearms the corresponding input.
@@ -911,6 +926,7 @@ int RunWindowed(Port &port) {
             // The keyboard is every player's (each has the keys chosen for it); the first gamepad is player
             // 1's, a second player 2's, and so on
             uint16_t pads[Machine::kMaxPlayers] = {};
+            uint16_t combinedPads[Machine::kMaxPlayers] = {};
             int keyCount = 0;
             const bool *keys = SDL_GetKeyboardState(&keyCount);
             if (keysAfterChat) {
@@ -922,7 +938,7 @@ int RunWindowed(Port &port) {
                     // receives explicitly bound physical/K actions,
                     // not the recomp's default keyboard at the same time.
                     if (player >= 2 || !owners.Physical(player))
-                        pads[player] |= ReadKeyboard(keys, player);
+                        pads[player] |= ReadKeyboard(keys, player, &combinedPads[player]);
                 }
                 port.service = keys[SDL_SCANCODE_9] && !KeyBound(SDL_SCANCODE_9);
             }
@@ -958,13 +974,17 @@ int RunWindowed(Port &port) {
                 // Saved P1/P2 identities are authoritative. P3/P4 retain
                 // remaining unclaimed gamepads for the recomp's co-op modes.
                 SDL_Gamepad *gp = p < 2 ? owners.Gamepad(p) : owners.AdditionalGamepad(p - 2);
-                if (p < 2 && (owners.Physical(p) || owners.Raw(p)))
-                    pads[p] |= owners.ReadRaw(p, Table());
+                if (p < 2 && (owners.Physical(p) || owners.Raw(p))) {
+                    if(homeEnabled)
+                        pads[p] |= owners.ReadRaw(p, Table(), &combinedPads[p]);
+                    else
+                        pads[p] |= owners.ReadRaw(p, Table());
+                }
                 if (!gp) continue;
                 // Once a physical device is explicitly assigned, do NOT
                 // also apply its generic SDL semantic pad mapping.
                 if (p >= 2 || !owners.Physical(p))
-                    pads[p] |= ReadGamepad(gp, p);
+                    pads[p] |= ReadGamepad(gp, p, &combinedPads[p]);
                 const bool left = stepOnTrigger && SDL_GetGamepadAxis(gp, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > kDead;
                 trigger = trigger || left;
                 hurry = hurry || (multi && left);
@@ -980,12 +1000,13 @@ int RunWindowed(Port &port) {
                 port.Key('o');
             }
             uint16_t all = 0;
-            for (const uint16_t one : pads) {
-                all |= one;
-            }
+            for(int p=0;p<Machine::kMaxPlayers;++p)all|=pads[p]|combinedPads[p];
             uint16_t pressed = all & ~previousPad;
             previousPad = all;
-            for(int p=0;p<Machine::kMaxPlayers;++p)previousPlayerPad[p]=pads[p];
+            for(int p=0;p<Machine::kMaxPlayers;++p){
+                previousPlayerPad[p]=pads[p];
+                previousCombinedPad[p]=combinedPads[p];
+            }
             // Start and Select held together open and close the menu, whatever they are bound to (the second
             // of them to go down is not also a press in the menu; neither reaches the game until let go)
             const bool liveTraining=trainingLive()&&!home.Visible()&&!options.Active()&&!stagePicker.Active()&&!port.menu.IsOpen();
@@ -1097,6 +1118,7 @@ int RunWindowed(Port &port) {
                 }
                 latchMenuInput();
                 for(auto& pad:pads)pad=0;
+                for(auto& pad:combinedPads)pad=0;
             } else if (home.Visible()) { // XMVSF_RECOMP_HOME_87_435: main choices in the native SDL3 loop
                 if (stagePicker.Active()) {
                     const auto stageAction = stagePicker.Press(stagePressed, stageLeftEdge, stageRightEdge);
@@ -1236,7 +1258,10 @@ int RunWindowed(Port &port) {
                 homeReturnFromOptions = false;
                 home.Open();
             }
-            for(int p=0;p<Machine::kMaxPlayers;++p)heldAtClose[p]&=previousPlayerPad[p];
+            for(int p=0;p<Machine::kMaxPlayers;++p){
+                heldAtClose[p]&=previousPlayerPad[p];
+                heldCombinedAtClose[p]&=previousCombinedPad[p];
+            }
             // Character selection uses physical A/B independently of combat
             // remapping. Leave Training's established owner path untouched.
             if(homeEnabled&&!session::InSession()&&!home.Visible()&&!options.Active()&&
@@ -1250,7 +1275,8 @@ int RunWindowed(Port &port) {
                 }
             }
             for (int player = 0; player < Machine::kMaxPlayers; player++) {
-                port.pad[player] = pads[player] & ~heldAtClose[player];
+                port.pad[player] = static_cast<uint16_t>((pads[player] & ~heldAtClose[player]) |
+                    (combinedPads[player] & ~heldCombinedAtClose[player]));
             }
             // Independent physical selector input. In the capture, native
             // phases were ready for 525 frames, but the routed panel was
@@ -1310,13 +1336,13 @@ int RunWindowed(Port &port) {
             if(localVersus&&xmvsf_replay::Current().Active()&&port.machine->ram[0x5105]==8){
                 // Capture the missing boundary: mapped device words before
                 // the release latch, and the actual words sent to the board.
-                static uint16_t lastMapped[2]={0xffff,0xffff},lastSent[2]={0xffff,0xffff};
+                static uint16_t lastMapped[2]={0xffff,0xffff},lastMacro[2]={0xffff,0xffff},lastSent[2]={0xffff,0xffff};
                 for(int p=0;p<2;++p){
-                    if(lastMapped[p]!=pads[p]||lastSent[p]!=port.pad[p]){
-                        lastMapped[p]=pads[p];lastSent[p]=port.pad[p];
-                        std::fprintf(stderr,"XMVSF VERSUS_COMBAT_INPUT frame=%llu P%d device=%u mapped=%04X latch=%04X sent=%04X\\n",
+                    if(lastMapped[p]!=pads[p]||lastMacro[p]!=combinedPads[p]||lastSent[p]!=port.pad[p]){
+                        lastMapped[p]=pads[p];lastMacro[p]=combinedPads[p];lastSent[p]=port.pad[p];
+                        std::fprintf(stderr,"XMVSF VERSUS_COMBAT_INPUT frame=%llu P%d device=%u individual=%04X macro=%04X latch=%04X macro_latch=%04X sent=%04X\n",
                             static_cast<unsigned long long>(port.machine->frame),p+1,unsigned(owners.AssignedInstance(p)),
-                            unsigned(pads[p]),unsigned(heldAtClose[p]),unsigned(port.pad[p]));
+                            unsigned(pads[p]),unsigned(combinedPads[p]),unsigned(heldAtClose[p]),unsigned(heldCombinedAtClose[p]),unsigned(port.pad[p]));
                     }
                 }
             }
