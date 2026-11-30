@@ -143,6 +143,15 @@ inline unsigned RewriteQueuedSelectionNames(
 // Only mute separately queued character-owned 0A00 sprite speech here.
 // Never block names A?/C? at the sound transport: we just corrected
 // their source in the ring, and their transfer format is ROM-owned.
+// The actual 618000 transport differs from the FF2648 ring:
+// [0:1] is the command, [5] the prior envelope, [7] the current
+// envelope. The recorded unrelated 05DB request (frame 832) starts
+// a character-owned sample on voice 6. Preserve the 00xx announcer,
+// confirmation, movement, music and control commands.
+inline bool IsSelectionSpriteTransfer(const std::uint8_t* request) {
+    if(!request||request[0]==0u||request[0]==0xffu)return false;
+    return request[7]==0x0au || request[7]==0x16u;
+}
 inline bool AllowNativeSelectionSound(const std::uint8_t *request) {
     if (!request) return false;
     if (SelectionSoundEnvelope(request, 0x0Au))
