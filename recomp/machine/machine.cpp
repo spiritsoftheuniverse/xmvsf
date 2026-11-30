@@ -55,6 +55,11 @@ Machine::Machine(const RomSet &roms)
     sources.cpsB = cpsB;
     sources.objectRegs = objectRegs;
     sources.board = roms.board;
+    qsound.registerObserverUser=this;
+    qsound.registerObserver=[](void* user,uint8_t reg,uint16_t original,uint16_t effective){
+        auto& m=*static_cast<Machine*>(user);
+        xmvsf_replay::Current().Chip(m.frame+1,m.soundCpu.cycles,reg,original,effective);
+    };
     video = Video(sources);
     eeprom.eightBit = m_cps1;
     std::copy(std::begin(roms.board.dip), std::end(roms.board.dip), dip);
@@ -730,6 +735,7 @@ void Machine::WriteRegister(uint32_t address, uint16_t value, uint16_t mask) {
                     soundRam[0x00F] = 0xFF;
                 } else {
                     soundtrack.Request(soundRam, frame);
+                    xmvsf_replay::Current().Audio(frame+1,"AFTER_SOUNDTRACK",soundRam,0,soundRam[15]!=0xff);
                 }
             }
         }
