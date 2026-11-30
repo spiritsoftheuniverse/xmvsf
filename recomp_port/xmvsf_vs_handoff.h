@@ -54,6 +54,21 @@ inline CombatHudClock &CombatHud() {
 inline int HudObjectPhase(int phase, unsigned nativeGameStep) {
     return nativeGameStep == 8u ? 8 : phase;
 }
+// Replacement HUD removal must be based on verified original HUD sources,
+// never the legacy shock's upper-screen/priority/size heuristic.
+// Unknown OAM remains visible: a jumping fighter or effect can use the
+// exact same priority and screen coordinates as an original HUD object.
+inline bool ReplacedHudSource(int phase,unsigned priority,unsigned palette,
+                              unsigned tile,int x,int y,unsigned across,unsigned down) {
+    if (!XM87392::Timeline::mayMaskNativeHud(phase) || !across || !down ||
+        x>=384 || x+int(across*16u)<=0) return false;
+    if (XM87392::verifiedTransitionHud(priority,palette,tile,x,y,across,down))
+        return true;
+    // Same verified native recovery source as Video::PaintRecoverySparkles.
+    return phase==8 && priority==7u && palette==10u &&
+        across==2u && down==2u && tile>=0x3f6d0u && tile<=0x3f6fcu &&
+        x>=-16 && (y==6 || y==18);
+}
 inline unsigned HudStep(unsigned phase, unsigned frame) {
     return CombatHud().Step(phase, frame);
 }
