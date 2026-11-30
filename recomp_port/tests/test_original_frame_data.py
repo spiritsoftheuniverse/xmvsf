@@ -29,7 +29,14 @@ game = (src / "game.cpp").read_text()
 assert game.index("xmvsf_frames::Before(machine);") > game.index("ChoosingLayoutBeforeCpu(machine);")
 assert game.index("xmvsf_frames::After(machine);") < game.index("xmvsf_dizzy::After(machine);")
 menu = (root / "recomp/port/xmvsf_training_menu.h").read_text()
-assert 'case 10:toggle("xmvsf_training_frame_data")' in menu
+assert 'case 9:toggle("xmvsf_training_frame_data")' in menu
+assert "DISPLAY DATA" not in menu and "DrawData(" not in menu
+assert "xmvsf_training_display" not in (src / "training.cpp").read_text()
+front = (root / "recomp/port/frontend_sdl.cpp").read_text()
+assert "framePaneReserved" in front and "initialPane" in front
+assert "paneTransition" not in front and "framePaneSized" not in front
+assert "trainingMenu.DrawData" not in front
+assert "xmvsf_training_display" not in front
 assert "d.ownFramePresentation = true" in (src / "training.cpp").read_text()
 assert "if(!d.ownFramePresentation)" in (root / "recomp/fight/session.cpp").read_text()
 gpp = shutil.which("g++")
