@@ -664,14 +664,21 @@ public:
         if (p < 0 || p >= kPlayers || action < 0 || action >= 14) return "NONE";
         return RawText(rawBindings_[p][size_t(action)]);
     }
-    uint16_t ReadRaw(int p, const BoundTable &table) const {
+    uint16_t ReadRaw(int p, const BoundTable &table, uint16_t *combined = nullptr) const {
         SDL_Joystick *js = RawJoystick(p);
         if (!js) return 0;
         uint16_t out = 0;
         const int count = std::min(table.table.count, 14);
-        for (int a = 0; a < count; ++a)
-            if (IsRawDown(js, rawBindings_[p][size_t(a)]))
-                out |= table.bits[a];
+        for (int a = 0; a < count; ++a) {
+            if (!IsRawDown(js, rawBindings_[p][size_t(a)])) continue;
+            // Keep macros separate from their constituent buttons until
+            // the frontend's per-source menu-release latch has run.
+            const uint16_t bit = table.bits[a];
+            if (combined && (bit == (7u << 4) || bit == (7u << 7)))
+                *combined |= bit;
+            else
+                out |= bit;
+        }
         // Out-of-box directional input for genuine, unmapped arcade sticks.
         const int x = SDL_GetNumJoystickAxes(js) > 0 ? SDL_GetJoystickAxis(js, 0) : 0;
         const int y = SDL_GetNumJoystickAxes(js) > 1 ? SDL_GetJoystickAxis(js, 1) : 0;
