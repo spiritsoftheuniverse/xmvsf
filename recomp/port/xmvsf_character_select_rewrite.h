@@ -197,4 +197,34 @@ inline bool QueueMissingCursorMovementSound(std::uint8_t *ram, std::size_t size,
     return true;
 }
 
+// Phase 02 can be skipped by the custom instant second-pick handoff.
+// Preserve the board's confirmation SFX without replaying name speech.
+// Native ring format is the same as the captured 82/83 and 84/85 SFX.
+inline unsigned FirstPickConfirmCode(unsigned side){return 0x82u+side;}
+inline bool ObservedPickConfirm(const std::uint8_t* ram,std::size_t size,
+                                std::uint16_t before,std::uint16_t after,
+                                unsigned side){
+    if(!ram||size<0x10000u||side>1u||before>0x3f0u||after>0x3f0u||
+       (before&15u)||(after&15u))return false;
+    const unsigned distance=(after+0x400u-before)&0x3f0u;
+    if(distance>0x80u)return false;
+    for(unsigned i=0;i<distance;i+=16u){
+        const auto* p=ram+0x2648u+((before+i)&0x3f0u);
+        if(SelectionSoundEnvelope(p,0x10u)&&p[2]==0&&p[3]==FirstPickConfirmCode(side))return true;
+    }
+    return false;
+}
+inline bool AppendFirstPickConfirm(std::uint8_t* ram,std::size_t size,unsigned side){
+    if(!ram||size<0x10000u||side>1u)return false;
+    const unsigned at=(unsigned(ram[0x2642u])<<8)|ram[0x2643u];
+    if(at>0x3f0u||(at&15u))return false;
+    const unsigned next=(at+16u)&0x3f0u;
+    auto* p=ram+0x2648u+at;
+    for(unsigned i=0;i<16u;++i)p[i]=0;
+    p[3]=static_cast<std::uint8_t>(FirstPickConfirmCode(side));p[6]=0x10u;
+    ram[0x2642u]=static_cast<std::uint8_t>(next>>8);
+    ram[0x2643u]=static_cast<std::uint8_t>(next);
+    return true;
+}
+
 } // namespace port::xmvsf_select
