@@ -1,0 +1,219 @@
+// Authored 384x224 combat HUD. All gameplay readings are native, read-only.
+#pragma once
+#include "xmvsf_home.h"
+#include "xmvsf_vs_handoff.h"
+#include <array>
+#include <vector>
+#include <algorithm>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+namespace port::xmvsf_combat {
+constexpr int W=384,H=224;
+using xmvsf_home::Image;
+using xmvsf_home::Rect;
+inline unsigned word(const std::vector<uint8_t>& r,unsigned p){return unsigned(r[p])*256u+r[p+1];}
+inline uint32_t rgba(unsigned r,unsigned g,unsigned b){return 0xff000000u|(b<<16)|(g<<8)|r;}
+inline uint32_t light(uint32_t c,unsigned percent){
+    return (c&0xff000000u)|((c&255u)*percent/100u)|
+        ((((c>>8)&255u)*percent/100u)<<8)|((((c>>16)&255u)*percent/100u)<<16);
+}
+struct Actor {unsigned id=0,pick=0,hp=0,red=0;};
+struct Team {Actor point,reserve;unsigned oldPick=0;uint64_t swap=0;bool seeded=false;};
+enum class Mode {Arcade,Training,Versus};
+class Hud {
+    Image bars_,braces_,timerBox_,timer_,tiny_,examples_;
+    xmvsf_home::Font points_;
+    std::array<Rect,10> digits_{};
+    std::vector<uint32_t> overlay_;
+    Team teams_[2]{};
+    unsigned wins_[2]{},clock_=99;
+    bool ready_=false,active_=false,round_=false,awarded_=false;
+    uint64_t frame_=0;
+    Mode mode_=Mode::Arcade;
+    static bool canvas(const Image& i){return i.Valid()&&i.width==W&&i.height==H;}
+    static Actor Read(const std::vector<uint8_t>& r,unsigned p){
+        return {word(r,p+0x52),unsigned(r[p+0x220]&1),std::min(144u,word(r,p+0x210)),std::min(144u,word(r,p+0x21a))};
+    }
+    static const char* Name(unsigned id){
+        static constexpr const char* names[]={"Wolverine","Cyclops","Storm","Rogue","Gambit","Sabretooth","Juggernaut","Magneto","Apocalypse","Ryu","Ken","Chun-Li","Dhalsim","Zangief","M. Bison","Akuma","Charlie","Cammy","Chun-Li"};
+        return !(id&1u)&&id<=36?names[id/2]:"";
+    }
+    void pixel(int x,int y,uint32_t c){
+        if(x>=0&&x<W&&y>=0&&y<H&&(c>>24))overlay_[size_t(y)*W+x]=c;
+    }
+    void crop(const Image& src,Rect a,int dx,int dy,unsigned brightness=100){
+        for(int y=0;y<a.h;++y)for(int x=0;x<a.w;++x)
+            pixel(dx+x,dy+y,light(src.pixels[size_t(a.y+y)*src.width+a.x+x],brightness));
+    }
+    static int TinyIndex(unsigned c){
+        if(c>='A'&&c<='Z')return int(c-'A');
+        if(c>='a'&&c<='z')return 26+int(c-'a');
+        return -1;
+    }
+    Rect TinyGlyph(unsigned c)const{
+        const int n=TinyIndex(c);if(n<0)return {};
+        const int bx=n%8*7,by=n/8*7;int l=7,r=-1;
+        for(int y=0;y<7;++y)for(int x=0;x<7;++x)
+            if(tiny_.pixels[size_t(by+y)*tiny_.width+bx+x]>>24){l=std::min(l,x);r=std::max(r,x);}
+        return r>=l?Rect{bx+l,by,r-l+1,7}:Rect{};
+    }
+    int TinyWidth(const char* s)const{
+        int n=0;for(;*s;++s){auto g=TinyGlyph((unsigned char)*s);n+=g.w?g.w+1:4;}return std::max(0,n-1);
+    }
+    void name(const char* s,int x,int y,bool right,unsigned bright){
+        if(right)x-=TinyWidth(s);
+        for(;*s;++s){
+            auto g=TinyGlyph((unsigned char)*s);
+            if(g.w){crop(tiny_,g,x,y,bright);x+=g.w+1;}
+            else {if(*s=='-'||*s=='.'){pixel(x+1,y+4,light(0xffffffffu,bright));if(*s=='-')pixel(x+2,y+4,light(0xffffffffu,bright));}x+=4;}
+        }
+    }
+    void bar(unsigned side,const Actor& a,bool lower,int dx,int dy,int heightMix){
+        // Left authored braces are mirrored in the art itself, not resampled.
+        const int y0=lower?31:19,y1=lower?38:29;
+        const int x0=side?200:0,x1=side?W:184;
+        const unsigned bright=unsigned(100-heightMix*30/100);
+        for(int y=y0;y<=y1;++y)for(int x=x0;x<x1;++x){
+            uint32_t c=braces_.pixels[size_t(y)*W+x];
+            if(c>>24)pixel(x+dx,y+dy,light(0xffffffffu,bright));
+        }
+        const int top=lower?33:21,rows=lower?4:7;
+        const unsigned hp=a.hp,red=std::max(a.hp,a.red);
+        // Source row is exactly 144 pixels, with a single lighter inner tip.
+        const uint32_t yellow=bars_.pixels[21*W+30],tip=bars_.pixels[21*W+173];
+        const uint32_t damage=bars_.pixels[21*W+231];
+        for(int row=0;row<rows;++row){
+            const int outer=lower?18-row:30-row;
+            for(unsigned k=0;k<144;++k){
+                const int x=side?383-outer-int(k):outer+int(k);
+                uint32_t c=0;
+                if(k<hp)c=(k+1==hp)?tip:yellow;
+                else if(k<red)c=damage;
+                if(c)pixel(x+dx,top+row+dy,light(c,bright));
+            }
+        }
+        // Names occupy the same authored text rows. Draw after the bars.
+        const int anchor=lower?19:29;
+        name(Name(a.id),(side?384-anchor:anchor)+dx,(lower?33:24)+dy,side!=0,100);
+    }
+    void tagBars(unsigned side,const Team& t){
+        // Slot identities are swapped by the 68000. Animate old point and
+        // reserve independently, then settle into the exact authored geometry.
+        if(!t.swap||frame_>=t.swap+10){
+            bar(side,t.point,false,0,0,0);bar(side,t.reserve,true,0,0,100);return;
+        }
+        const unsigned age=unsigned(frame_-t.swap);
+        const int direction=side?-1:1;
+        const bool first=age<5;
+        const int n=first?int(age+1):int(10-age);
+        // First half: outgoing point -9/-9, incoming reserve +10/+10.
+        // Second half: use the new sizes, easing the offsets to zero.
+        if(first){
+            bar(side,t.reserve,false,-direction*9*n/5,-9*n/5,0);
+            bar(side,t.point,true,direction*10*n/5,10*n/5,100);
+        }else{
+            bar(side,t.reserve,true,-direction*9*n/5,-9*n/5,100);
+            bar(side,t.point,false,direction*10*n/5,10*n/5,0);
+        }
+    }
+    void timer(){
+        bool low=false,lost=false;
+        for(const auto& t:teams_){
+            low|=t.point.hp*10<144*3||t.reserve.hp*10<144*3;
+            lost|=t.point.hp==0&&t.reserve.hp==0;
+        }
+        // KO lettering is embedded in TimerBox.png. Select only its
+        // neutral white/gray ink; never recolor the blue frame or red box.
+        for(int y=19;y<=48;++y)for(int x=160;x<=223;++x){
+            uint32_t c=timerBox_.pixels[size_t(y)*W+x];
+            if(!c)continue;
+            const unsigned rr=c&255u,g=(c>>8)&255u,b=(c>>16)&255u;
+            if(x>=181&&x<=202&&y>=20&&y<=32&&rr==g&&g==b&&rr>=180){
+                if(lost){if((frame_/4)&1u)c=rgba(255,32,32);}
+                else if(low)c=rgba(rr*70/100,rr*18/100,rr*12/100);
+            }
+            pixel(x,y,c);
+        }
+        const auto& a=digits_[(clock_/10)%10];const auto& b=digits_[clock_%10];
+        const int x=192-(a.w+b.w+2)/2;
+        crop(timer_,a,x,35);crop(timer_,b,x+a.w+2,35);
+    }
+public:
+    bool Configure(bool enabled){
+        if(!enabled)return false;
+        bars_=xmvsf_home::LoadPng("combathud/Bars.png");braces_=xmvsf_home::LoadPng("combathud/Braces.png");
+        timerBox_=xmvsf_home::LoadPng("combathud/TimerBox.png");examples_=xmvsf_home::LoadPng("combathud/Text.png");
+        timer_=xmvsf_home::LoadPng("sf2timer.png");tiny_=xmvsf_home::LoadPng("tinyfont.png");
+        points_.Load("sf2fontsmall.png",8);
+        ready_=canvas(bars_)&&canvas(braces_)&&canvas(timerBox_)&&canvas(examples_)&&
+            timer_.Valid()&&timer_.width==96&&timer_.height==12&&tiny_.Valid()&&tiny_.width==56&&tiny_.height==84&&points_.sheet.Valid();
+        if(ready_){
+            // Timer sheet is proportional 1..9,0. Detect transparent gutters
+            // rather than impose a uniform digit width.
+            int start=-1,n=0;
+            for(int x=0;x<=timer_.width;++x){
+                bool ink=false;if(x<timer_.width)for(int y=0;y<timer_.height;++y)ink|=(timer_.pixels[size_t(y)*timer_.width+x]>>24)!=0;
+                if(ink&&start<0)start=x;
+                if(!ink&&start>=0){if(n<10)digits_[(n+1)%10]={start,0,x-start,12};++n;start=-1;}
+            }
+            ready_=n==10;
+            if(ready_)overlay_.resize(W*H);
+        }
+        std::fprintf(stderr,"XMVSF COMBAT_HUD %s source-art 384x224\n",ready_?"READY":"REFUSED");
+        return ready_;
+    }
+    bool Ready()const{return ready_;}
+    bool Active()const{return active_;}
+    void SetMode(Mode mode){mode_=mode;wins_[0]=wins_[1]=0;Reset();}
+    void Reset(){teams_[0]={};teams_[1]={};active_=round_=awarded_=false;frame_=0;}
+    void Observe(const std::vector<uint8_t>& r,uint64_t frame,bool allow){
+        if(!ready_||!allow||r.size()<65536||r[0x5100]==0||word(r,0x5104)!=8){Reset();return;}
+        if(active_&&frame<frame_)Reset();
+        if(active_&&frame==frame_)return;
+        const unsigned phase=r[0x5000];
+        if(phase<6){Reset();return;}
+        frame_=frame;active_=true;
+        const unsigned bcd=r[0x5008];
+        if((bcd>>4)<=9&&(bcd&15)<=9)clock_=(bcd>>4)*10+(bcd&15);
+        if(phase==8&&!round_){round_=true;awarded_=false;}
+        for(unsigned side=0;side<2;++side){
+            auto& t=teams_[side];const auto p=Read(r,0x4000+side*0x400),q=Read(r,0x4800+side*0x400);
+            if(t.seeded&&t.oldPick!=p.pick&&phase==8)t.swap=frame;
+            t.point=p;t.reserve=q;t.oldPick=p.pick;t.seeded=true;
+        }
+        if(mode_==Mode::Versus&&round_&&!awarded_){
+            const bool l=teams_[0].point.hp==0&&teams_[0].reserve.hp==0;
+            const bool rr=teams_[1].point.hp==0&&teams_[1].reserve.hp==0;
+            if(l!=rr){++wins_[l?1:0];awarded_=true;}
+        }
+    }
+    bool Paint(uint32_t* dst,size_t count,unsigned width,unsigned height,unsigned step){
+        if(!active_||!dst||width!=W||height!=H||count<W*H||!step)return false;
+        std::fill(overlay_.begin(),overlay_.end(),0u);
+        for(unsigned side=0;side<2;++side)tagBars(side,teams_[side]);
+        timer();
+        // Only a known KO-based versus count is shown; do not synthesize
+        // arcade score or infer native score digits from health.
+        if(mode_==Mode::Versus){
+            char label[32];for(unsigned side=0;side<2;++side){
+                std::snprintf(label,sizeof(label),"%u WINS",wins_[side]);
+                points_.Text(overlay_,W,H,label,side?206:178,10,1.f,255,side?0:2);
+            }
+        }else if(mode_==Mode::Arcade){
+            points_.Text(overlay_,W,H,"NEW HERO",178,10,1.f,255,2);
+        }
+        for(int y=0;y<60;++y)for(int x=0;x<W;++x){
+            const auto n=size_t(y)*W+x;uint32_t c=overlay_[n];
+            if(!(c>>24)||(!XM87392::visible(x,y,step)&&!XM87392::shineCore(x,y,step)))continue;
+            if(step<XM87392::RevealFrames){
+                const uint32_t rgb=((c&255u)<<16)|(c&0xff00u)|((c>>16)&255u);
+                const uint32_t glow=XM87392::shineRGB(rgb,x,y,step);
+                c=(c&0xff000000u)|((glow&255u)<<16)|(glow&0xff00u)|((glow>>16)&255u);
+            }
+            xmvsf_home::Blend(dst[n],c);
+        }
+        return true;
+    }
+};
+}
