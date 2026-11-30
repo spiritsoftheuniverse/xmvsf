@@ -465,7 +465,10 @@ int RunWindowed(Port &port) {
     xmvsf_combat::Hud combatHud;
     // Local Versus starts through native Start pulses, never training routing.
     bool versusJoining=false;
+    bool localVersus=false;
     unsigned versusJoinFrames=0;
+    uint16_t versusSelectLatch[2]={0,0};
+    bool versusSelectReady[2]={false,false};
     combatHud.Configure(homeEnabled && !(std::getenv("XMVSF_COMBAT_HUD") &&
         std::strcmp(std::getenv("XMVSF_COMBAT_HUD"),"0")==0));
     xmvsf_stun::Meter stunBar;
@@ -1118,6 +1121,7 @@ int RunWindowed(Port &port) {
                             homeAudio.Select(); // missing WAV/device: retain button feedback
                         combatHud.SetMode(xmvsf_combat::Mode::Training);
                         versusJoining=false;
+                        localVersus=false;
                         session::StartSession(*port.machine);
                         stagePicker.Close();
                         home.Hide();
@@ -1131,6 +1135,7 @@ int RunWindowed(Port &port) {
                 case xmvsf_home::Action::Arcade:
                     combatHud.SetMode(xmvsf_combat::Mode::Arcade);
                     versusJoining=false;
+                    localVersus=false;
                     if (stageBeforeTraining >= 0) {
                         SetFeatureForNow(session::kStageFeature, stageBeforeTraining);
                         stageBeforeTraining = -1;
@@ -1161,7 +1166,13 @@ int RunWindowed(Port &port) {
                     }
                     // Join both native sides with Start, no training input takeover.
                     versusJoining=true;
+                    localVersus=true;
                     versusJoinFrames=0;
+                    versusSelectReady[0]=versusSelectReady[1]=false;
+                    versusSelectLatch[0]=versusSelectLatch[1]=0;
+                    // Ordinary local Versus is two people, not the upstream
+                    // four-person tag-team feature from saved settings.
+                    SetFeatureForNow("tag_team",0);
                     EndSessionFeatures();
                     SetFeature("free_play", true);
                     ensureSelectMusic();
@@ -1231,6 +1242,60 @@ int RunWindowed(Port &port) {
             }
             for (int player = 0; player < Machine::kMaxPlayers; player++) {
                 port.pad[player] = pads[player] & ~heldAtClose;
+            }
+            // Independent physical selector input. In the capture, native
+            // phases were ready for 525 frames, but the routed panel was
+            // always zero. Do not depend on combat bindings or the shared
+            // menu-close mask for this local two-controller screen.
+            const bool nativeVersusSelect=localVersus&&!home.Visible()&&!options.Active()&&
+                !stagePicker.Active()&&!port.menu.IsOpen()&&
+                port.machine->ram[0x5104]==0&&port.machine->ram[0x5105]==4;
+            for(int p=0;p<2;++p){
+                const unsigned phase=port.machine->ram[0x5180+0x20*p];
+                if(!nativeVersusSelect||phase==0){
+                    versusSelectReady[p]=false;
+                    continue;
+                }
+                constexpr uint16_t selectMask=kSticks|kAllButtons;
+                uint16_t ui=pads[p]&(kSticks|kKick1|kKick2);
+                if(auto* gp=owners.Gamepad(p)){
+                    const int x=SDL_GetGamepadAxis(gp,SDL_GAMEPAD_AXIS_LEFTX);
+                    const int y=SDL_GetGamepadAxis(gp,SDL_GAMEPAD_AXIS_LEFTY);
+                    if(x<-kDead||SDL_GetGamepadButton(gp,SDL_GAMEPAD_BUTTON_DPAD_LEFT))ui|=kLeft;
+                    if(x>kDead||SDL_GetGamepadButton(gp,SDL_GAMEPAD_BUTTON_DPAD_RIGHT))ui|=kRight;
+                    if(y<-kDead||SDL_GetGamepadButton(gp,SDL_GAMEPAD_BUTTON_DPAD_UP))ui|=kUp;
+                    if(y>kDead||SDL_GetGamepadButton(gp,SDL_GAMEPAD_BUTTON_DPAD_DOWN))ui|=kDown;
+                    if(SDL_GetGamepadButton(gp,SDL_GAMEPAD_BUTTON_SOUTH))ui|=kKick1;
+                    if(SDL_GetGamepadButton(gp,SDL_GAMEPAD_BUTTON_EAST))ui|=kKick2;
+                }else if(auto* js=owners.RawJoystick(p)){
+                    const int x=SDL_GetNumJoystickAxes(js)>0?SDL_GetJoystickAxis(js,0):0;
+                    const int y=SDL_GetNumJoystickAxes(js)>1?SDL_GetJoystickAxis(js,1):0;
+                    const Uint8 hat=SDL_GetNumJoystickHats(js)>0?SDL_GetJoystickHat(js,0):0;
+                    if(x<-9000||(hat&SDL_HAT_LEFT))ui|=kLeft;
+                    if(x>9000||(hat&SDL_HAT_RIGHT))ui|=kRight;
+                    if(y<-9000||(hat&SDL_HAT_UP))ui|=kUp;
+                    if(y>9000||(hat&SDL_HAT_DOWN))ui|=kDown;
+                    if(SDL_GetNumJoystickButtons(js)>0&&SDL_GetJoystickButton(js,0))ui|=kKick1;
+                    if(SDL_GetNumJoystickButtons(js)>1&&SDL_GetJoystickButton(js,1))ui|=kKick2;
+                }
+                if(!versusSelectReady[p]){
+                    // Keep held directions live; do not let a held menu
+                    // confirmation become an accidental first character.
+                    versusSelectLatch[p]=ui&(kKick1|kKick2);
+                    versusSelectReady[p]=true;
+                }
+                versusSelectLatch[p]&=ui;
+                port.pad[p]=static_cast<uint16_t>((port.pad[p]&~selectMask)|(ui&~versusSelectLatch[p]));
+                if(xmvsf_replay::Current().Active()){
+                    static uint16_t lastUi[2]={0xffff,0xffff},lastOut[2]={0xffff,0xffff};
+                    if(lastUi[p]!=ui||lastOut[p]!=port.pad[p]){
+                        lastUi[p]=ui;lastOut[p]=port.pad[p];
+                        std::fprintf(stderr,"XMVSF VERSUS_INPUT frame=%llu P%d device=%u ui=%04X mapped=%04X latch=%04X out=%04X phase=%u\n",
+                            static_cast<unsigned long long>(port.machine->frame),p+1,
+                            unsigned(owners.AssignedInstance(p)),unsigned(ui),unsigned(pads[p]),
+                            unsigned(versusSelectLatch[p]),unsigned(port.pad[p]),phase);
+                    }
+                }
             }
         }
 
