@@ -26,14 +26,17 @@ async function load(f){
  const magic=new TextDecoder().decode(await readAt(0,8));
  if(magic!=='XMREPLAY')throw Error('Not an XMVSF F9 replay');
  // Read in 1 MiB windows, retaining only indexes, not the entire replay.
+ cache.clear();const previous={};
  let offset=8,windowStart=-1,window=new Uint8Array(),truncated=false;
  while(offset+32<=f.size){
    if(offset<windowStart||offset+32>windowStart+window.length){windowStart=offset;window=await readAt(offset,Math.min(1048576,f.size-offset))}
    const h=new DataView(window.buffer,window.byteOffset+offset-windowStart,32);
-   const k=h.getUint32(0,true),frame=h.getUint32(4,true)+4294967296*h.getUint32(8,true),
+   const type=h.getUint32(0,true),k=type&0x7fffffff,delta=Boolean(type>>>31),frame=h.getUint32(4,true)+4294967296*h.getUint32(8,true),
     w=h.getUint32(12,true),height=h.getUint32(16,true),raw=h.getUint32(20,true),size=h.getUint32(24,true),crc=h.getUint32(28,true);
    if(k<1||k>7||!raw||raw>4194304||!size||offset+32+size>f.size){truncated=true;break}
-   const rec={kind:k,frame,w,h:height,raw,size,crc,at:offset+32};
+   if(delta&&(k>3||!previous[k]||previous[k].raw!==raw||previous[k].w!==w||previous[k].h!==height)){truncated=true;break}
+   const rec={kind:k,frame,w,h:height,raw,size,crc,at:offset+32,prev:delta?previous[k]:null,source:f};
+   if(k<=3)previous[k]=rec;
    if(!records.has(frame))records.set(frame,{sound:[],chip:[]});
    const item=records.get(frame);
    if(k===4)item.sound.push(rec);else if(k===5)item.chip.push(rec);else item[k]=rec;
@@ -47,12 +50,21 @@ async function load(f){
 }
 const crcTable=Uint32Array.from({length:256},(_,i)=>{let x=i;for(let j=0;j<8;j++)x=(x>>>1)^((x&1)?0xEDB88320:0);return x>>>0});
 function crc32(bytes){let c=0xffffffff;for(const x of bytes)c=crcTable[(c^x)&255]^(c>>>8);return (c^0xffffffff)>>>0}
+const cache=new Map();
 async function decode(rec){
  if(!rec)return null;
- const stream=file.slice(rec.at,rec.at+rec.size).stream().pipeThrough(new DecompressionStream('deflate'));
- const data=new Uint8Array(await new Response(stream).arrayBuffer());
- if(data.length!==rec.raw||crc32(data)!==rec.crc)throw Error('Corrupt record at frame '+rec.frame);
- return data;
+ if(cache.has(rec))return cache.get(rec);
+ const chain=[];let current=rec;
+ while(current&&!cache.has(current)){chain.push(current);current=current.prev;if(chain.length>60)throw Error('Invalid delta chain');}
+ let base=current?cache.get(current):null;
+ while(chain.length){const r=chain.pop();const stream=r.source.slice(r.at,r.at+r.size).stream().pipeThrough(new DecompressionStream('deflate'));
+  const data=new Uint8Array(await new Response(stream).arrayBuffer());
+  if(data.length!==r.raw)throw Error('Invalid record length at frame '+r.frame);
+  if(r.prev){if(!base||base.length!==data.length)throw Error('Missing delta base');for(let i=0;i<data.length;i++)data[i]^=base[i];}
+  if(crc32(data)!==r.crc)throw Error('Corrupt record at frame '+r.frame);
+  base=data;if(r.kind<=3&&r.source===file){cache.set(r,data);while(cache.size>18)cache.delete(cache.keys().next().value);}
+ }
+ return base;
 }
 function report(data){
  if(!data||data.length<0x15054)return 'No native state for this displayed frame.';
