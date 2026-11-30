@@ -350,7 +350,8 @@ void Raster::DrawObjects(int rasterLine, const Layers &layers, const PictureOpti
         const bool liveHp = hudSource && t.level == 7u &&
             XM87392::verifiedTransitionHud(t.level, t.attributes & 0x1Fu, t.entryTile,
                 sourceX, sourceY, across, down);
-        const bool shockTile = hudSource && hudStep < XM87392::RevealFrames;
+        // Match the board renderer: no native HUD reveal under authored art.
+        const bool shockTile = !options.customCombatHud && hudSource && hudStep < XM87392::RevealFrames;
         const uint32_t mask = masks[t.level] | 0x80000000u;
         for (int k = 0; k < 16; k++) {
             const int px = sx + k;
