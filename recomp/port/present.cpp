@@ -723,6 +723,7 @@ void Presenter::Show(const uint32_t *pixels, int width, int height, const SDL_FR
         }
         overlay();
         if(m_sidePane)m_sidePane(m_renderer);
+        DrawF10Status();
         SDL_RenderPresent(m_renderer);
         return;
     }
