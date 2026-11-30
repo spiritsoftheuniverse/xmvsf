@@ -12,6 +12,7 @@
 #include "xmvsf_home.h" // XMVSF_RECOMP_HOME_87_435
 #include "xmvsf_menu_audio.h" // XMVSF_RECOMP_HOME_87_437
 #include "xmvsf_versus_audio.h" // 87.482: FBNeo native VS timing and one-shot song
+#include "xmvsf_combat_hud.h"
 #include "xmvsf_stun_bar.h" // 87.526: verified native resistance, original stun artwork
 #include "../model/model.h"
 #include "xmvsf_window.h"
@@ -461,6 +462,8 @@ int RunWindowed(Port &port) {
     const auto stunArt = stunEnabled ? xmvsf_home::LoadPng("stunbar_base.png") : xmvsf_home::Image{};
     const XM8733::BarArt stunBase{reinterpret_cast<const unsigned char*>(stunArt.pixels.data()),
         stunArt.width,stunArt.height,stunArt.width*4};
+    xmvsf_combat::Hud combatHud;
+    combatHud.Configure(homeEnabled);
     xmvsf_stun::Meter stunBar;
     stunBar.Configure(port.roms.program,stunBase,stunEnabled,
                       std::getenv("XMVSF_STUN_TRACE")!=nullptr);
@@ -476,6 +479,7 @@ int RunWindowed(Port &port) {
     // The request filter is XMVSF-only and music-only: native SFX remain.
     port.machine->soundtrack.suppressXmvsfVsMusic = homeEnabled;
     port.machine->video.hudShock = homeEnabled;
+    port.machine->video.customCombatHud = combatHud.Ready();
     xmvsf_home::TexturedMenu homeTextures(home);
     xmvsf_home::StagePicker stagePicker; // XMVSF_RECOMP_STAGES_87_455
     xmvsf_home::SelectReveal selectReveal;
@@ -1119,6 +1123,7 @@ int RunWindowed(Port &port) {
                 if (choice != xmvsf_home::Action::None) homeAudio.Select();
                 switch (choice) {
                 case xmvsf_home::Action::Arcade:
+                    combatHud.SetMode(xmvsf_combat::Mode::Arcade);
                     if (stageBeforeTraining >= 0) {
                         SetFeatureForNow(session::kStageFeature, stageBeforeTraining);
                         stageBeforeTraining = -1;
@@ -1134,9 +1139,11 @@ int RunWindowed(Port &port) {
                     home.Hide();
                     break;
                 case xmvsf_home::Action::Training:
+                    combatHud.SetMode(xmvsf_combat::Mode::Training);
                     stagePicker.Open(); // select before training resets the machine
                     break;
                 case xmvsf_home::Action::Versus:
+                    combatHud.SetMode(xmvsf_combat::Mode::Versus);
                     if (stageBeforeTraining >= 0) {
                         SetFeatureForNow(session::kStageFeature, stageBeforeTraining);
                         stageBeforeTraining = -1;
@@ -1299,7 +1306,7 @@ int RunWindowed(Port &port) {
         }
 
         homeAudio.Step(home.Visible() || options.Active()); // XMVSF_RECOMP_OPTIONS_87_442
-        if (home.Visible()) { versusAudio.Stop(); stunBar.Reset(); }
+        if (home.Visible()) { versusAudio.Stop(); stunBar.Reset(); combatHud.Reset(); }
         if (options.Active()) { // XMVSF_RECOMP_OPTIONS_87_442: three native tabs
             if (presenter.Renderer()) {
                 presenter.UseClassicMenuCanvas(true);
@@ -1423,6 +1430,8 @@ int RunWindowed(Port &port) {
                 replayKeyEvidence("AUTO SELECT STOP");
             }
         }
+        combatHud.Observe(port.machine->ram,static_cast<std::uint64_t>(port.machine->frame),
+                          homeEnabled&&!cps2recomp::model::On());
         stunBar.Observe(port.machine->ram,static_cast<std::uint64_t>(port.machine->frame),
                         stunVisible && !cps2recomp::model::On());
         // The captured ROM stays in step 04 throughout the VS screen.
@@ -1540,6 +1549,7 @@ int RunWindowed(Port &port) {
             if (port.machine->StunDepth())
                 stunBar.Paint(nativeGamePixels.data(),nativeGamePixels.size(),port.ShownWidth(),
                               Video::kHeight,stunShockStep(),port.machine->StunDepth());
+            combatHud.Paint(nativeGamePixels.data(),nativeGamePixels.size(),port.ShownWidth(),Video::kHeight,stunShockStep());
             const bool f6Saved = nativeCapture.SavePixels("gameplay", nativeGamePixels.data(),
                                      port.ShownWidth(), Video::kHeight);
             // 87.488: pair this exact F6 gameplay PNG with a read-only
@@ -1684,6 +1694,7 @@ int RunWindowed(Port &port) {
         }
         if (!drawn && !framePane && !trainingMenu.Active() && !(trainingLive()&&FeatureOn("xmvsf_training_display")) && port.gpuWanted &&
             !(stunBar.Active() && port.ShownWidth()==384) &&
+            !combatHud.Active() &&
             presenter.UsesGpu() && !presenter.Shaded() &&
             !turned && !port.FramedColumns()) {
             if (port.gpuPicture.Device() != presenter.Device()) {
@@ -1731,6 +1742,11 @@ int RunWindowed(Port &port) {
                 else if (zoomed.panel && port.ShownWidth()==384 && shown.size()>=2*xmvsf_stun::kPixels)
                     stunBar.Paint(shown.data()+xmvsf_stun::kPixels,shown.size()-xmvsf_stun::kPixels,
                                   port.ShownWidth(),Video::kHeight,stunShockStep(),port.machine->StunDepth());
+            }
+            if(!zoomed.columns){
+                if(!isZoomed)combatHud.Paint(shown.data(),shown.size(),port.ShownWidth(),Video::kHeight,stunShockStep());
+                else if(zoomed.panel&&port.ShownWidth()==384&&shown.size()>=2*xmvsf_stun::kPixels)
+                    combatHud.Paint(shown.data()+xmvsf_stun::kPixels,shown.size()-xmvsf_stun::kPixels,384,Video::kHeight,stunShockStep());
             }
             if(framePane&&!trainingMenu.Active()&&!isZoomed&&!zoomed.columns&&FeatureOn("xmvsf_version4"))
                 xmvsf_home::frame_pane::Float(shown,port.ShownWidth(),Video::kHeight);
