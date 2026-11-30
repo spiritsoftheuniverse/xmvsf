@@ -5,11 +5,22 @@
 // them). Made-up play needs them to go up the ladder to its end ('make explore', game.cfg's explore features).
 #include "session.h"
 #include "xmvsf.h"
+#include <algorithm>
 
 namespace cps2recomp {
 
 namespace {
     using namespace xmvsf;
+
+    // Presentation only: keep native infinite-time protection untouched.
+    // ClockFrame is the same guest tick used by the original countdown;
+    // normal FFFCF9=1 reloads 110 ticks (verified in two F9 captures).
+    constexpr unsigned kNormalClockTicks=110;
+    unsigned visualSeconds=99,visualTicks=0,trainingPoints=0;
+    bool visualClockActive=false;
+    unsigned DecodeClock(unsigned bcd){
+        return (bcd>>4)<=9&&(bcd&15)<=9?(bcd>>4)*10+(bcd&15):99u;
+    }
 
     // 0155A2 and 015B6A: sub.w d5,0x210(a6), a hit's damage (D5) off the health of the character hit (A6), either of
     // a side's two. Health at nothing or below after it is a knockout (the partner then comes in, or the round is
@@ -34,9 +45,36 @@ namespace {
         if (session::NoKnockOut() && !(session::InSession() && FeatureOn("xmvsf_training_ko")) && static_cast<int16_t>(c.d[5] & 0xFFFF) >= health) {
             SetLow16(c.d[5], static_cast<uint32_t>(health > 1 ? health - 1 : 0));
         }
+        // Award only real damage leaving P2's health, before any training
+        // refills/reset. This is practice scoring, not a claimed arcade score.
+        if(side==1 && session::InSession() && !RunningAhead() &&
+           Ram8(kFight)==kFighting && health>0){
+            const int damage=static_cast<int16_t>(c.d[5]&0xffffu);
+            if(damage>0)
+                trainingPoints=std::min(99999999u,trainingPoints+100u*unsigned(std::min<int>(health,damage)));
+        }
         return false;
     }
 } // namespace
+
+void XmvsfHudCountersBefore(Machine& machine){
+    if(RunningAhead())return;
+    if(machine.frame==0 || !session::InSession() ||
+       Ram16(xmvsf::kGameStep)==xmvsf::kGameChoosing)
+        trainingPoints=0;
+    if(machine.frame==0 || Ram8(xmvsf::kPlaying)==0 ||
+       Ram16(xmvsf::kGameStep)!=xmvsf::kGameMatch ||
+       Ram8(xmvsf::kFight)<xmvsf::kFighting ||
+       !(FeatureOn("infinite_time") || session::NoClock())){
+        visualClockActive=false;
+        visualTicks=0;
+    }
+}
+
+unsigned XmvsfHudClock(){
+    return visualClockActive?visualSeconds:DecodeClock(Ram8(xmvsf::kRoundClock));
+}
+unsigned XmvsfTrainingPoints(){return trainingPoints;}
 
 void RegisterCheats() {
     AddHook(0x0155A2, "Damage", Damage);
@@ -45,6 +83,19 @@ void RegisterCheats() {
     // the cheat the frame is given back first, so the clock stands still.
     AddHook(0x00FB14, "ClockFrame", [](M68K &) {
         if (FeatureOn("infinite_time") || session::NoClock()) {
+            if(!RunningAhead() && Ram8(kPlaying)!=0 && Ram16(kGameStep)==kGameMatch &&
+               Ram8(kFight)==kFighting){
+                if(!visualClockActive){
+                    visualClockActive=true;
+                    visualSeconds=DecodeClock(Ram8(kRoundClock));
+                    visualTicks=Ram8(kClockFrames);
+                    if(!visualTicks)visualTicks=kNormalClockTicks;
+                }
+                if(--visualTicks==0){
+                    visualSeconds=visualSeconds?visualSeconds-1u:99u;
+                    visualTicks=kNormalClockTicks;
+                }
+            }
             SetRam8(kClockFrames, static_cast<uint8_t>(Ram8(kClockFrames) + 1));
         }
         return false;
