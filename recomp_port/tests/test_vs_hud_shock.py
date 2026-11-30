@@ -58,7 +58,12 @@ def main():
     assert "shared[0] == 0x00 && shared[1] == 0x04" in sound
     assert "shared[0x0F] = 0xFF;" in sound
     assert "state.song == 0x02" in sound and "shared[1] == 0x05" in sound
-    assert "port.machine->video.hudShock = homeEnabled;" in front
+    assert "port.machine->video.hudShock = combatHud.Ready();" in front
+    assert "if(homeEnabled && !combatHud.Configure(true))" in front
+    assert "native fallback forbidden" in front
+    assert "port.machine->video.customCombatHud = combatHud.Ready();" in front
+    assert "const bool shockTile = !customCombatHud && hudSource" in video
+    assert "const bool shockTile = !options.customCombatHud && hudSource" in native
     assert "versusAudio.Start(sequence)" in front
     assert "xmvsf_vs::PreviewShockAt(" not in front
     assert "if (!wasRecording && f10.Active()" not in front
