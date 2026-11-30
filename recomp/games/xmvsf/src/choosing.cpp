@@ -15,6 +15,7 @@
 #include <array>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 
 namespace cps2recomp {
 
@@ -37,6 +38,7 @@ namespace {
     bool g_firstConfirmHeard[2]={false,false};
     bool g_firstNameQueued[2]={false,false};
     port::xmvsf_select::SelectionAudioEvidence g_frameAudio;
+    uint64_t g_audioFrame=0;
     unsigned g_soundTailFrames = 0u;
     // 87.509: beginning-of-frame native ring pointer and custom grid.
     // Used only to fill missing ROM 0x84 ticks on *actual* grid movement.
@@ -105,7 +107,8 @@ namespace {
     bool SelectTrace(){return !RunningAhead()&&(xmvsf_replay::Current().Active()||std::getenv("XMVSF_SELECT_TRACE"));}
     void TraceSound(Machine& m,const char* kind,const uint8_t* bytes,unsigned offset,bool allowed){
         if(!SelectTrace()||!bytes)return;
-        xmvsf_replay::Current().Audio(m.frame,kind,bytes,offset,allowed);
+        if(std::strcmp(kind,"QSOUND_TRANSFER")!=0)
+            xmvsf_replay::Current().Audio(g_audioFrame,kind,bytes,offset,allowed);
         std::fprintf(stderr,"XMVSF SELECT_TRACE %s frame=%llu cycles=%llu offset=%04X allowed=%u phase=%02X/%02X count=%u/%u progress=%02X/%02X picks=%04X/%04X/%04X/%04X bytes=",
             kind,static_cast<unsigned long long>(m.frame),static_cast<unsigned long long>(m.cpu.cycles),offset,unsigned(allowed),
             Ram8(kChoosing),Ram8(kChoosing+kChoosingSize),Ram8(kChoosing+3),Ram8(kChoosing+kChoosingSize+3),
@@ -300,6 +303,7 @@ void ChoosingBeforeFrame(Machine &machine) {
 // through the unmodified native accept routine. Called AFTER Training P1->P2
 // ownership routing so the active dummy receives the same new grid.
 void ChoosingLayoutBeforeCpu(Machine &machine) {
+    g_audioFrame=machine.frame+1;
     // Only the native XMVSF custom frontend owns this layout. Do not change
     // arcade-replay/headless/online default ROM selection when it is off.
     const bool choosing = machine.video.hudShock &&
