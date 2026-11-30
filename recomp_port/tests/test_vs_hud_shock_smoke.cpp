@@ -2,6 +2,7 @@
 // F10 is a read-only marker and is NEVER a runtime shock trigger.
 #include "../../recomp/port/xmvsf_vs_handoff.h"
 #include "../../recomp/port/xmvsf_versus_audio.h"
+#include "../../recomp/video/xmvsf_stun_depth.h"
 #include <cassert>
 static_assert(sizeof(port::xmvsf_home::VersusAudio) > 0);
 int main() {
@@ -48,6 +49,18 @@ int main() {
         HudObjectPhase(4, 4), 7, 3, 0x15BA9, 176, 0, 1, 1, false, false));
     assert(XM87392::verifiedTransitionHud(7, 2, 0x159B5, 144, 20, 1, 1));
     assert(!XM87392::verifiedTransitionHud(7, 3, 0x15BA9, 176, 0, 1, 1));
+    // The authored HUD may suppress only documented native HUD sources.
+    assert(ReplacedHudSource(8, 7, 2, 0x159B5, 144, 20, 1, 1));
+    assert(ReplacedHudSource(8, 0, 1, 87808, 176, 20, 2, 2));
+    assert(ReplacedHudSource(8, 7, 10, 0x3f6d0, 100, 6, 2, 2));
+    assert(!ReplacedHudSource(8, 7, 3, 0x15BA9, 176, 0, 1, 1));
+    assert(!ReplacedHudSource(8, 7, 2, 0x20000, 144, 20, 4, 5));
+    assert(!ReplacedHudSource(8, 7, 10, 0x3f6d0, 100, 7, 2, 2));
+    assert(!ReplacedHudSource(0, 7, 2, 0x159B5, 144, 20, 1, 1));
+    for(unsigned priority=0;priority<8;++priority) {
+        assert(cps2recomp::stun_depth::Object(priority,true));
+        assert(cps2recomp::stun_depth::Object(priority)==(priority>=5));
+    }
     state.Observe(8, 7, 7, 0x0a, 1140, true);
     assert(!CombatHud().firstInkSeen && !clock.primed);
     state.Observe(4, 2, 2, 2, 1200, true);
