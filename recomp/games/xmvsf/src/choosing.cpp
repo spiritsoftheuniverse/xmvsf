@@ -744,13 +744,13 @@ void ApplySelectionPalettes(Machine& machine) {
            (base-kPaletteBuffer)%0x60u)continue;
         for(unsigned row=0;row<3;++row){
             bool nativeP=true,nativeK=true;
-            for(unsigned pen=1;pen<15;++pen){
+            for(unsigned pen=0;pen<15;++pen){
                 const unsigned at=row*16+pen;
                 const unsigned v=Ram16(base+at*2)&0xfffu;
                 nativeP&=v==p->pens[at];nativeK&=v==k->pens[at];
             }
             if(!nativeP&&!nativeK)continue;
-            for(unsigned pen=1;pen<15;++pen){
+            for(unsigned pen=0;pen<15;++pen){
                 const unsigned at=row*16+pen,addr=base+at*2;
                 const uint16_t v=Ram16(addr);
                 SetRam16(addr,uint16_t((v&0xf000u)|wanted->pens[at]));
