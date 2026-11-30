@@ -16,6 +16,9 @@ inline bool Verify(const uint8_t*,std::size_t){return false;}
 
 namespace cps2recomp::xmvsf_dizzy {
 inline bool verified=false, hooksReady=false;
+inline unsigned hookVisits[4]={};
+inline int lastMode=-1;
+inline unsigned traceFrame=0;
 inline Controller resistance;
 inline PopExit popExit;
 inline bool Enabled(){return verified && FeatureOn("xmvsf_version4");}
@@ -23,28 +26,41 @@ inline bool Actor(const M68K &c){
  const auto b=c.a[6]&0xFFFFFFu;
  return b>=0xFF4000 && b<=0xFF4C00 && ((b-0xFF4000)%0x400)==0;
 }
+// Bounded per-site evidence even when the version/actor gate rejects a visit.
+inline bool Enter(M68K &c,unsigned index,const char* name){
+ const bool enabled=Enabled(), actor=Actor(c);
+ if(std::getenv("XMVSF_DIZZY_TRACE") && hookVisits[index]++<24u){
+  const auto b=c.a[6]&0xFFFFFFu;
+  std::fprintf(stderr,"XMVSF DIZZY HOOK %s frame=%u pc=%06X actor=%06X verified=%u v4=%u accepted=%u",
+   name,traceFrame,c.pc,b,unsigned(verified),unsigned(FeatureOn("xmvsf_version4")),unsigned(enabled&&actor));
+  if(actor)std::fprintf(stderr," action=%04X flag=%02X resistance=%02X hitgate=%02X",
+    c.Read(b+0x60,1),c.Read(b+0x135,0),c.Read(b+0xB9,0),c.Read(b+0x83,0));
+  std::fprintf(stderr,"\n");std::fflush(stderr);
+ }
+ return enabled&&actor;
+}
 inline void ZeroFlags(M68K &c){c.flagC=false;c.flagV=false;c.flagN=false;c.flagZ=true;}
 inline void Register(){
  hooksReady=local::ready && !HasHook(local::init) && !HasHook(local::air) &&
     !HasHook(local::hand) && !HasHook(local::ground);
  if(!hooksReady)return;
  AddHook(local::init,"V4DizzyInit",[](M68K& c){
-  if(!Enabled() || !Actor(c))return false;
+  if(!Enter(c,0,"init"))return false;
   c.Write(c.a[6]+0x83,0,0x80); c.Write(c.a[6]+0xF6,1,0);
   ZeroFlags(c);c.pc=local::init+12;Spend(c,32);return true;
  });
  AddHook(local::air,"V4DizzyAir",[](M68K& c){
-  if(!Enabled() || !Actor(c))return false;
+  if(!Enter(c,1,"air"))return false;
   // 87.95's five NOPs: retain existing flags, action, trajectory.
   c.pc=local::air+10;Spend(c,20);return true;
  });
  AddHook(local::hand,"V4DizzyNoStand",[](M68K& c){
-  if(!Enabled() || !Actor(c))return false;
+  if(!Enter(c,2,"hand"))return false;
   c.Write(c.a[6]+0x135,0,0);ZeroFlags(c);
   c.pc=local::selector;Spend(c,28);return true;
  });
  AddHook(local::ground,"V4DizzyGroundRecovery",[](M68K& c){
-  if(!Enabled() || !Actor(c))return false;
+  if(!Enter(c,3,"ground"))return false;
   // The original four JSRs and ADDQ at the landing site have already
   // executed. Finish the native combo exactly as in 87.99.
   Call(c,local::finalizer);
@@ -53,17 +69,28 @@ inline void Register(){
  });
 }
 inline void Before(Machine &m){
+ traceFrame=static_cast<unsigned>(m.frame);
  if(m.frame==0){
-  resistance={};popExit={};
-  verified=hooksReady && local::Verify(m.cpu.opcodes,m.cpu.romSize);
+  resistance={};popExit={};lastMode=-1;
+  for(auto& n:hookVisits)n=0;
+  const bool opcodeOK=local::ready && local::Verify(m.cpu.opcodes,m.cpu.romSize);
+  verified=hooksReady && opcodeOK;
   // Recheck the live data table, including Alpha Chun-Li.
   const uint8_t *data=m.cpu.rom;
-  if(!data || m.cpu.romSize<0x08BC6C+38)verified=false;
-  if(verified)for(unsigned i=0;i<19;++i)
-   if(data[0x08BC6C+i*2]!=0 || data[0x08BC6C+i*2+1]!=CAPACITY[i])verified=false;
+  bool capacityOK=data && m.cpu.romSize>=0x08BC6C+38;
+  if(capacityOK)for(unsigned i=0;i<19;++i)
+   if(data[0x08BC6C+i*2]!=0 || data[0x08BC6C+i*2+1]!=CAPACITY[i])capacityOK=false;
+  verified=verified&&capacityOK;
+  std::fprintf(stderr,"XMVSF DIZZY VERIFY map=%u registered=%u opcode=%u capacity=%u\n",
+   unsigned(local::ready),unsigned(hooksReady),unsigned(opcodeOK),unsigned(capacityOK));
   std::fprintf(stderr,"XMVSF V4 DIZZY %s init=%06X air=%06X hand=%06X ground=%06X selector=%06X finalizer=%06X\n",
    verified?"READY":"REFUSED (refresh or ROM signature)",local::init,local::air,local::hand,
    local::ground,local::selector,local::finalizer);
+ }
+ const int mode=FeatureOn("xmvsf_version4")?1:0;
+ if(mode!=lastMode){
+  std::fprintf(stderr,"XMVSF DIZZY MODE frame=%u v4=%d active=%u\n",traceFrame,mode,unsigned(Enabled()));
+  std::fflush(stderr);lastMode=mode;
  }
  resistance.before(m.ram.data(),static_cast<unsigned>(m.frame),Enabled());
 }
