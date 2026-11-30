@@ -469,6 +469,44 @@ def write_catalog(catalog: dict) -> None:
             os.unlink(tempname)
 
 
+def export_original_profiles(catalog: dict) -> int:
+    """Publish the two ROM-native choices as separate, named JSON files.
+
+    Keep them outside the custom ID namespace so they cannot consume a
+    custom slot, appear twice in the editor, or be edited as custom pens.
+    The bank field identifies the selected original; the palette data
+    uses the same two-bank shape as existing custom profile files.
+    """
+    source = require_source()
+    count = 0
+    for entry in catalog["characters"]:
+        who = entry["character"]
+        for bank, identifier in ((0, "original-p"), (1, "original-k")):
+            slot = entry["slots"][bank]
+            doc = {"version": 1, "id": identifier, "character": who,
+                   "name": slot["name"], "kind": "original", "read_only": True,
+                   "slot": bank, "bank": bank,
+                   "source_sha256": source["sha256"], "swatch": slot["swatch"],
+                   "colours": source["originals"][who]}
+            for folder in (PROFILES / slug(who),
+                           GAME_CATALOG.parent / "native_profiles" / slug(who)):
+                target = folder / (identifier + ".json")
+                if folder.is_symlink() or target.is_symlink():
+                    raise ValueError("Native profile destination must not be a symlink")
+                folder.mkdir(parents=True, exist_ok=True)
+                fd, tempname = tempfile.mkstemp(prefix=".native-", suffix=".tmp", dir=folder)
+                try:
+                    with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as stream:
+                        json.dump(doc, stream, indent=2)
+                        stream.write("\n")
+                    os.replace(tempname, target)
+                finally:
+                    if os.path.exists(tempname):
+                        os.unlink(tempname)
+            count += 1
+    return count
+
+
 def save_all_profiles(payload: dict) -> dict:
     """One Save All action persists changes across characters plus game catalog.
 
@@ -555,8 +593,10 @@ def save_all_profiles(payload: dict) -> dict:
         for who, bank, marker in checked_originals:
             originals.setdefault(who, {})[bank] = marker
         catalog = build_selection_catalog(prior, originals)
+        native_count = export_original_profiles(catalog)
         write_catalog(catalog)
     return {"saved": len(prepared), "original_swatches_saved": len(checked_originals), "ids": ids,
+            "native_profiles_exported": native_count,
             "catalog": str(GAME_CATALOG),
             "characters": len(catalog["characters"]),
             "slots_per_character": TOTAL_SELECT_SLOTS}
