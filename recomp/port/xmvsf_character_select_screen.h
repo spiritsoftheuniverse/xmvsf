@@ -117,15 +117,27 @@ class CharacterSelectScreen {
                 c=slot?slot->swatch:0xff303030u;
                 c=shade(c,intensity(float(row)/9.f));
             }else{
-                // Clockwise P1, counterclockwise P2: top/right/bottom/left.
-                // Dotted paths advance from the buttons toward the strip.
-                const float dx=float(x-buttonX),dy=float(y-175);
-                const bool button=std::abs(dx)+std::abs(dy)<=13.f;
+                // All pixels of one face button share a value. The actual
+                // four artwork bounds are 9x9, not a radial per-pixel fade.
+                const int dx=x-buttonX;
+                const bool strip=side?x>=343&&x<=351:x>=32&&x<=40;
                 float phase=0.f;
-                if(button){
-                    const float angle=std::atan2(dx,-dy)/6.28318530718f;
-                    phase=side?-angle:angle;
-                }else phase=float(side?buttonX-x:x-buttonX)/24.f;
+                if(strip){
+                    const int stripRow=std::clamp((y-135)/9,0,8);
+                    phase=float(stripRow)/9.f;
+                }else if(dx>=-4&&dx<=4&&y>=164&&y<=172)phase=0.f; // Y, top
+                else if(dx>=4&&dx<=12&&y>=171&&y<=179)phase=side?.75f:.25f; // B
+                else if(dx>=-4&&dx<=4&&y>=178&&y<=186)phase=.5f; // A
+                else if(dx>=-12&&dx<=-4&&y>=171&&y<=179)phase=side?.25f:.75f; // X
+                else {
+                    // The source dots travel UP each branch, then INWARD
+                    // along the horizontal connection to the swatches.
+                    const int lineY=side?156:157;
+                    const int inward=side?367-x:x-8;
+                    const float distance=float(std::max(0,170-y)+
+                        (y<=lineY?std::max(0,inward):0));
+                    phase=distance/36.f;
+                }
                 c=shade(c,intensity(phase));
             }
             Blend(canvas_.pixels[size_t(y)*384+x],c);
@@ -218,7 +230,8 @@ public:
                        const Font &font, bool stageVisible = false,
                        int stageIndex = -1,
                        std::uint16_t firstP1 = 0xFFFFu,
-                       std::uint16_t firstP2 = 0xFFFFu) {
+                       std::uint16_t firstP2 = 0xFFFFu,
+                       bool controlsP1 = true, bool controlsP2 = true) {
         if (!renderer || !LoadArt() || !background_.Open(renderer) ||
             !portraitVideo_.Open(renderer)) return nullptr;
         const Image *base = background_.Frame(nativeFrames);
@@ -285,8 +298,8 @@ public:
         // A new selection or training handoff begins a fresh dither.
         if(nativeFrames<lastControlsFrame_)controlsShown_[0]=controlsShown_[1]=false;
         lastControlsFrame_=nativeFrames;
-        Controls(0,p1,showP1&&cursorP1,nativeFrames);
-        Controls(1,p2,showP2&&cursorP2,nativeFrames);
+        Controls(0,p1,showP1&&cursorP1&&controlsP1,nativeFrames);
+        Controls(1,p2,showP2&&cursorP2&&controlsP2,nativeFrames);
         return &canvas_;
     }
 };
