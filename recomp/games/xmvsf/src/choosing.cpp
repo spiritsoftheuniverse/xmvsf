@@ -44,6 +44,9 @@ namespace {
     bool g_aHeld[2] = {false, false};
     bool g_bHeld[2] = {false, false};
     bool g_confirmQueued[2] = {false, false}; // valid for THIS frame only
+    // A distinct second-pick press during native phase 02 is remembered
+    // for that exact cursor ID, not carried over from the first pick.
+    uint16_t g_earlySecond[2] = {0xFFFFu,0xFFFFu};
 
     uint16_t IntendedNativeId(unsigned n) {
         const uint16_t raw =
@@ -59,6 +62,7 @@ namespace {
 
     void CancelTeamPick(unsigned n) {
         if (n >= 2u) return;
+        g_earlySecond[n] = 0xFFFFu;
         const uint32_t record = kChoosing + static_cast<uint32_t>(n) * kChoosingSize;
         const unsigned count = Ram8(record + 3u);
         if (count > 2u || Ram8(record) > 4u) return;
@@ -291,6 +295,7 @@ void ChoosingLayoutBeforeCpu(Machine &machine) {
         if (g_layoutRunning) g_layout.Reset();
         for (unsigned n = 0u; n < 2u; ++n) {
             g_aHeld[n] = g_bHeld[n] = g_confirmQueued[n] = false;
+            g_earlySecond[n] = 0xFFFFu;
         }
         g_layoutRunning = false;
         g_accepted[0] = g_accepted[1] = 0;
@@ -304,6 +309,7 @@ void ChoosingLayoutBeforeCpu(Machine &machine) {
         g_soundAccepted[0] = g_soundAccepted[1] = 0u;
         for (unsigned n = 0u; n < 2u; ++n) {
             g_aHeld[n] = g_bHeld[n] = g_confirmQueued[n] = false;
+            g_earlySecond[n] = 0xFFFFu;
         }
         g_layoutRunning = true;
     }
@@ -351,7 +357,9 @@ void ChoosingLayoutBeforeCpu(Machine &machine) {
                     n + 1u, count, phase, restored);
         }
         // Character selection is explicitly A/B, not all six attacks.
-        // Keep the original directional bits for native cursor sounds.
+        // The custom grid is the sole character-navigation owner. The
+        // native grid must NOT also process direction against remapped IDs.
+        // Actual grid moves still queue the original 84/85 sound below.
         if (count < 2u || (bEdge && phase <= 4u && count == 2u)) {
             machine.players[n] &= static_cast<uint16_t>(
                 ~(kPunch1 | kPunch2 | kPunch3 |
@@ -370,17 +378,30 @@ void ChoosingLayoutBeforeCpu(Machine &machine) {
                 before, g_layout.index[n], direction, g_committed[n][0]);
         }
         if (selecting) {
+            machine.players[n] &= static_cast<uint16_t>(~(kRight|kLeft|kDown|kUp));
             const unsigned slot = static_cast<unsigned>(g_layout.index[n]);
             SetRam16(record + kCursor, port::xmvsf_select::kSlots[slot].rom);
         }
-        // No buffered or repeated confirmation: pressing A in a native
-        // animation does NOT preselect the next character. The actual
-        // press must occur at ready phase 01/0 or 03/1.
-        const bool duplicate = Ram8(record + 3u) == 1u &&
-            port::xmvsf_select::SameTeamCharacter(
-                g_committed[n][0], IntendedNativeId(static_cast<unsigned>(n)));
+        // A new physical A edge in the first-pick animation is a real
+        // request for the visible second character. Keep it until the
+        // ROM is ready, without skipping native animation or replaying
+        // the held first-pick button. Moving, B, or changing ID cancels.
+        const unsigned readyPhase=Ram8(record), readyCount=Ram8(record+3u);
+        const auto target=IntendedNativeId(static_cast<unsigned>(n));
+        const bool duplicate=readyCount==1u &&
+            port::xmvsf_select::SameTeamCharacter(g_committed[n][0],target);
+        if(b||readyCount!=1u||readyPhase<2u||readyPhase>3u||
+           g_earlySecond[n]!=target||before!=g_layout.index[n])
+            g_earlySecond[n]=0xFFFFu;
+        if(aEdge&&!b&&!duplicate&&readyCount==1u&&readyPhase==2u){
+            g_earlySecond[n]=target;
+            if(!RunningAhead())
+                std::fprintf(stderr,"XMVSF SELECT SECOND_PRESS_LATCHED P%d id=%04X\n",n+1,target);
+        }
+        const bool deferred=g_earlySecond[n]!=0xFFFFu&&readyCount==1u&&readyPhase==3u;
         if (port::xmvsf_select::FreshPickPress(
-                aEdge, b, Ram8(record), Ram8(record + 3u), duplicate)) {
+                aEdge||deferred,b,readyPhase,readyCount,duplicate)) {
+            g_earlySecond[n]=0xFFFFu;
             g_confirmQueued[n] = true;
             // EXACTLY one native confirm pulse, on the actual A edge.
             machine.players[n] |= kPunch1;
