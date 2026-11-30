@@ -71,8 +71,8 @@ void XmvsfHudCountersBefore(Machine& machine){
     }
 }
 
-unsigned XmvsfHudClock(){
-    return visualClockActive?visualSeconds:DecodeClock(Ram8(xmvsf::kRoundClock));
+unsigned XmvsfHudClock(unsigned nativeBcd){
+    return visualClockActive?visualSeconds:DecodeClock(nativeBcd);
 }
 unsigned XmvsfTrainingPoints(){return trainingPoints;}
 
