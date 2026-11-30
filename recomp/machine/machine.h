@@ -132,10 +132,14 @@ public:
     const uint8_t *PanelPixels() const {
         return m_panelDrawn ? m_panelPixels.data() : nullptr;
     }
-    // Presentation-only native depth capture, restricted to the stun strip.
+    // Presentation-only foreground object depth across the authored HUD.
     bool captureStunDepth = false;
+    const uint8_t *CombatHudDepth() const {
+        return captureStunDepth && m_stunDepth.size()==stun_depth::CaptureSize ? m_stunDepth.data() : nullptr;
+    }
     const uint8_t *StunDepth() const {
-        return captureStunDepth && m_stunDepth.size()==stun_depth::Size ? m_stunDepth.data() : nullptr;
+        const auto *depth=CombatHudDepth();
+        return depth ? depth+(stun_depth::First-stun_depth::CaptureFirst)*stun_depth::Width : nullptr;
     }
     // Sound made and not yet taken: left and right samples at QSound::kSampleRate
     std::vector<int16_t> audio;
