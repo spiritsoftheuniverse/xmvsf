@@ -1080,7 +1080,7 @@ async function saveAll(){
     show('Saved '+result.saved+' changed profile'+(result.saved===1?'':'s')+
       ' and '+result.original_swatches_saved+' original selection swatch'+
       (result.original_swatches_saved===1?'':'es')+
-      ' across all characters. Nine-slot game catalog written to '+result.catalog+
+      ' across all characters. Exported '+result.native_profiles_exported+' native P/K files. Nine-slot game catalog written to '+result.catalog+
       '. The in-game X/Y selection hook has not been implemented yet.',false);
   }catch(err){show('Save All failed: '+err.message,true)}
   finally{state.saving=false;saveCounter()}
