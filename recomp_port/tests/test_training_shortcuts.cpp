@@ -36,5 +36,20 @@ int main(){
     XM87100Idle::Fighter idle;
     for(unsigned i=0;i<119;++i)assert(!idle.tick(true,0,70,256,472,false,144));
     assert(idle.tick(true,0,70,256,472,false,144));
+    XM87100Idle::DamageMode mode;
+    assert(!mode.observe(true,true));
+    assert(!mode.observe(true,true));
+    assert(mode.observe(true,false));
+    assert(!mode.observe(true,false));
+    assert(!mode.observe(false,true));
+    assert(!mode.observe(true,false));
+    const bool valid[4]={true,true,true,true};
+    const unsigned healthy[4]={70,80,50,90},dead[4]={70,80,0,90};
+    assert(!XM87100Idle::NeedsRoundRestore(8,healthy,valid));
+    assert(XM87100Idle::NeedsRoundRestore(8,dead,valid));
+    assert(XM87100Idle::NeedsRoundRestore(10,healthy,valid));
+    idle.reset();
+    for(unsigned i=0;i<119;++i)assert(!idle.tick(true,0,70,256,472,false,144));
+    assert(idle.tick(true,0,70,256,472,false,144));
     std::puts("TRAINING SHORTCUTS regression PASS");
 }
