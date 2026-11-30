@@ -362,6 +362,7 @@ void Raster::DrawObjects(int rasterLine, const Layers &layers, const PictureOpti
                 const bool shown = !((mask >> (priority[px] & 0x1F)) & 1);
                 if (shown && liveHp)
                     xmvsf_vs::NoteCombatHudInk(static_cast<unsigned>(nativeHudPhase), options.hudShockFrame);
+                if (options.customCombatHud && hudSource) continue; // preserve underlying stage/OBJ priority
                 if (shown && shockTile &&
                     !XM87392::visible(px, rasterLine - kFirstLine, hudStep) &&
                     !XM87392::shineCore(px, rasterLine - kFirstLine, hudStep))
