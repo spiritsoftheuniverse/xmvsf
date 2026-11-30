@@ -22,9 +22,18 @@ if not exist "%XMVSF_SCREENSHOT_DIR%" (
 )
 pushd "%PROJECT%\recomp"
 if errorlevel 1 goto :fail
+REM Explicit file sink for the Windows GUI executable, independent of shell pipelines.
+if not defined XMVSF_RUNTIME_LOG (
+  set "XMVSF_RUNTIME_LOG=%PROJECT%\recomp-runtime.log"
+  if defined XMVSF_FRAME_DATA_TRACE set "XMVSF_RUNTIME_LOG=%PROJECT%\frame-data.log"
+)
+> "%XMVSF_RUNTIME_LOG%" echo XMVSF runtime launch %DATE% %TIME%
+if errorlevel 1 goto :fail
+echo Runtime log: "%XMVSF_RUNTIME_LOG%"
 echo Starting pinned XMVSF recomp. No rebuild or translation step.
 "build\xmvsf\xmvsf.exe" --rom "rom\xmvsf" --eeprom "work\xmvsf\eeprom.bin" --settings "work\xmvsf\settings.ini" --record-entries "work\xmvsf\entries.txt" %*
 set "RC=%ERRORLEVEL%"
+>> "%XMVSF_RUNTIME_LOG%" echo XMVSF runtime exit code %RC%
 popd
 if not "%RC%"=="0" goto :fail
 exit /b 0
