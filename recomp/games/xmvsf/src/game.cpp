@@ -107,6 +107,7 @@ void RegisterBattle(); // battle.cpp
 void ChoosingBeforeFrame(Machine &machine);
 void ChoosingLayoutBeforeCpu(Machine &machine);
 void ChoosingLayoutAfterFrame(Machine &machine);
+void ApplySelectionPalettes(Machine &machine);
 void RegisterTag(); // tag.cpp
 
 // 001608, the game's random number: a long divs (001614, about 150 cycles), then the number kept (00161A). The board
@@ -181,6 +182,7 @@ void RegisterGame() {
         modes::BeforeFrame(machine);
         BattleBeforeFrame(machine);
         colours::BeforeFrame(machine);
+        ApplySelectionPalettes(machine);
         marvel::ModelBeforeFrame(machine);
         xmvsf_dizzy::Before(machine);
         xmvsf_frames::Before(machine);
