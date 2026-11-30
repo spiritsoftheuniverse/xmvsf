@@ -66,6 +66,7 @@ public:
     void State(const Machine& m){
         if(!Active()||RunningAhead()||m.frame==lastState_)return;
         if(frames_>=MaxFrames){Stop("frame limit");return;}
+        if(lastState_!=~uint64_t(0)&&m.frame<lastState_){Stop("native clock reset");return;}
         if(m.ram.size()<0x10000u||m.objectRam.size()<0x4000u)return;
         raw_.clear();raw_.reserve(0x16080u);
         for(unsigned i=0;i<8;++i)Push(raw_,m.cpu.d[i]);
