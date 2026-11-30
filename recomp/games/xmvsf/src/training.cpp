@@ -156,6 +156,7 @@ void RegisterTraining() {
     Game &game = TheGame();
     game.features.push_back({"gauge_refill", modes::kTraining, "Gauge refills", "Both players' hyper combo gauge kept full."});
     session::Register(d);
+    game.features.push_back({"xmvsf_training_frame_data",modes::kTraining,"Original frame data","Native Stage30 external frame cards.",kFeatureTraining|kFeatureOwn});
     game.features.push_back({"xmvsf_training_display",modes::kTraining,"Display data","Original HP, meter and combo readout.",kFeatureTraining|kFeatureOwn});
     game.features.push_back({"xmvsf_training_no_dizzy",modes::kTraining,"No dizzy","Prevent stun accumulation in Training.",kFeatureTraining|kFeatureOwn});
     game.features.push_back({"xmvsf_training_ko",modes::kTraining,"KO enabled","Native KO and landing reset.",kFeatureTraining|kFeatureOwn});
