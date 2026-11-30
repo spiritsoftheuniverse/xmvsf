@@ -120,6 +120,9 @@ namespace {
         const bool zoomHeld = KeyZoomHeld(keys);
         for (int action = 0; action < Table().table.count; action++) {
             const SDL_Scancode key = g_bindings.key[player][action];
+            // SDL_GetKeyboardState still sees a consumed key-down. Never
+            // let a reserved replay key leak through persisted bindings.
+            if(!std::strcmp(GAME_ID,"xmvsf") && key==SDL_SCANCODE_F9)continue;
             if (zoomHeld && KeyZoom(key)) {
                 continue;
             }
@@ -497,10 +500,13 @@ int RunWindowed(Port &port) {
     bool trainingWaitingFight = false; // 87.469: stage image holds until the voice finishes
     // F10 feedback is visual and independent of the diagnostic's file I/O.
     bool f10PreviousActive = false;
-    if(homeEnabled)std::fprintf(stderr,"XMVSF F9_REPLAY_EXCLUSIVE_V2 READY (F9 record; Ctrl+F8 inspector; Shift+F5 load)\n");
+    if(homeEnabled)std::fprintf(stderr,"XMVSF F9_REPLAY_EXCLUSIVE_V3 READY (F9 record; Ctrl+F8 inspector; Shift+F5 load)\n");
     std::string f10Notice;
     uint64_t f10NoticeUntil = 0;
     std::string f10LastTitle = title;
+    const bool autoSelectReplay=std::getenv("XMVSF_REPLAY_AUTO_SELECT")!=nullptr;
+    bool autoSelectStarted=false;
+    unsigned autoCombatFrames=0;
     int stageBeforeTraining = -1; // restore the former stage when Arcade/Versus starts
     xmvsf_home::stage_nav::Edges stageDirectionEdges; // 87.487 stage-only inputs
     xmvsf_home::stage_nav::Edges stagePageEdges; // LB/RB, Q/E conflict recovery
@@ -509,6 +515,20 @@ int RunWindowed(Port &port) {
     const char *f6Folder = std::getenv("XMVSF_SCREENSHOT_DIR");
     xmvsf_home::NativeCapture nativeCapture(
         f6Folder && *f6Folder ? f6Folder : "../screenshots/");
+    // Separate persistent key-edge evidence, even when GUI stdout/stderr
+    // is unavailable. No render/CPU state changes on this path.
+    const auto replayKeyEvidence=[&](const char* event){
+        const auto dir=std::filesystem::path(f6Folder&&*f6Folder?f6Folder:"../screenshots/")/"replay";
+        std::error_code ec;std::filesystem::create_directories(dir,ec);
+        if(ec)return;
+        if(FILE* out=std::fopen((dir/"key-route.log").string().c_str(),"a")){
+            const auto& r=port.machine->ram;
+            std::fprintf(out,"%s frame=%llu step=%02X%02X phase=%02X/%02X count=%u/%u inspector=%u record=%u\n",event,
+                static_cast<unsigned long long>(port.machine->frame),r[0x5104],r[0x5105],r[0x5180],r[0x51a0],r[0x5183],r[0x51a3],
+                unsigned(graphicsInspector.Active()),unsigned(xmvsf_replay::Current().Active()));
+            std::fclose(out);
+        }
+    };
     xmvsf_home::OptionsPanel options; // XMVSF_RECOMP_OPTIONS_87_442
     xmvsf_home::PadOwners owners; // XMVSF_RECOMP_PAD_OWNER_87_443
     owners.Init(port.opt.settingsPath);
@@ -635,6 +655,7 @@ int RunWindowed(Port &port) {
                 if (!ev.key.repeat && homeEnabled && port.machine) {
                     auto &f10 = xmvsf_f10::Capture::Get();
                     auto& replay=xmvsf_replay::Current();
+                    replayKeyEvidence("F9 BEFORE");
                     const bool wasRecording=replay.Active();
                     const std::string root=f6Folder&&*f6Folder?f6Folder:"../screenshots/";
                     if(wasRecording){replay.Stop("F9 stop");f10.Stop("F9 stop");}
@@ -654,6 +675,7 @@ int RunWindowed(Port &port) {
                     presenter.SetF10Status(replay.Active(),immediate);
                     f10LastTitle=std::string(title)+" ["+immediate+"]";
                     SDL_SetWindowTitle(window,f10LastTitle.c_str());
+                    replayKeyEvidence("F9 AFTER");
                 }
                 continue;
             }
@@ -1442,7 +1464,25 @@ int RunWindowed(Port &port) {
         // Do not rely on F9 or recalculate object bounds after the frame.
         const bool stunVisible=stunEnabled && !FeatureOn("xmvsf_hide_stun");
         if (port.machine) port.machine->captureStunDepth=stunVisible;
+        // Optional one-shot automatic diagnostic: begin before the next
+        // native selection tick. Never use a keyboard event to arm it.
+        if(autoSelectReplay&&!autoSelectStarted&&homeEnabled&&port.machine&&
+           port.machine->ram[0x5104]==0&&port.machine->ram[0x5105]==4){
+            autoSelectStarted=true;
+            if(!xmvsf_replay::Current().Active()){
+                const std::string root=f6Folder&&*f6Folder?f6Folder:"../screenshots/";
+                if(xmvsf_replay::Current().Start(root))xmvsf_f10::Capture::Get().Start(*port.machine,root);
+                replayKeyEvidence("AUTO SELECT START");
+            }
+        }
         const bool ran = port.Tick();
+        if(autoSelectStarted&&xmvsf_replay::Current().Active()&&port.machine->ram[0x5000]==8){
+            if(++autoCombatFrames>=120){
+                xmvsf_replay::Current().Stop("auto selection completed");
+                xmvsf_f10::Capture::Get().Stop("auto selection completed");
+                replayKeyEvidence("AUTO SELECT STOP");
+            }
+        }
         stunBar.Observe(port.machine->ram,static_cast<std::uint64_t>(port.machine->frame),
                         stunVisible && !cps2recomp::model::On());
         // 87.498: only the real FF5104=0004 chooser is replaced visually.
@@ -1470,6 +1510,7 @@ int RunWindowed(Port &port) {
             }
         }
         if(characterSelectWasActive&&!customChoosing){
+            if(xmvsf_replay::Current().Active())replayKeyEvidence("CUSTOM SELECT EXIT");
             const auto& ram=port.machine->ram;
             std::fprintf(stderr,"XMVSF SELECT NATIVE_PRESENTATION_HANDOFF frame=%llu step=%02X joined=%02X phase=%02X/%02X count=%u/%u\n",
                 static_cast<unsigned long long>(port.machine->frame),ram[0x5105],ram[0x5101],
