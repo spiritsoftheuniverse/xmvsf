@@ -10,11 +10,13 @@
 #include <filesystem>
 #include <vector>
 namespace cps2recomp::xmvsf_replay {
-enum Kind : unsigned { NativeState=1, ShownPicture=2, NativePicture=3, Sound=4 };
+enum Kind : unsigned { NativeState=1, ShownPicture=2, NativePicture=3, Sound=4, ChipWrites=5, SubmittedPCM=6, VoiceState=7 };
 class Recorder {
     FILE* file_=nullptr;
     std::filesystem::path path_;
-    std::vector<uint8_t> raw_,compressed_;
+    std::vector<uint8_t> raw_,compressed_,chip_;
+    uint64_t chipFrame_=0;
+    void FlushChip(){if(!chip_.empty()){Write(ChipWrites,chipFrame_,0,0,chip_.data(),chip_.size());chip_.clear();}}
     uint64_t bytes_=0,frames_=0;
     uint64_t lastState_=~uint64_t(0),lastShown_=~uint64_t(0),lastNative_=~uint64_t(0);
     static constexpr uint64_t MaxBytes=128ull*1024*1024,MaxFrames=3600;
@@ -51,12 +53,15 @@ public:
         file_=std::fopen(path_.string().c_str(),"wb");
         if(!file_)return false;
         if(std::fwrite("XMREPLAY",1,8,file_)!=8){Stop("header failure");return false;}
+        chip_.clear();chipFrame_=0;
         bytes_=8;frames_=0;lastState_=lastShown_=lastNative_=~uint64_t(0);
         std::fprintf(stderr,"XMVSF F9 REPLAY START %s\n",path_.string().c_str());
         return true;
     }
     void Stop(const char* reason){
         if(!file_)return;
+        // Normal frame flushes happen in State(); avoid recursive Stop on an I/O failure.
+        chip_.clear();
         std::fclose(file_);file_=nullptr;
         std::fprintf(stderr,"XMVSF F9 REPLAY STOP %s frames=%llu bytes=%llu path=%s\n",reason,
             static_cast<unsigned long long>(frames_),static_cast<unsigned long long>(bytes_),path_.string().c_str());
@@ -68,6 +73,10 @@ public:
         if(frames_>=MaxFrames){Stop("frame limit");return;}
         if(lastState_!=~uint64_t(0)&&m.frame<lastState_){Stop("native clock reset");return;}
         if(m.ram.size()<0x10000u||m.objectRam.size()<0x4000u)return;
+        FlushChip();
+        if(!Active())return;
+        uint16_t voices[16][9]{};m.qsound.VoiceSnapshot(voices);
+        Write(VoiceState,m.frame,16,9,voices,sizeof(voices));
         raw_.clear();raw_.reserve(0x48080u);
         for(unsigned i=0;i<8;++i)Push(raw_,m.cpu.d[i]);
         for(unsigned i=0;i<8;++i)Push(raw_,m.cpu.a[i]);
@@ -96,6 +105,20 @@ public:
         auto& last=kind==ShownPicture?lastShown_:lastNative_;
         if(last==frame)return;
         if(Write(kind,frame,unsigned(w),unsigned(h),pixels,size_t(w)*h*4u))last=frame;
+    }
+    void Chip(uint64_t frame,uint64_t cycle,uint8_t reg,uint16_t original,uint16_t effective){
+        if(!Active()||RunningAhead())return;
+        if(!chip_.empty()&&chipFrame_!=frame)FlushChip();
+        if(!Active())return;
+        chipFrame_=frame;
+        if(chip_.size()>=65536u)FlushChip();
+        if(!Active())return;
+        Push(chip_,uint32_t(cycle));Push(chip_,uint32_t(cycle>>32));
+        Push(chip_,reg);Push(chip_,unsigned(original)|(unsigned(effective)<<16));
+    }
+    void PCM(uint64_t frame,const int16_t* samples,size_t count,unsigned rate,unsigned flags){
+        if(!Active()||!samples||!count)return;
+        Write(SubmittedPCM,frame,rate,flags,samples,count*sizeof(int16_t));
     }
     void Audio(uint64_t frame,const char* tag,const uint8_t* bytes,unsigned offset,bool allowed){
         if(!Active()||!bytes||RunningAhead())return;
