@@ -317,7 +317,7 @@ void BeforeFrame(Machine &machine) {
         native_video::HideUntilDummySelection(
             trainingChoosing && d.handoffAfterSecondPick, nativeSecondPick);
     if (nativeSecondPick && !g_p1AutoFallback &&
-        !g_choosingTwo && !RunningAhead()) {
+        !g_choosingTwo && d.chosen && !d.chosen(1) && !RunningAhead()) {
         // 87.479: transfer input only. Never accelerate or skip P1's
         // real selection animation and audio after FF5183 reaches two.
         g_heldOver = 0;
