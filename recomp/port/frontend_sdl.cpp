@@ -478,6 +478,8 @@ int RunWindowed(Port &port) {
     xmvsf_home::StagePicker stagePicker; // XMVSF_RECOMP_STAGES_87_455
     xmvsf_home::SelectReveal selectReveal;
     bool characterSelectWasActive = false;
+    unsigned selectTraceState[7]={~0u,~0u,~0u,~0u,~0u,~0u,~0u};
+    const bool selectTrace=std::getenv("XMVSF_SELECT_TRACE")!=nullptr;
     std::uint64_t characterSelectEnteredFrame = 0;
     bool trainingSelectSongOverride = false;
     const auto ensureSelectMusic = [&]() {
@@ -618,7 +620,10 @@ int RunWindowed(Port &port) {
             // Options, in-game menu, gameplay, chat, or button assignment.
             if (ev.type == SDL_EVENT_KEY_DOWN &&
                 ev.key.scancode == SDL_SCANCODE_F6) {
-                if (!ev.key.repeat) nativeCapture.Request();
+                if (!ev.key.repeat) {
+                    if(selectTrace&&port.machine)std::fprintf(stderr,"XMVSF SELECT_TRACE F6_MARK frame=%llu\n",static_cast<unsigned long long>(port.machine->frame));
+                    nativeCapture.Request();
+                }
                 continue;
             }
             // 87.472: F10 toggles a native M68K/OAM capture. This is independent
@@ -1440,6 +1445,21 @@ int RunWindowed(Port &port) {
             port.machine->ram[0x5105u] == 4u &&
             xmvsf_select::ShowCharacterGrid(4u,port.machine->ram[0x5101u],
                 port.machine->ram[0x5183u],port.machine->ram[0x51a3u]);
+        // Trace actual frontend ownership alongside native phase changes.
+        // No per-frame OAM dumps; the F6 marks correlate visible artwork.
+        if(selectTrace&&homeEnabled&&port.machine&&port.machine->ram.size()>0x51adu){
+            const auto& r=port.machine->ram;
+            const unsigned state[7]={unsigned(r[0x5104])*256u+r[0x5105],r[0x5180],r[0x51a0],
+                r[0x5183],r[0x51a3],r[0x5000],unsigned(customChoosing)};
+            bool changed=false;
+            for(unsigned i=0;i<7;++i)if(state[i]!=selectTraceState[i])changed=true;
+            if(changed){
+                for(unsigned i=0;i<7;++i)selectTraceState[i]=state[i];
+                std::fprintf(stderr,"XMVSF SELECT_TRACE PRESENT frame=%llu step=%04X phase=%02X/%02X count=%u/%u fight=%02X custom=%u joined=%02X progress=%02X/%02X versus=%llu\n",
+                    static_cast<unsigned long long>(port.machine->frame),state[0],state[1],state[2],state[3],state[4],state[5],state[6],r[0x5101],r[0x5185],r[0x51a5],
+                    static_cast<unsigned long long>(xmvsf_vs::Current().sequence));
+            }
+        }
         if(characterSelectWasActive&&!customChoosing){
             const auto& ram=port.machine->ram;
             std::fprintf(stderr,"XMVSF SELECT NATIVE_PRESENTATION_HANDOFF frame=%llu step=%02X joined=%02X phase=%02X/%02X count=%u/%u\n",
