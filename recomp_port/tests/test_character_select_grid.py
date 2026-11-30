@@ -229,7 +229,8 @@ def main():
     assert chooser.index("g_frameAudio.Observe(") < chooser.index("port::xmvsf_select::RewriteQueuedSelectionNames(")
     assert "NativeCharacterVoice(g_committed[n][0])" in chooser
     assert "AppendSelectionRingSound(machine.ram.data(),machine.ram.size(),code)" in chooser
-    assert "xmvsf_select::ShowCharacterGrid(4u" in frontend
+    assert "selectionPresentation.ShowCharacterGrid(" in frontend
+    assert "port.machine->cpsA[9],port.machine->cpsA[10],word(0x53c6),word(0x53c8)" in frontend
     assert "XMVSF SELECT NATIVE_PRESENTATION_HANDOFF" in frontend
     assert "QueueMissingCursorMovementSound(" in chooser
     assert "const bool p1Moved =" in chooser
