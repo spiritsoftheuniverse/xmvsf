@@ -86,7 +86,7 @@ function dump(){
 async function show(index){
  if(!keys.length)return;pos=Math.max(0,Math.min(keys.length-1,index));const token=++generation,frame=keys[pos],item=records.get(frame);
  el('timeline').value=pos;el('frame').textContent='Frame '+frame+'  ['+(pos+1)+'/'+keys.length+']';el('jump').value=frame;
- const desired=Number(el('view').value),image=item[desired]||(desired===3?item[2]:null);
+ const desired=Number(el('view').value),image=item[desired]||item[desired===3?2:3];
  const [state,pixels,sounds]=await Promise.all([decode(item[1]),decode(image),Promise.all(item.sound.map(decode))]);
  if(token!==generation)return;
  currentState=state;el('state').textContent=report(state);dump();
@@ -94,7 +94,7 @@ async function show(index){
  if(pixels&&image&&image.w*image.h*4===pixels.length){
   canvas.width=image.w;canvas.height=image.h;const rgba=new Uint8ClampedArray(pixels);for(let i=3;i<rgba.length;i+=4)rgba[i]=255;
   ctx.putImageData(new ImageData(rgba,image.w,image.h),0,0);
-  el('status').textContent=(desired===3&&!item[3]?'Native source not separately recorded; showing presented source.':'Source-resolution replay · '+image.w+' × '+image.h)+ ' · Arrow keys step one frame.';
+  el('status').textContent=(desired===3&&!item[3]?'Native source not separately recorded; showing presented source.':desired===2&&!item[2]?'Presentation unavailable; showing recorded native source.':'Source-resolution replay · '+image.w+' × '+image.h)+ ' · Arrow keys step one frame.';
  }else{ctx.fillStyle='#000';ctx.fillRect(0,0,canvas.width,canvas.height);el('status').textContent='Native state exists, but this frame had no recorded presentation.'}
 }
 const step=n=>show(pos+n).catch(fail);
