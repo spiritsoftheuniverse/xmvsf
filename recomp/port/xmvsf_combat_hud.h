@@ -2,6 +2,7 @@
 #pragma once
 #include "xmvsf_home.h"
 #include "xmvsf_vs_handoff.h"
+#include "../video/video.h"
 #include <array>
 #include <vector>
 #include <algorithm>
@@ -27,6 +28,7 @@ class Hud {
     std::array<Rect,10> digits_{};
     std::vector<uint32_t> overlay_;
     Team teams_[2]{};
+    int sparkleCenters_[2][2][2]{};
     unsigned wins_[2]{},clock_=99;
     bool ready_=false,active_=false,round_=false,awarded_=false;
     uint64_t frame_=0;
@@ -80,6 +82,12 @@ class Hud {
         }
         const int top=lower?33:21,rows=lower?4:7;
         const unsigned hp=a.hp,red=std::max(a.hp,a.red);
+        // Match the native recovery source to the character identity, not
+        // the current active/reserve row. Follow the animated tag offsets.
+        const int middle=(rows-1)/2;
+        const int tipX=(lower?18:30)-middle+int(hp?hp-1:0);
+        sparkleCenters_[side][a.pick][0]=(side?383-tipX:tipX)+dx;
+        sparkleCenters_[side][a.pick][1]=top+middle+dy;
         // Source row is exactly 144 pixels, with a single lighter inner tip.
         const uint32_t yellow=lower?bars_.pixels[33*W+18]:bars_.pixels[21*W+30];
         const uint32_t tip=lower?bars_.pixels[33*W+161]:bars_.pixels[21*W+173];
@@ -191,7 +199,7 @@ public:
             if(l!=rr){++wins_[l?1:0];awarded_=true;}
         }
     }
-    bool Paint(uint32_t* dst,size_t count,unsigned width,unsigned height,unsigned step){
+    bool Paint(uint32_t* dst,size_t count,unsigned width,unsigned height,unsigned step,const cps2recomp::Video& video){
         if(!active_||!dst||width<W||height!=H||count<size_t(width)*height||!step)return false;
         const unsigned inset=(width-W)/2;
         std::fill(overlay_.begin(),overlay_.end(),0u);
@@ -207,6 +215,7 @@ public:
         }else if(mode_==Mode::Arcade){
             points_.Text(overlay_,W,H,"NEW HERO",178,10,1.f,255,2);
         }
+        video.PaintRecoverySparkles(overlay_.data(),sparkleCenters_);
         for(int y=0;y<60;++y)for(int x=0;x<W;++x){
             const auto n=size_t(y)*W+x;uint32_t c=overlay_[n];
             if(!(c>>24)||(!XM87392::visible(x,y,step)&&!XM87392::shineCore(x,y,step)))continue;
