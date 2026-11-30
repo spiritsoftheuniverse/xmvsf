@@ -7,6 +7,7 @@
 #include "bindings.h"
 #include "xmvsf_training_menu.h"
 #include "xmvsf_frame_pane.h"
+#include "xmvsf_replay.h"
 #include "xmvsf_character_select_rewrite.h"
 #include "xmvsf_home.h" // XMVSF_RECOMP_HOME_87_435
 #include "xmvsf_menu_audio.h" // XMVSF_RECOMP_HOME_87_437
@@ -479,7 +480,7 @@ int RunWindowed(Port &port) {
     xmvsf_home::SelectReveal selectReveal;
     bool characterSelectWasActive = false;
     unsigned selectTraceState[7]={~0u,~0u,~0u,~0u,~0u,~0u,~0u};
-    const bool selectTrace=std::getenv("XMVSF_SELECT_TRACE")!=nullptr;
+    const auto selectTrace=[](){return xmvsf_replay::Current().Active()||std::getenv("XMVSF_SELECT_TRACE")!=nullptr;};
     std::uint64_t characterSelectEnteredFrame = 0;
     bool trainingSelectSongOverride = false;
     const auto ensureSelectMusic = [&]() {
@@ -621,7 +622,7 @@ int RunWindowed(Port &port) {
             if (ev.type == SDL_EVENT_KEY_DOWN &&
                 ev.key.scancode == SDL_SCANCODE_F6) {
                 if (!ev.key.repeat) {
-                    if(selectTrace&&port.machine)std::fprintf(stderr,"XMVSF SELECT_TRACE F6_MARK frame=%llu\n",static_cast<unsigned long long>(port.machine->frame));
+                    if(selectTrace()&&port.machine)std::fprintf(stderr,"XMVSF SELECT_TRACE F6_MARK frame=%llu\n",static_cast<unsigned long long>(port.machine->frame));
                     nativeCapture.Request();
                 }
                 continue;
@@ -629,18 +630,20 @@ int RunWindowed(Port &port) {
             // 87.472: F10 toggles a native M68K/OAM capture. This is independent
             // of SDL presentation, so fast-forward/hidden selection is included.
             if (ev.type == SDL_EVENT_KEY_DOWN &&
-                ev.key.scancode == SDL_SCANCODE_F10) {
+                ev.key.scancode == SDL_SCANCODE_F9 && !(ev.key.mod & (SDL_KMOD_SHIFT|SDL_KMOD_CTRL)) && homeEnabled) {
                 if (!ev.key.repeat && homeEnabled && port.machine) {
                     auto &f10 = xmvsf_f10::Capture::Get();
-                    const bool wasRecording = f10.Active();
-                    f10.Toggle(*port.machine,
-                        f6Folder && *f6Folder ? f6Folder : "../screenshots/");
-                    f10PreviousActive = f10.Active();
+                    auto& replay=xmvsf_replay::Current();
+                    const bool wasRecording=replay.Active();
+                    const std::string root=f6Folder&&*f6Folder?f6Folder:"../screenshots/";
+                    if(wasRecording){replay.Stop("F9 stop");f10.Stop("F9 stop");}
+                    else if(replay.Start(root))f10.Start(*port.machine,root);
+                    f10PreviousActive=replay.Active();
                     if (wasRecording) {
-                        f10Notice = "F10 SAVED";
+                        f10Notice = "F9 SAVED";
                         f10NoticeUntil = SDL_GetTicks() + 3500;
-                    } else if (!f10.Active()) {
-                        f10Notice = "F10 FAILED";
+                    } else if (!replay.Active()) {
+                        f10Notice = "F9 FAILED";
                         f10NoticeUntil = SDL_GetTicks() + 3500;
                     } else {
                         f10Notice.clear();
@@ -656,7 +659,7 @@ int RunWindowed(Port &port) {
                 !home.Visible() && !stagePicker.Active() &&
                 !options.Active() && !port.menu.IsOpen();
             if (ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat &&
-                inspectInput && !(ev.key.mod & SDL_KMOD_SHIFT) &&
+                inspectInput && (ev.key.mod & SDL_KMOD_CTRL) && !(ev.key.mod & SDL_KMOD_SHIFT) &&
                 ev.key.scancode == SDL_SCANCODE_F9) {
                 // F9 selects the object family implicated by the
                 // native capture if those wall sources are present now.
@@ -1235,9 +1238,10 @@ int RunWindowed(Port &port) {
 
         // Recording feedback survives native frame skipping, SDL menu
         // navigation, and the automatic compact capture stop (900 frames / size cap).
-        const bool f10Recording = xmvsf_f10::Capture::Get().Active();
+        const bool f10Recording = xmvsf_replay::Current().Active();
+        if(!f10Recording&&xmvsf_f10::Capture::Get().Active())xmvsf_f10::Capture::Get().Stop("F9 replay ended");
         if (f10PreviousActive && !f10Recording) {
-            f10Notice = "F10 SAVED"; // auto-stop, not an F10 key press
+            f10Notice = "F9 SAVED"; // auto-stop, not an F10 key press
             f10NoticeUntil = SDL_GetTicks() + 3500;
         }
         f10PreviousActive = f10Recording;
@@ -1245,12 +1249,12 @@ int RunWindowed(Port &port) {
             SDL_GetTicks() >= f10NoticeUntil)
             f10Notice.clear();
         const std::string f10Label = f10Recording
-            ? "F10 REC  " +
-              std::to_string(xmvsf_f10::Capture::Get().FramesSeen()) + " FRAMES"
+            ? "F9 REC  " +
+              std::to_string(xmvsf_replay::Current().Frames()) + " FRAMES"
             : f10Notice;
         presenter.SetF10Status(f10Recording, f10Label);
         const std::string f10Title = f10Recording
-            ? std::string(title) + " [F10 RECORDING]"
+            ? std::string(title) + " [F9 RECORDING]"
             : (f10Notice.empty() ? std::string(title)
                                  : std::string(title) + " [" + f10Notice + "]");
         if (f10Title != f10LastTitle) {
@@ -1447,7 +1451,7 @@ int RunWindowed(Port &port) {
                 port.machine->ram[0x5183u],port.machine->ram[0x51a3u]);
         // Trace actual frontend ownership alongside native phase changes.
         // No per-frame OAM dumps; the F6 marks correlate visible artwork.
-        if(selectTrace&&homeEnabled&&port.machine&&port.machine->ram.size()>0x51adu){
+        if(selectTrace()&&homeEnabled&&port.machine&&port.machine->ram.size()>0x51adu){
             const auto& r=port.machine->ram;
             const unsigned state[7]={unsigned(r[0x5104])*256u+r[0x5105],r[0x5180],r[0x51a0],
                 r[0x5183],r[0x51a3],r[0x5000],unsigned(customChoosing)};
@@ -1681,12 +1685,18 @@ int RunWindowed(Port &port) {
                     cps2recomp::ChoosingVisualCommittedId(0u, 0u),
                     cps2recomp::ChoosingVisualCommittedId(1u, 0u))) {
                 presenter.UseClassicMenuCanvas(false);
+                if(xmvsf_replay::Current().Active()){
+                    std::vector<uint32_t> underlying;Zoomed rawZoom;
+                    port.Windowed(underlying,rawZoom);
+                    xmvsf_replay::Current().Picture(port.machine->frame,xmvsf_replay::NativePicture,underlying.data(),port.ShownWidth(),Video::kHeight);
+                    xmvsf_replay::Current().Picture(port.machine->frame,xmvsf_replay::ShownPicture,image->pixels.data(),image->width,image->height);
+                }
                 presenter.Show(image->pixels.data(), image->width,
                                image->height, where, nullptr);
                 drawn = true;
             }
         }
-        if (!drawn && !framePane && !trainingMenu.Active() && !(trainingLive()&&FeatureOn("xmvsf_training_display")) && !graphicsInspector.Active() && port.gpuWanted &&
+        if (!drawn && !xmvsf_replay::Current().Active() && !framePane && !trainingMenu.Active() && !(trainingLive()&&FeatureOn("xmvsf_training_display")) && !graphicsInspector.Active() && port.gpuWanted &&
             !(stunBar.Active() && port.ShownWidth()==384) &&
             presenter.UsesGpu() && !presenter.Shaded() &&
             !turned && !port.FramedColumns()) {
@@ -1726,6 +1736,7 @@ int RunWindowed(Port &port) {
                 graphicsInspector.Paint(shown, port.ShownWidth(), Video::kHeight,
                                         graphicsSnapshot, port.machine->frame);
             TurnPicture(shown.data(), port.ShownWidth(), upright);
+            xmvsf_replay::Current().Picture(port.machine->frame,xmvsf_replay::ShownPicture,upright.data(),Video::kHeight,port.ShownWidth());
             presenter.Show(upright.data(), Video::kHeight, port.ShownWidth(), where, nullptr);
         } else if (!drawn) {
             const bool isZoomed = port.Windowed(shown, zoomed);
@@ -1750,6 +1761,7 @@ int RunWindowed(Port &port) {
                 const int h=zoomed.columns?zoomed.height:Video::kHeight;
                 trainingMenu.DrawData(shown,w,h,port.machine->ram.data());
             }
+            xmvsf_replay::Current().Picture(port.machine->frame,xmvsf_replay::ShownPicture,shown.data(),zoomed.columns?zoomed.width:port.ShownWidth(),zoomed.columns?zoomed.height:Video::kHeight);
             if (zoomed.columns) {
                 presenter.Show(shown.data(), zoomed.width, zoomed.height, where, nullptr); // (framed: Port::Framed)
             } else {
@@ -1799,6 +1811,7 @@ int RunWindowed(Port &port) {
     }
     // XMVSF_RECOMP_MENU_TEXTURES_87_441: release SDL objects before
     // upstream closes the renderer/window and calls SDL_Quit.
+    xmvsf_replay::Current().Stop("frontend shutdown");
     xmvsf_f10::Capture::Get().Stop("frontend shutdown");
     selectReveal.Cancel();
     stagePicker.Release(); // before SDL3 renderer shutdown
