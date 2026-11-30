@@ -22,6 +22,8 @@ if not exist "%XMVSF_SCREENSHOT_DIR%" (
 )
 pushd "%PROJECT%\recomp"
 if errorlevel 1 goto :fail
+"C:\msys64\usr\bin\bash.exe" -c "python3 ../recomp_port/tests/verify_replay_binary.py"
+if errorlevel 1 (popd& goto :fail)
 REM Explicit file sink for the Windows GUI executable, independent of shell pipelines.
 if not defined XMVSF_RUNTIME_LOG (
   set "XMVSF_RUNTIME_LOG=%PROJECT%\recomp-runtime.log"
