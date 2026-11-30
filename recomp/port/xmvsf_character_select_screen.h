@@ -23,6 +23,7 @@ class CharacterSelectScreen {
     bool controlsShown_[2]{};
     uint64_t controlsSince_[2]{}, lastControlsFrame_=0;
     std::array<Image, 18> portraits_{};
+    std::array<std::array<Image,9>,18> coloredPortraits_{},coloredGrid_{};
     std::array<Image, 18> stageThumbs_{};
     std::vector<std::string> stageNames_;
     Image canvas_;
@@ -152,6 +153,52 @@ class CharacterSelectScreen {
                     Blend(canvas_.pixels[size_t(y)*384+x],0xffeeeeeeu);
         }
     }
+    const Image& ColoredPortrait(unsigned cell,unsigned choice){
+        const auto id=xmvsf_select::kSlots[cell].rom;
+        const auto& catalog=xmvsf_select_palette::Current();
+        const auto* base=catalog.Get(id,0);const auto* selected=catalog.Get(id,choice);
+        if(!choice||!base||!selected)return portraits_[cell];
+        auto& result=coloredPortraits_[cell][choice];
+        if(!result.Valid()){
+            result=portraits_[cell];
+            for(auto& c:result.pixels)c=xmvsf_select_palette::ProjectPixel(c,*base,*selected);
+        }
+        return result;
+    }
+    void DrawGridColors(){
+        const auto& catalog=xmvsf_select_palette::Current();
+        for(unsigned cell=0;cell<xmvsf_select::kSlots.size();++cell){
+            const auto id=xmvsf_select::kSlots[cell].rom;
+            const unsigned choice=catalog.Selected(catalog.gridOwner[id/2],id);
+            const auto* base=catalog.Get(id,0);const auto* selected=catalog.Get(id,choice);
+            if(!choice||!base||!selected)continue;
+            const int x=xmvsf_select::X(int(cell)),y=xmvsf_select::Y(int(cell));
+            auto& result=coloredGrid_[cell][choice];
+            if(!result.Valid()){
+                result.width=xmvsf_select::kStepX;result.height=xmvsf_select::kStepY;
+                result.pixels.resize(size_t(result.width)*result.height);
+                for(int j=0;j<result.height;++j)for(int i=0;i<result.width;++i)
+                    result.pixels[size_t(j)*result.width+i]=xmvsf_select_palette::ProjectPixel(
+                        characters_.pixels[size_t(y+j)*384+x+i],*base,*selected);
+            }
+            // Replace the source cell, not overlay it twice (alpha edges).
+            // The normal grid art is composited after this character layer.
+        }
+        for(unsigned cell=0;cell<xmvsf_select::kSlots.size();++cell){
+            const auto id=xmvsf_select::kSlots[cell].rom;
+            const unsigned choice=catalog.Selected(catalog.gridOwner[id/2],id);
+            const auto& img=coloredGrid_[cell][choice];
+            const int x=xmvsf_select::X(int(cell)),y=xmvsf_select::Y(int(cell));
+            const Rect rect{x,y,xmvsf_select::kStepX,xmvsf_select::kStepY};
+            if(choice&&img.Valid())Blit(canvas_.pixels,384,224,img,{0,0,img.width,img.height},rect);
+            else Blit(canvas_.pixels,384,224,characters_,rect,rect);
+        }
+        // Preserve any authored ink outside the cell rectangles.
+        for(int y=0;y<224;++y)for(int x=0;x<384;++x)
+            if(x<xmvsf_select::kX0||x>=xmvsf_select::kX0+9*xmvsf_select::kStepX||
+               y<xmvsf_select::kY0||y>=xmvsf_select::kY0+2*xmvsf_select::kStepY)
+                Blend(canvas_.pixels[size_t(y)*384+x],characters_.pixels[size_t(y)*384+x]);
+    }
     bool LoadArt() {
         if (loaded_) return valid_;
         loaded_ = true;
@@ -245,14 +292,14 @@ public:
         const int a = xmvsf_select::Find(p1);
         const int b = xmvsf_select::Find(p2);
         if (showP1 && a >= 0) {
-            const Image &portrait = portraits_[static_cast<size_t>(a)];
+            const Image &portrait = ColoredPortrait(static_cast<unsigned>(a),xmvsf_select_palette::Current().Selected(0,p1));
             Blit(canvas_.pixels, 384, 224, portrait, {0,0,160,120}, {6,6,160,120});
         }
         if (showP2 && b >= 0) {
-            const Image &portrait = portraits_[static_cast<size_t>(b)];
+            const Image &portrait = ColoredPortrait(static_cast<unsigned>(b),xmvsf_select_palette::Current().Selected(1,p2));
             Blit(canvas_.pixels, 384, 224, portrait, {0,0,160,120}, {218,6,160,120});
         }
-        Blit(canvas_.pixels, 384, 224, characters_, {0,0,384,224}, {0,0,384,224});
+        DrawGridColors();
         // This overlay is intentionally ABOVE the character sprites.
         Blit(canvas_.pixels, 384, 224, grid_, {0,0,384,224}, {0,0,384,224});
         const bool ink = (nativeFrames / 4u) % 2u == 0u;
