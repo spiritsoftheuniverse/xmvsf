@@ -48,6 +48,9 @@
 namespace cps2recomp {
 uint16_t ChoosingVisualCharacterId(unsigned side);
 uint16_t ChoosingVisualCommittedId(unsigned side, unsigned pick);
+void StartLocalVersusBoot(Machine& machine);
+bool LocalVersusBooting();
+void CancelLocalVersusBoot();
 }
 
 using namespace cps2recomp;
@@ -463,10 +466,8 @@ int RunWindowed(Port &port) {
     const XM8733::BarArt stunBase{reinterpret_cast<const unsigned char*>(stunArt.pixels.data()),
         stunArt.width,stunArt.height,stunArt.width*4};
     xmvsf_combat::Hud combatHud;
-    // Local Versus starts through native Start pulses, never training routing.
-    bool versusJoining=false;
+    // Local Versus has independent selector ownership after hidden native boot.
     bool localVersus=false;
-    unsigned versusJoinFrames=0;
     uint16_t versusSelectLatch[2]={0,0};
     bool versusSelectReady[2]={false,false};
     combatHud.Configure(homeEnabled && !(std::getenv("XMVSF_COMBAT_HUD") &&
@@ -566,6 +567,7 @@ int RunWindowed(Port &port) {
         if(trainingLive()&&!home.Visible()&&!port.menu.IsOpen()){
             trainingMenu.Open();heldAtClose=previousPad;return;
         }
+        CancelLocalVersusBoot();
         trainingWaitingFight = false; // explicit menu navigation cancels a pending reveal hold
         if (selectReveal.Active()) {
             selectReveal.Cancel();
@@ -1120,7 +1122,7 @@ int RunWindowed(Port &port) {
                         if (!trainingWaitingFight && !port.menu.muted && !audioLog)
                             homeAudio.Select(); // missing WAV/device: retain button feedback
                         combatHud.SetMode(xmvsf_combat::Mode::Training);
-                        versusJoining=false;
+                        CancelLocalVersusBoot();
                         localVersus=false;
                         session::StartSession(*port.machine);
                         stagePicker.Close();
@@ -1134,7 +1136,7 @@ int RunWindowed(Port &port) {
                 switch (choice) {
                 case xmvsf_home::Action::Arcade:
                     combatHud.SetMode(xmvsf_combat::Mode::Arcade);
-                    versusJoining=false;
+                    CancelLocalVersusBoot();
                     localVersus=false;
                     if (stageBeforeTraining >= 0) {
                         SetFeatureForNow(session::kStageFeature, stageBeforeTraining);
@@ -1164,19 +1166,18 @@ int RunWindowed(Port &port) {
                         port.opt.soundtrack.clear();
                         trainingSelectSongOverride = false;
                     }
-                    // Join both native sides with Start, no training input takeover.
-                    versusJoining=true;
+                    // Capture HOME before hiding it, as Training captures its stage picker.
+                    if(presenter.Renderer()){
+                        const uint64_t at=SDL_GetTicks();
+                        selectReveal.Capture(presenter.Renderer(),at,[&](){
+                            return homeTextures.Render(presenter.Renderer(),at,false);
+                        });
+                    }
                     localVersus=true;
-                    versusJoinFrames=0;
                     versusSelectReady[0]=versusSelectReady[1]=false;
                     versusSelectLatch[0]=versusSelectLatch[1]=0;
-                    // Ordinary local Versus is two people, not the upstream
-                    // four-person tag-team feature from saved settings.
-                    SetFeatureForNow("tag_team",0);
-                    EndSessionFeatures();
-                    SetFeature("free_play", true);
                     ensureSelectMusic();
-                    port.machine->Reset();
+                    StartLocalVersusBoot(*port.machine);
                     home.Hide();
                     break;
                 case xmvsf_home::Action::Options:
@@ -1391,7 +1392,7 @@ int RunWindowed(Port &port) {
         }
 
         homeAudio.Step(home.Visible() || options.Active()); // XMVSF_RECOMP_OPTIONS_87_442
-        if (home.Visible()) { versusAudio.Stop(); stunBar.Reset(); combatHud.Reset(); versusJoining=false; }
+        if (home.Visible()) { versusAudio.Stop(); stunBar.Reset(); combatHud.Reset(); CancelLocalVersusBoot(); }
         if (options.Active()) { // XMVSF_RECOMP_OPTIONS_87_442: three native tabs
             if (presenter.Renderer()) {
                 presenter.UseClassicMenuCanvas(true);
@@ -1507,25 +1508,6 @@ int RunWindowed(Port &port) {
                 replayKeyEvidence("AUTO SELECT START");
             }
         }
-        if(versusJoining){
-            const auto& r=port.machine->ram;
-            const unsigned joined=r[0x5101]&3u;
-            const bool selection=r[0x5104]==0&&r[0x5105]==4;
-            if(joined==3u&&selection){
-                versusJoining=false;
-                std::fprintf(stderr,"XMVSF VERSUS both native players joined\n");
-            }else if(++versusJoinFrames>4000u){
-                versusJoining=false;
-                std::fprintf(stderr,"XMVSF VERSUS native join timed out; manual Start remains available\n");
-            }else{
-                // Same pulse cadence as native Training boot, but no
-                // training flags, dummy, fast-forward, or artificial picks.
-                if(versusJoinFrames%16u<6u){
-                    if(!(joined&1u))port.pad[0]|=kStart;
-                    else if(!(joined&2u))port.pad[1]|=kStart;
-                }
-            }
-        }
         const bool ran = port.Tick();
         if(autoSelectStarted&&xmvsf_replay::Current().Active()&&port.machine->ram[0x5000]==8){
             if(++autoCombatFrames>=120){
@@ -1613,11 +1595,18 @@ int RunWindowed(Port &port) {
         // XMVSF_RECOMP_TRAINING_ENTRY_87_467: fast boot runs up to 120
         // native frames per Tick. Keep the last stage-picker presentation
         // until character select; never display the ROM's disclaimer/title.
-        // This guard applies to Training only, not Arcade or Versus.
+        // Keep the established Training guard independently tested.
         if (session::EnteringTraining()) {
             // The original 87.467 startup guard stays independently tested.
             port.machine->audio.clear();
             nextFrame = SDL_GetTicksNS();
+            continue;
+        }
+        // Versus holds HOME until BOTH selectors are truly ready. Its
+        // native boot has already stopped fast-forward at that exact frame.
+        if(LocalVersusBooting()){
+            port.machine->audio.clear();
+            nextFrame=SDL_GetTicksNS();
             continue;
         }
         if (trainingWaitingFight) {
@@ -1915,6 +1904,7 @@ int RunWindowed(Port &port) {
     // upstream closes the renderer/window and calls SDL_Quit.
     xmvsf_replay::Current().Stop("frontend shutdown");
     xmvsf_f10::Capture::Get().Stop("frontend shutdown");
+    CancelLocalVersusBoot();
     selectReveal.Cancel();
     stagePicker.Release(); // before SDL3 renderer shutdown
     homeTextures.Release();
