@@ -67,7 +67,27 @@ static inline const unsigned char* xm23Glyph(char ch) {
 static inline void xm23DrawTextSized(SDL_Renderer* r,const char* text,int x,int y,int maxWidth,int requestPixel=2) {
     if(!r || !text)return;
     const int length=(int)std::strlen(text);
-    // Original fallback glyph rasterizer for the panel labels.
+    // Use the same original small SF2 atlas as the Training menu.
+    // Only fall back to the original 5x7 glyphs if the source is absent.
+    static const Font source=[](){Font f;f.Load("sf2fontsmall.png",8);return f;}();
+    if(source.sheet.Valid()){
+        const int scale=source.Measure(text)*std::max(1,requestPixel)>maxWidth?1:std::max(1,requestPixel);
+        int pen=x;
+        for(const unsigned char* p=reinterpret_cast<const unsigned char*>(text);*p;++p){
+            const auto& g=source.glyphs[*p<128?*p:32u];
+            if(pen+g.rect.w*scale>x+maxWidth)break;
+            for(int yy=0;yy<g.rect.h;++yy)for(int xx=0;xx<g.rect.w;++xx){
+                const auto c=source.sheet.pixels[size_t(g.rect.y+yy)*source.sheet.width+g.rect.x+xx];
+                if(!(c>>24))continue;
+                SDL_SetRenderDrawColor(r,Uint8((c&255u)*235u/255u),Uint8(((c>>8)&255u)*235u/255u),
+                    Uint8(((c>>16)&255u)*235u/255u),Uint8(c>>24));
+                const SDL_Rect dot{pen+xx*scale,y+yy*scale,scale,scale};
+                Fill(r,&dot);
+            }
+            pen+=g.advance*scale;
+        }
+        return;
+    }
     const int pixel=(length*6*requestPixel>maxWidth)?1:requestPixel;
     const int step=6*pixel;
     // A subtle dark shadow matches the native menu without FBNeo font APIs.
