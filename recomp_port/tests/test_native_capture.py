@@ -100,25 +100,12 @@ def main() -> None:
     smoke = CANONICAL / "tests/test_graphics_source_capture_smoke.cpp"
     subprocess.run([compiler, "-std=c++20", "-fsyntax-only", str(smoke)],
                    check=True)
-    # Test F9's real pixel presentation and index/view behavior in C++,
-    # without matching source code spelling or touching a ROM.
-    with tempfile.TemporaryDirectory(prefix="xmvsf_f9_493_") as folder:
-        inspector_smoke = CANONICAL / "tests/test_graphics_inspector_smoke.cpp"
-        executable = Path(folder) / "graphics_inspector.exe"
-        subprocess.run([compiler, "-std=c++20", str(inspector_smoke),
-                        "-o", str(executable)], check=True)
-        subprocess.run([str(executable)], check=True)
-        ink_smoke = CANONICAL / "tests/test_visible_oam_ink_smoke.cpp"
-        ink_exe = Path(folder) / "visible_oam_ink.exe"
-        subprocess.run([compiler, "-std=c++20", str(ink_smoke),
-                        "-o", str(ink_exe)], check=True)
-        subprocess.run([str(ink_exe)], check=True)
-        tint_smoke = CANONICAL / "tests/test_source_tint_smoke.cpp"
-        tint_exe = Path(folder) / "source_tint.exe"
-        subprocess.run([compiler, "-std=c++20", str(tint_smoke),
-                        "-o", str(tint_exe)], check=True)
-        subprocess.run([str(tint_exe)], check=True)
-    print("XMVSF 87.493 F4 selected native ink tint, OAM ownership and F9 behavioral smoke PASS")
+    # F6 retains passive source export. The former live Ink viewer is
+    # retired, so do not require its obsolete view/tint smoke executables.
+    assert "graphicsInspector" not in front
+    assert "EnableInkInspection(" not in front
+    assert "ExportGraphicsSources(" in front
+    print("XMVSF F6 passive screenshot/source export; live HUD Ink viewer retired PASS")
 
 
 if __name__ == "__main__":
