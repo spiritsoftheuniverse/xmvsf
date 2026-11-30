@@ -5,9 +5,16 @@
 #include "xmvsf.h"
 #include "session.h"
 namespace cps2recomp::xmvsf_frames {
-inline unsigned b(M68K& c,unsigned a){return c.Read(a,0);}
-inline unsigned w(M68K& c,unsigned a){return c.Read(a,1);}
-inline unsigned d(M68K& c,unsigned a){return c.Read(a,2);}
+// The guest Read method charges BusWait and touches CPU instrumentation.
+ // Observations must never change emulated timing. These are the verified
+ // guest-order data ROM and RAM views, not opcode bytes or timed bus reads.
+inline unsigned b(const M68K& c,unsigned a){
+    if(a>=0xff0000u&&a<=0xffffffu&&c.ram)return c.ram[a-0xff0000u];
+    if(a<c.romSize&&c.rom)return c.rom[a];
+    return 0;
+}
+inline unsigned w(const M68K& c,unsigned a){return (b(c,a)<<8)|b(c,a+1);}
+inline unsigned d(const M68K& c,unsigned a){return (w(c,a)<<16)|w(c,a+2);}
 inline int s(M68K& c,unsigned a){return int16_t(w(c,a));}
 inline bool live(Machine& m){return session::InSession()&&m.ram[0x5000]==8&&
     d(m.cpu,0xffa014)==0xff4000u;}
@@ -66,17 +73,21 @@ inline void After(Machine& m){
     XM30Sample samples[2]{};
     XM41ActorSample actors[2]{};
     for(int p=0;p<2;++p){
-        const unsigned point=xm30ActiveFighterBase(p,false),reserve=xm30ActiveFighterBase(p,true);
-        const bool a=b(c,point)!=0,z=b(c,reserve)!=0;
-        const unsigned base=a!=z?(a?point:reserve):(b(c,point+0x220)?reserve:point);
+        // Europe recomp records swap CONTENTS on tag, as traced in tag.cpp.
+        // Always sample the current point record; use the native roster pick
+        // as the stable card owner identity (the Stage30 engine treats this
+        // field as an opaque token). Do not read the reserve on pick 2.
+        const unsigned point=xm30ActiveFighterBase(p,false),base=point;
+        const unsigned owner=xm30ActiveFighterBase(p,(b(c,point+0x220)&1u)!=0);
         auto& actor=actors[p];auto& sample=samples[p];
-        actor.sourceBase=base;actor.valid=b(c,base)!=0;
+        actor.sourceBase=owner;actor.valid=b(c,base)!=0;
         actor.action=b(c,base+0xa0);actor.nativeAction=w(c,base+0x60);
         actor.mode=w(c,base+0xa0);actor.attackPhase=b(c,base+0x64);
         actor.nativeStep=w(c,base+8);actor.hitStop=b(c,base+0x85);
         actor.animPtr=d(c,base+0x34);actor.animTimer=w(c,base+0x3e);
         actor.health=b(c,base+0x211);actor.combo=b(c,point+0x110);actor.comboKnown=true;
         sample.melee=attack(c,base,false,left,top);
+        if(sample.melee.active)sample.melee.sourceBase=owner;
         for(unsigned i=1;i<=12;++i){
             const unsigned obj=d(c,0xffe3d8u+unsigned(p)*0x150u-i*4u);
             if(obj<0xff5000u||obj>0xffff00u)break;
