@@ -61,7 +61,7 @@ void QSound::Write(unsigned port, uint8_t value) {
     case 0: m_dataLatch = static_cast<uint16_t>((m_dataLatch & 0x00FF) | (value << 8)); break;
     case 1: m_dataLatch = static_cast<uint16_t>((m_dataLatch & 0xFF00) | value); break;
     case 2:
-        WriteRegister(value, m_dataLatch);
+        WriteRegister(value, registerFilter ? registerFilter(registerFilterUser,value,m_dataLatch) : m_dataLatch);
         m_ready = 0; // (until the program has come round again)
         break;
     default: break;

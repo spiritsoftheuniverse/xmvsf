@@ -179,6 +179,13 @@ public:
     bool Active() const { return visible_; }
     bool Capturing() const { return visible_ && lifecycle_.Capturing(); }
     int Tab() const { return tab_; }
+    static constexpr int GameRows = 7;
+    static constexpr bool GameAvailable(int row) { return row >= 0 && row < GameRows && row != 2; }
+    static constexpr int NextGameRow(int row,int direction) {
+        if (!direction) return GameAvailable(row)?row:0;
+        do { row=(row+GameRows+(direction>0?1:-1))%GameRows; } while (!GameAvailable(row));
+        return row;
+    }
     int GameRow() const { return gameRow_; }
     int GraphicsRow() const { return graphicsRow_; }
     int Player() const { return player_; }
@@ -196,6 +203,7 @@ public:
     void Open() {
         visible_ = true; lifecycle_.Reset(); activators_.clear();
         captureHint_.clear(); tab_ = 0;
+        if (!GameAvailable(gameRow_)) gameRow_=0;
         Notice("Q / E OR LB / RB TO CHANGE TABS", 2200);
     }
     void Close() {
@@ -383,9 +391,12 @@ public:
         const int dx = (pressed & recomp::kMenuRight ? 1 : 0) -
                        (pressed & recomp::kMenuLeft ? 1 : 0);
         if (dy) {
-            int *row = tab_ == 0 ? &gameRow_ : tab_ == 1 ? &graphicsRow_ : &controlRow_;
-            const int count = tab_ == 0 ? 7 : tab_ == 1 ? 8 : owners.VisibleActions(player_) + 1;
-            *row = (*row + count + dy) % count;
+            if (tab_ == 0) gameRow_=NextGameRow(gameRow_,dy);
+            else {
+                int *row = tab_ == 1 ? &graphicsRow_ : &controlRow_;
+                const int count = tab_ == 1 ? 8 : owners.VisibleActions(player_) + 1;
+                *row = (*row + count + dy) % count;
+            }
             return 1;
         }
         if (dx) {
@@ -398,10 +409,11 @@ public:
         }
         if (!(pressed & recomp::kMenuConfirm)) return 0;
         if (tab_ == 0) {
+            if (!GameAvailable(gameRow_)) return 0;
             switch (gameRow_) {
-            case 0: Notice("V2 IS THE CURRENT RECOMP GAME"); break;
+            case 0: cps2recomp::SetFeature("xmvsf_version4", !cps2recomp::FeatureOn("xmvsf_version4")); break;
             case 1: cps2recomp::SetFeature("xmvsf_tournament", !cps2recomp::FeatureOn("xmvsf_tournament")); break;
-            case 2: Notice("FEATURE NOT PORTED TO V2"); break;
+            case 2: break; // unavailable: cannot be highlighted or activated
             case 3: cps2recomp::SetFeature("xmvsf_hide_stun", !cps2recomp::FeatureOn("xmvsf_hide_stun")); break;
             case 4: cps2recomp::SetFeature("free_play", !cps2recomp::FeatureOn("free_play")); break;
             case 5: cps2recomp::SetFeatureValue("board_difficulty",
@@ -444,7 +456,8 @@ public:
     }
 
     std::string GameLabel(int row) const {
-        if (row == 0) return "GAME VERSION : V2";
+        if (row == 0) return cps2recomp::FeatureOn("xmvsf_version4")
+            ? "VERSION 4 (X-MEN VS. STREET FIGHTER II)" : "VERSION 3 (X-MEN VS. STREET FIGHTER)";
         if (row == 1) return std::string("TOURNAMENT : ") +
                              (cps2recomp::FeatureOn("xmvsf_tournament") ? "ON" : "OFF");
         if (row == 2) return "DOUBLE FEATURE : NOT PORTED";

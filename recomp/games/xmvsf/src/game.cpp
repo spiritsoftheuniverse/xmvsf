@@ -11,13 +11,16 @@
 #include "tag.h"
 #include "xmvsf.h"
 #include "tournament.h"
+#include "storm_voice.h"
 #include "../../../runtime/state.h"
+#include <cstdlib>
 #include "../../../port/xmvsf_m68k_capture.h" // 87.472 native-frame F10 diagnostics
 #include "../../../port/xmvsf_vs_handoff.h" // 87.482 original FBNeo match handoff
 
 namespace cps2recomp {
 
 static xmvsf_tournament::Rules tournamentRules;
+static xmvsf_voice::Filter stormVoice;
 
 void DescribeEngine(); // engine.cpp
 void RegisterCoins(); // coins.cpp
@@ -53,6 +56,8 @@ void RegisterStages(); // stages.cpp
 
 void RegisterGame() {
     DescribeEngine();
+    TheGame().features.push_back({"xmvsf_version4","Game","Version 4",
+        "X-Men vs. Street Fighter II gameplay patches", kFeatureOwn});
     TheGame().features.push_back({"xmvsf_tournament","Game","Tournament",
         "Confirmed heavy-hit flying-screen knockdown rules", kFeatureOwn});
     // Inverted saved setting preserves the existing default-on stun display.
@@ -78,6 +83,18 @@ void RegisterGame() {
     RegisterBoard();
     RegisterMusic();
     TheGame().beforeFrame = [](Machine &machine) {
+        // Filter the complete register command for both Z80 and native driver.
+        // Keep command/phase/address timing intact. The DSP mixer receives
+        // only the transformed voice volume.
+        if(machine.frame==0) stormVoice.Reset();
+        machine.qsound.registerFilterUser=&machine;
+        machine.qsound.registerFilter=[](void* user,uint8_t reg,uint16_t value)->uint16_t {
+            const auto& m=*static_cast<Machine*>(user);
+            static const bool trace=std::getenv("XMVSF_STORM_VOICE_TRACE")!=nullptr;
+            return stormVoice.Transform(m.ram.data(),m.frame,
+                FeatureOn("xmvsf_version4"),reg,value,trace);
+        };
+        stormVoice.Observe(machine.ram.data(),machine.frame,FeatureOn("xmvsf_version4"));
         machine.video.hudShockFrame = static_cast<unsigned>(machine.frame);
         machine.video.hudShockPhase = Ram8(xmvsf::kFight);
         machine.video.hudShockGameStep = Ram16(xmvsf::kGameStep);
@@ -128,6 +145,7 @@ void RegisterGame() {
     TheGame().state = [](Archive &ar) {
         BoardState(ar);
         ar.Pod(tournamentRules); // deterministic connected-hit history on rollback
+        ar.Pod(stormVoice); // sample ownership and bounded attack history
         session::State(ar);
         modes::State(ar);
         ModesState(ar);

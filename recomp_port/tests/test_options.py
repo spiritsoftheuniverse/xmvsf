@@ -117,7 +117,11 @@ def main():
     art = DRAW.read_text(encoding="utf-8")
     actions = BIND.read_text(encoding="utf-8")
     require_matching_versions(HOME.read_text(encoding="utf-8"), art, minimum=(87, 442))
-    assert '"GAME VERSION : V2"' in src
+    assert '"VERSION 4 (X-MEN VS. STREET FIGHTER II)"' in src
+    assert 'SetFeature("xmvsf_version4"' in src
+    assert 'GameAvailable(int row)' in src and 'NextGameRow(gameRow_,dy)' in src
+    assert 'OptionsPanel::GameAvailable(i)' in art
+    assert 'i >= 1 && i <= 3' not in art
     assert '"TOURNAMENT : "' in src and '"STUN BAR : "' in src
     assert 'SetFeature("xmvsf_tournament"' in src
     assert 'SetFeature("xmvsf_hide_stun"' in src

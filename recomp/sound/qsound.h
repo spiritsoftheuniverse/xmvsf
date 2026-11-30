@@ -30,6 +30,9 @@ public:
     void Reset();
     // The three write ports (data high, data low, register) and the read port (bit 7: ready)
     void Write(unsigned port, uint8_t value);
+    // Optional game-specific complete register filter, not serialized.
+    uint16_t (*registerFilter)(void*,uint8_t,uint16_t) = nullptr;
+    void *registerFilterUser = nullptr;
     uint8_t Read() const {
         return m_ready;
     }
