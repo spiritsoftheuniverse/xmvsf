@@ -269,6 +269,20 @@ int main() {
     assert(q[0x2648u + 16u + 3u] == 0x82u); // confirmation untouched
     assert(q[0x2648u + 32u + 3u] == 0x84u); // missing move tick
     assert(q[0x2648u + 32u + 6u] == 0x10u);
+    // First-pick confirmation effects must survive the phase-02 skip.
+    assert(ObservedPickConfirm(q.data(),q.size(),0u,32u,0u));
+    assert(!ObservedPickConfirm(q.data(),q.size(),0u,32u,1u));
+    {
+        std::array<std::uint8_t,65536> ring{};
+        ring[0x2642]=3;ring[0x2643]=0xf0;
+        assert(AppendFirstPickConfirm(ring.data(),ring.size(),0u));
+        assert(ring[0x2642]==0&&ring[0x2643]==0);
+        assert(ObservedPickConfirm(ring.data(),ring.size(),0x3f0u,0u,0u));
+        assert(AppendFirstPickConfirm(ring.data(),ring.size(),1u));
+        assert(ObservedPickConfirm(ring.data(),ring.size(),0u,16u,1u));
+        assert(!ObservedPickConfirm(ring.data(),ring.size(),0u,16u,0u));
+        assert(ring[0x2648+3]==0x83u&&ring[0x2648+6]==0x10u);
+    }
     // Normal native movement already supplies 84: do NOT double-play it.
     command(48u, 0x84u);
     q[0x2643u] = 64u;
