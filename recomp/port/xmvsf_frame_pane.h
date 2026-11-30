@@ -4,13 +4,25 @@
 #include "xmvsf_home.h"
 #include "../games/xmvsf/src/frame_data_float.h"
 namespace port::xmvsf_home::frame_pane {
+// Pane coordinates are logical 240x540. Translate primitives explicitly
+// into physical output pixels, rather than mixing a scaled SDL viewport
+// with a physical-pixel origin (which can place the pane offscreen).
+inline SDL_FRect paneDest{};
 inline void Fill(SDL_Renderer* r,const SDL_Rect* q){
-    const SDL_FRect a{float(q->x),float(q->y),float(q->w),float(q->h)};
+    const float sx=paneDest.w/240.f,sy=paneDest.h/540.f;
+    const SDL_FRect a{paneDest.x+q->x*sx,paneDest.y+q->y*sy,q->w*sx,q->h*sy};
     SDL_RenderFillRect(r,&a);
 }
+inline void Line(SDL_Renderer* r,int x1,int y1,int x2,int y2){
+    const SDL_Rect a{std::min(x1,x2),std::min(y1,y2),std::abs(x2-x1)+1,std::abs(y2-y1)+1};
+    Fill(r,&a);
+}
+inline void Point(SDL_Renderer* r,int x,int y){Line(r,x,y,x,y);}
 inline void Outline(SDL_Renderer* r,const SDL_Rect* q){
-    const SDL_FRect a{float(q->x),float(q->y),float(q->w),float(q->h)};
-    SDL_RenderRect(r,&a);
+    Line(r,q->x,q->y,q->x+q->w-1,q->y);
+    Line(r,q->x,q->y+q->h-1,q->x+q->w-1,q->y+q->h-1);
+    Line(r,q->x,q->y,q->x,q->y+q->h-1);
+    Line(r,q->x+q->w-1,q->y,q->x+q->w-1,q->y+q->h-1);
 }
 struct XM23Glyph { char c; unsigned char rows[7]; };
 static const XM23Glyph xm23Font[] = {
@@ -133,14 +145,14 @@ static inline void xm39RoundedCard(SDL_Renderer* r,const SDL_Rect& a){
     SDL_Rect inner={a.x+1,a.y,a.w-2,a.h};Fill(r,&inner);
     SDL_Rect mid={a.x,a.y+1,a.w,a.h-2};Fill(r,&mid);
     SDL_SetRenderDrawColor(r,83,119,165,255);
-    SDL_RenderLine(r,a.x+2,a.y,a.x+a.w-3,a.y);
-    SDL_RenderLine(r,a.x+2,a.y+a.h-1,a.x+a.w-3,a.y+a.h-1);
-    SDL_RenderLine(r,a.x,a.y+2,a.x,a.y+a.h-3);
-    SDL_RenderLine(r,a.x+a.w-1,a.y+2,a.x+a.w-1,a.y+a.h-3);
-    SDL_RenderPoint(r,a.x+1,a.y+1);
-    SDL_RenderPoint(r,a.x+a.w-2,a.y+1);
-    SDL_RenderPoint(r,a.x+1,a.y+a.h-2);
-    SDL_RenderPoint(r,a.x+a.w-2,a.y+a.h-2);
+    Line(r,a.x+2,a.y,a.x+a.w-3,a.y);
+    Line(r,a.x+2,a.y+a.h-1,a.x+a.w-3,a.y+a.h-1);
+    Line(r,a.x,a.y+2,a.x,a.y+a.h-3);
+    Line(r,a.x+a.w-1,a.y+2,a.x+a.w-1,a.y+a.h-3);
+    Point(r,a.x+1,a.y+1);
+    Point(r,a.x+a.w-2,a.y+1);
+    Point(r,a.x+1,a.y+a.h-2);
+    Point(r,a.x+a.w-2,a.y+a.h-2);
 }
 // Stable input display: only actual pressed directions and buttons.
 static inline void xm41AppendInput(char* out,unsigned cap,const char* part){
@@ -228,7 +240,7 @@ static inline void xm41DrawFrameCard(SDL_Renderer* r,const SDL_Rect& card,
     char title[128];xm41InputTitle(e,title,sizeof(title));
     xm32ColoredText(r,title,left,card.y+5,1,183,218,253);
     SDL_SetRenderDrawColor(r,53,78,110,255);
-    SDL_RenderLine(r,left,card.y+17,right,card.y+17);
+    Line(r,left,card.y+17,right,card.y+17);
     auto nativeWall=[&](unsigned long long native)->unsigned long long{
         return f.wallForNative(e.player,native,startWall);
     };
@@ -314,16 +326,30 @@ static inline void xm41DrawFrameCard(SDL_Renderer* r,const SDL_Rect& card,
 
 inline void Draw(SDL_Renderer* r,const SDL_FRect& dest){
     auto& f=cps2recomp::xmvsf_frames::data;
-    if(!r||!f.enabled||dest.w<=0||dest.h<=0)return;
-    SDL_Rect previousViewport{};
+    if(!r||dest.w<=0||dest.h<=0)return;
+    // Header is independent of collector readiness; an empty gutter is
+    // never a valid presentation when the frontend requested the pane.
+    static int lastState=-1;
+    const int state=(f.enabled?1:0)|(f.inCombat?2:0)|(f.count?4:0);
+    if(state!=lastState){
+        lastState=state;
+        std::fprintf(stderr,"XMVSF FRAME PANE DRAW enabled=%u combat=%u cards=%d rect=%.0f,%.0f %.0fx%.0f\n",
+            unsigned(f.enabled),unsigned(f.inCombat),f.count,dest.x,dest.y,dest.w,dest.h);
+    }
+    SDL_Rect previousViewport{},previousClip{};
+    const bool clipped=SDL_RenderClipEnabled(r);
     float sx=1,sy=1;SDL_BlendMode blend=SDL_BLENDMODE_NONE;
+    Uint8 red=0,green=0,blue=0,alpha=255;
     SDL_GetRenderViewport(r,&previousViewport);
+    SDL_GetRenderClipRect(r,&previousClip);
     SDL_GetRenderScale(r,&sx,&sy);
     SDL_GetRenderDrawBlendMode(r,&blend);
+    SDL_GetRenderDrawColor(r,&red,&green,&blue,&alpha);
     SDL_SetRenderScale(r,1.f,1.f);
-    const SDL_Rect viewport{int(dest.x+.5f),int(dest.y+.5f),int(dest.w+.5f),int(dest.h+.5f)};
-    SDL_SetRenderViewport(r,&viewport);
-    SDL_SetRenderScale(r,dest.w/240.f,dest.h/540.f);
+    SDL_SetRenderViewport(r,nullptr);
+    const SDL_Rect clip{int(dest.x+.5f),int(dest.y+.5f),int(dest.w+.5f),int(dest.h+.5f)};
+    SDL_SetRenderClipRect(r,&clip);
+    paneDest=dest;
     SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_BLEND);
     const int panelX=6,panelW=228;
     if(panelW>40) {
@@ -339,6 +365,7 @@ inline void Draw(SDL_Renderer* r,const SDL_FRect& dest){
         // Source cards grow vertically as stable 1px host ticks wrap.
         // Retain as many NEWEST complete cards as actually fit; long
         // supers never rescale, overwrite, or erase their first row.
+        if(!f.enabled||!f.inCombat)xm23DrawTextSized(r,"WAITING FOR COMBAT",panel.x+8,top+54,panelW-16,1);
         const int available=std::max(0,panel.h-85);
         int first=f.count,used=0;
         const int cardWidth=panelW-8;
@@ -363,9 +390,11 @@ inline void Draw(SDL_Renderer* r,const SDL_FRect& dest){
     }
 
     SDL_SetRenderScale(r,1.f,1.f);
-    SDL_SetRenderViewport(r,&previousViewport);
     SDL_SetRenderScale(r,sx,sy);
+    SDL_SetRenderViewport(r,&previousViewport);
+    SDL_SetRenderClipRect(r,clipped?&previousClip:nullptr);
     SDL_SetRenderDrawBlendMode(r,blend);
+    SDL_SetRenderDrawColor(r,red,green,blue,alpha);
 }
 inline void Float(std::vector<uint32_t>& pixels,int width,int height){
     auto& f=cps2recomp::xmvsf_frames::data;
