@@ -13,12 +13,24 @@
 #include "marvel.h"
 #include "session.h"
 #include "xmvsf.h"
+#include "training_shortcuts.h"
+#include "dizzy_state.h"
+#include "../../../runtime/state.h"
 #include "select_accept.h" // FBNeo Stage17, ROM P1 accept counter FF5183
 
 namespace cps2recomp {
 
 namespace {
     using namespace xmvsf;
+    xmvsf_training::Position position;
+    XM87105HP::State presets;
+    XM87100Idle::State idle;
+    XM87105KO::Detector ko;
+    bool koResetPending=false;
+    unsigned hpChoice[2]={~0u,~0u};
+    unsigned target(unsigned n){return n==0?144u:presets.activeTarget();}
+    bool CustomLive(Machine& m){return session::InSession()&&xmvsf_training::Live(m.ram.data());}
+    void RestoreHP(unsigned base,unsigned hp){SetRam16(base+kHealth,hp);SetRam16(base+kRedHealth,hp);}
 
     // The game's own aids: the gauge kept full, and the partner's health refilled with the point character's
     void Hud(Machine &, std::vector<HudLine> &, std::vector<HudBox> &) {
@@ -28,17 +40,77 @@ namespace {
                 SetRam8(player + kGaugeLevel, kGaugeFull);
                 SetRam16(player + kGaugeBar, kGaugeBarFull);
             }
-            if (FeatureOn("health_refill")) {
-                const uint32_t partner = player + kPartners;
-                if (Ram16(partner + kHealth) != 0 && Ram16(partner + kHealth) < kHealthFull) {
-                    SetRam16(partner + kHealth, kHealthFull);
-                    SetRam16(partner + kRedHealth, kHealthFull);
-                }
-            }
+            // The original per-character HP controller below owns regeneration.
         }
     }
 } // namespace
 
+// Host physical input is captured before session::BeforeFrame; use the
+// original P1->P2 training owner only during a live fight.
+void CustomTrainingBefore(Machine& m,uint16_t physicalP1){
+    const bool live=CustomLive(m);
+    if(live&&FeatureOn("xmvsf_training_player2")){
+        m.players[1]=physicalP1;m.players[0]=0;
+    }
+    position.Before(m.ram.data(),m.players,live,kStart,kLeft,kRight);
+    if(live&&FeatureOn("xmvsf_training_no_dizzy")){
+        for(unsigned n=0;n<2;++n){
+            const unsigned p=Player(n),id=Ram16(p+kCharacter);
+            const unsigned capacity=xmvsf_dizzy::cap(id);
+            if(capacity)SetRam8(p+0xb9,static_cast<uint8_t>(capacity));
+        }
+    }
+}
+void CustomTrainingAfter(Machine& m){
+    const bool training=session::InSession(), live=CustomLive(m);
+    position.After(m.ram.data(),live);
+    if(!training){presets={};idle={};ko.reset();koResetPending=false;hpChoice[0]=hpChoice[1]=~0u;return;}
+    const bool lethal=FeatureOn("xmvsf_training_ko");
+    const unsigned hp[2]={Ram16(Player(0)+kHealth),Ram16(Player(1)+kHealth)};
+    const unsigned actions[2]={Ram16(Player(0)+0x60),Ram16(Player(1)+0x60)};
+    if(ko.observe(true,lethal,session::HasRoundStart(),Ram8(kFight),hp,actions)>=0)
+        koResetPending=true;
+    if(!live){presets.seeCombat(false);idle.reset();return;}
+    presets.seeCombat(true);
+    for(unsigned i=0;i<2;++i){
+        const unsigned choice=static_cast<unsigned>(FeatureValue(i?"xmvsf_dummy_hp2":"xmvsf_dummy_hp1"));
+        const unsigned tick=choice>=1u&&choice<=9u?choice:10u;
+        if(hpChoice[i]!=choice){hpChoice[i]=choice;presets.tick[i]=tick;presets.pending[i]=true;}
+    }
+    for(unsigned slot=0;slot<2;++slot){
+        const unsigned p=Player(1)+slot*kPartners,id=Ram16(p+kCharacter),health=Ram16(p+kHealth);
+        const bool valid=health>=1u&&health<=144u&&xmvsf_dizzy::cap(id)!=0;
+        presets.observe(slot,id,valid);
+        unsigned owner=0;
+        if(valid&&presets.takeSlot(slot,owner)){RestoreHP(p,presets.target(owner));if(!slot)idle.fighters[1].reset();}
+    }
+    if(FeatureOn("xmvsf_training_no_dizzy")){
+        for(unsigned n=0;n<2;++n){
+            const unsigned p=Player(n),capacity=xmvsf_dizzy::cap(Ram16(p+kCharacter));
+            if(capacity)SetRam8(p+0xb9,static_cast<uint8_t>(capacity));
+        }
+    }
+    if(lethal){idle.reset();return;}
+    for(unsigned n=0;n<2;++n){
+        const unsigned p=Player(n),contact=Ram32(p+0x150);
+        auto& fighter=idle.fighters[n];
+        const bool hit=contact!=0&&contact!=fighter.previousContact;
+        fighter.previousContact=contact;
+        if(fighter.tick(true,Ram16(p+0x60),Ram16(p+kHealth),Ram16(p+kX),Ram16(p+kY),hit,target(n)))
+            RestoreHP(p,target(n));
+    }
+}
+void CustomTrainingFinish(Machine& m){
+    if(!koResetPending)return;
+    koResetPending=false;
+    if(session::RestoreRoundStart(m)){
+        presets.queueAll();idle.reset();ko.reset();position={};
+        std::fprintf(stderr,"XMVSF TRAINING KO_LANDING_RESET\n");
+    }
+}
+void CustomTrainingState(Archive& ar){
+    ar.Pod(position);ar.Pod(presets);ar.Pod(idle);ar.Pod(ko);ar.Pod(koResetPending);ar.Pod(hpChoice);
+}
 void RegisterTraining() {
     session::Description d;
     d.player1 = kPlayer1;
@@ -78,11 +150,19 @@ void RegisterTraining() {
     d.wideEnds = marvel::WideEnds;
     d.stageChoices = modes::StageChoices({"The game's choice"});
     d.hud = Hud;
+    d.mayRefill = [](int){return false;}; // original 120-frame neutral regeneration owns HP
     d.ownAids = {"gauge_refill"};
     d.dummy.downAfter = 34;
     Game &game = TheGame();
     game.features.push_back({"gauge_refill", modes::kTraining, "Gauge refills", "Both players' hyper combo gauge kept full."});
     session::Register(d);
+    game.features.push_back({"xmvsf_training_no_dizzy",modes::kTraining,"No dizzy","Prevent stun accumulation in Training.",kFeatureTraining|kFeatureOwn});
+    game.features.push_back({"xmvsf_training_ko",modes::kTraining,"KO enabled","Native KO and landing reset.",kFeatureTraining|kFeatureOwn});
+    game.features.push_back({"xmvsf_training_player2",modes::kTraining,"Player 2 control","Route P1 controls to P2 during combat.",kFeatureTraining|kFeatureOwn});
+    for(const char* name:{"xmvsf_dummy_hp1","xmvsf_dummy_hp2"})
+        game.features.push_back({name,modes::kTraining,name,"P2 individual character health preset.",kFeatureTraining|kFeatureOwn,
+            {"100%","10%","20%","30%","40%","50%","60%","70%","80%","90%"}});
+
     AddHook(HookAt(0x00C0D8), "PlayerStep", marvel::PlayerStep);
 }
 
