@@ -46,7 +46,7 @@ def main():
         assert (ART / "portraits" / name).is_file(), name
     layers = ["Characters.png", "character grid.png", "1p Selector.png",
               "2p Selector.png", "Portrait Mask L.png",
-              "Portrait Mask R.png", "Stage Brace.png"]
+              "Portrait Mask R.png", "Stage Brace.png", "controlpalette.png"]
     for name in layers:
         image = ART / "screencomposition" / name
         with image.open("rb") as fh: head = fh.read(24)
@@ -57,6 +57,10 @@ def main():
     # Guard against mistakenly showing the brace before an actual signal.
     screen = (SRC / "xmvsf_character_select_screen.h").read_text()
     assert "stageVisible = false" in screen
+    assert 'Layer("controlpalette.png")' in screen
+    assert "Controls(0,p1,showP1&&cursorP1,nativeFrames)" in screen
+    assert "Controls(1,p2,showP2&&cursorP2,nativeFrames)" in screen
+    assert "controlsSince_[side]=frame" in screen
     assert 'Cursor(p1Cursor_, 9, a)' in screen
     assert 'Cursor(p2Cursor_, 8, b)' in screen
     # 87.511: after native acceptance, the selector stays outlined
