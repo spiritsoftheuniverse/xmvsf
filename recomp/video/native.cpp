@@ -36,6 +36,7 @@ namespace native_video {
                 at += 0x400;
             }
         }
+        if(paletteUploadFilter)paletteUploadFilter(upload);
         return upload;
     }
 
