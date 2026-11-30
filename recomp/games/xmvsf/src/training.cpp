@@ -92,7 +92,7 @@ void CustomTrainingAfter(Machine& m){
     }
     if(lethal){idle.reset();return;}
     for(unsigned n=0;n<2;++n){
-        const unsigned p=Player(n),contact=Ram32(p+0x150);
+        const unsigned p=Player(n),contact=Ram32(p+0x88);
         auto& fighter=idle.fighters[n];
         const bool hit=contact!=0&&contact!=fighter.previousContact;
         fighter.previousContact=contact;
@@ -156,6 +156,7 @@ void RegisterTraining() {
     Game &game = TheGame();
     game.features.push_back({"gauge_refill", modes::kTraining, "Gauge refills", "Both players' hyper combo gauge kept full."});
     session::Register(d);
+    game.features.push_back({"xmvsf_training_display",modes::kTraining,"Display data","Original HP, meter and combo readout.",kFeatureTraining|kFeatureOwn});
     game.features.push_back({"xmvsf_training_no_dizzy",modes::kTraining,"No dizzy","Prevent stun accumulation in Training.",kFeatureTraining|kFeatureOwn});
     game.features.push_back({"xmvsf_training_ko",modes::kTraining,"KO enabled","Native KO and landing reset.",kFeatureTraining|kFeatureOwn});
     game.features.push_back({"xmvsf_training_player2",modes::kTraining,"Player 2 control","Route P1 controls to P2 during combat.",kFeatureTraining|kFeatureOwn});
