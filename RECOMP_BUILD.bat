@@ -281,6 +281,14 @@ if errorlevel 1 (
   goto :fail
 )
 
+REM Native Akuma V4 behavior smoke; no ROM translation or cache clearing.
+"%BASH%" -c "python3 ../recomp_port/tests/test_akuma_native.py"
+if errorlevel 1 (
+  echo ERROR: Akuma native V4 behavior smoke failed. No build performed.
+  popd
+  goto :fail
+)
+
 REM Default is FAST once configured. It only recompiles changed C++ objects.
 REM refresh explicitly regenerates M68000 translation and reconfigures CMake.
 if /I "%~1"=="refresh" goto :refresh
