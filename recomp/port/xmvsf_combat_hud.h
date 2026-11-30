@@ -272,7 +272,7 @@ public:
             if(l!=rr){++wins_[l?1:0];awarded_=true;}
         }
     }
-    bool Paint(uint32_t* dst,size_t count,unsigned width,unsigned height,unsigned step,const cps2recomp::Video& video,const xmvsf_stun::Meter& meter){
+    bool Paint(uint32_t* dst,size_t count,unsigned width,unsigned height,unsigned step,const cps2recomp::Video& video,const xmvsf_stun::Meter& meter,const uint8_t* occlusion){
         if(!active_||!dst||width<W||height!=H||count<size_t(width)*height||!step)return false;
         const unsigned inset=(width-W)/2;
         std::fill(overlay_.begin(),overlay_.end(),0u);
@@ -298,6 +298,9 @@ public:
         for(int y=0;y<60;++y)for(int x=0;x<W;++x){
             const auto n=size_t(y)*W+x;uint32_t c=overlay_[n];
             if(!(c>>24)||(!XM87392::visible(x,y,step)&&!XM87392::shineCore(x,y,step)))continue;
+            // Native priority 5..7 object ink is in front of the HUD.
+            // Only skip this HUD pixel; never modify or erase combat ink.
+            if(occlusion && width==W && occlusion[(y-cps2recomp::stun_depth::CaptureFirst)*W+x])continue;
             if(step<XM87392::RevealFrames){
                 const uint32_t rgb=((c&255u)<<16)|(c&0xff00u)|((c>>16)&255u);
                 const uint32_t glow=XM87392::shineRGB(rgb,x,y,step);
