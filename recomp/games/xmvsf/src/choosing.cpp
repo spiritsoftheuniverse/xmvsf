@@ -13,6 +13,7 @@
 #include "../../../port/xmvsf_character_select_rewrite.h" // in-frame native bus selection writes
 #include <array>
 #include <cstdio>
+#include <cstdlib>
 
 namespace cps2recomp {
 
@@ -100,8 +101,21 @@ namespace {
                          n + 1u, count);
     }
 
-    bool AuthoritativeSelectionSound(Machine &, uint8_t *request) {
-        return port::xmvsf_select::AllowNativeSelectionSound(request);
+    bool SelectTrace(){return !RunningAhead()&&std::getenv("XMVSF_SELECT_TRACE");}
+    void TraceSound(Machine& m,const char* kind,const uint8_t* bytes,unsigned offset,bool allowed){
+        if(!SelectTrace()||!bytes)return;
+        std::fprintf(stderr,"XMVSF SELECT_TRACE %s frame=%llu cycles=%llu offset=%04X allowed=%u phase=%02X/%02X count=%u/%u progress=%02X/%02X picks=%04X/%04X/%04X/%04X bytes=",
+            kind,static_cast<unsigned long long>(m.frame),static_cast<unsigned long long>(m.cpu.cycles),offset,unsigned(allowed),
+            Ram8(kChoosing),Ram8(kChoosing+kChoosingSize),Ram8(kChoosing+3),Ram8(kChoosing+kChoosingSize+3),
+            Ram8(kChoosing+5),Ram8(kChoosing+kChoosingSize+5),
+            Ram16(kPicks),Ram16(kPicks+2),Ram16(kPicks+4),Ram16(kPicks+6));
+        for(unsigned i=0;i<16;++i)std::fprintf(stderr,"%02X",unsigned(bytes[i]));
+        std::fputc('\n',stderr);
+    }
+    bool AuthoritativeSelectionSound(Machine &m, uint8_t *request) {
+        const bool allowed=port::xmvsf_select::AllowNativeSelectionSound(request);
+        TraceSound(m,"QSOUND_TRANSFER",request,0,allowed);
+        return allowed;
     }
 
 
@@ -120,10 +134,18 @@ namespace {
             IntendedNativeId(0u), IntendedNativeId(1u)
         }};
         // Observe original side-coded requests BEFORE canonical name rewrite.
+        if(SelectTrace())for(unsigned i=0;i<distance;i+=16u){
+            const unsigned at=(g_nameQueueHead+i)&0x3f0u;
+            TraceSound(machine,"RING_NATIVE",machine.ram.data()+0x2648u+at,at,true);
+        }
         g_frameAudio.Observe(machine.ram.data(),machine.ram.size(),g_nameQueueHead,after);
         const unsigned changed = port::xmvsf_select::RewriteQueuedSelectionNames(
             g_nameQueueHead, after, machine.ram.data(),
             machine.ram.size(), selected);
+        if(SelectTrace())for(unsigned i=0;i<distance;i+=16u){
+            const unsigned at=(g_nameQueueHead+i)&0x3f0u;
+            TraceSound(machine,"RING_CORRECTED",machine.ram.data()+0x2648u+at,at,true);
+        }
         if (changed && !RunningAhead())
             std::fprintf(stderr,
                 "XMVSF 87.520 ANNOUNCER_QUEUE corrected=%u "
@@ -360,11 +382,19 @@ void ChoosingLayoutBeforeCpu(Machine &machine) {
             if(!RunningAhead()){
                 const unsigned code=port::xmvsf_select::NativeCharacterVoice(g_committed[n][0]);
                 const bool hadName=g_firstNameQueued[n],hadConfirm=g_firstConfirmHeard[n];
+                const unsigned injectedBegin=Ram16(kSoundQueueEnd);
                 if(!hadName&&code!=0xffffu)
                     g_firstNameQueued[n]=port::xmvsf_select::AppendSelectionRingSound(machine.ram.data(),machine.ram.size(),code);
                 if(!hadConfirm)
                     g_firstConfirmHeard[n]=port::xmvsf_select::AppendFirstPickConfirm(machine.ram.data(),machine.ram.size(),n);
                 g_nameQueueHead=Ram16(kSoundQueueEnd);
+                if(SelectTrace()&&injectedBegin<=0x3f0u&&g_nameQueueHead<=0x3f0u){
+                    const unsigned distance=(g_nameQueueHead+0x400u-injectedBegin)&0x3f0u;
+                    if(distance<=32u)for(unsigned i=0;i<distance;i+=16u){
+                        const unsigned at=(injectedBegin+i)&0x3f0u;
+                        TraceSound(machine,"RING_RESTORED",machine.ram.data()+0x2648u+at,at,true);
+                    }
+                }
                 std::fprintf(stderr,"XMVSF SELECT FIRST_AUDIO P%d id=%04X name=%02X native_name=%u native_confirm=%u queued_name=%u queued_confirm=%u frame=%llu\n",
                     n+1,g_committed[n][0],code,unsigned(hadName),unsigned(hadConfirm),unsigned(g_firstNameQueued[n]),unsigned(g_firstConfirmHeard[n]),static_cast<unsigned long long>(machine.frame));
             }
