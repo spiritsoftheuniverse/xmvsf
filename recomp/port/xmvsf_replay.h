@@ -14,7 +14,9 @@ enum Kind : unsigned { NativeState=1, ShownPicture=2, NativePicture=3, Sound=4, 
 class Recorder {
     FILE* file_=nullptr;
     std::filesystem::path path_;
-    std::vector<uint8_t> raw_,compressed_,chip_;
+    std::vector<uint8_t> raw_,compressed_,chip_,delta_;
+    struct History {std::vector<uint8_t> bytes;unsigned sinceKey=0,w=0,h=0;};
+    History history_[4];
     uint64_t chipFrame_=0;
     void FlushChip(){if(!chip_.empty()){Write(ChipWrites,chipFrame_,0,0,chip_.data(),chip_.size());chip_.clear();}}
     uint64_t bytes_=0,frames_=0;
@@ -26,18 +28,24 @@ class Recorder {
     }
     bool Write(unsigned kind,uint64_t frame,unsigned w,unsigned h,const void* ptr,size_t size){
         if(!file_||!ptr||!size||size>4u*1024u*1024u)return false;
+        const auto* original=static_cast<const uint8_t*>(ptr);
+        const uint8_t* payload=original;
+        History* hist=kind>=NativeState&&kind<=NativePicture?&history_[kind]:nullptr;
+        const bool delta=hist&&hist->bytes.size()==size&&hist->w==w&&hist->h==h&&hist->sinceKey<59u;
+        if(delta){delta_.resize(size);for(size_t i=0;i<size;++i)delta_[i]=original[i]^hist->bytes[i];payload=delta_.data();}
         uLongf count=compressBound(static_cast<uLong>(size));
         compressed_.resize(count);
-        if(compress2(compressed_.data(),&count,static_cast<const Bytef*>(ptr),
+        if(compress2(compressed_.data(),&count,static_cast<const Bytef*>(payload),
                      static_cast<uLong>(size),Z_BEST_SPEED)!=Z_OK){Stop("compression failure");return false;}
         if(bytes_+32+count>MaxBytes){Stop("disk limit");return false;}
         uint8_t header[32]{};
-        Put(header,kind);Put(header+4,uint32_t(frame));Put(header+8,uint32_t(frame>>32));
+        Put(header,kind|(delta?0x80000000u:0u));Put(header+4,uint32_t(frame));Put(header+8,uint32_t(frame>>32));
         Put(header+12,w);Put(header+16,h);Put(header+20,uint32_t(size));Put(header+24,uint32_t(count));
         Put(header+28,uint32_t(crc32(0,static_cast<const Bytef*>(ptr),static_cast<uInt>(size))));
         if(std::fwrite(header,1,sizeof(header),file_)!=sizeof(header)||
            std::fwrite(compressed_.data(),1,count,file_)!=count){Stop("write failure");return false;}
         bytes_+=32+count;
+        if(hist){hist->bytes.assign(original,original+size);hist->w=w;hist->h=h;hist->sinceKey=delta?hist->sinceKey+1:0;}
         return true;
     }
 public:
@@ -54,6 +62,7 @@ public:
         if(!file_)return false;
         if(std::fwrite("XMREPLAY",1,8,file_)!=8){Stop("header failure");return false;}
         chip_.clear();chipFrame_=0;
+        for(auto& hist:history_){hist.bytes.clear();hist.sinceKey=0;hist.w=hist.h=0;}
         bytes_=8;frames_=0;lastState_=lastShown_=lastNative_=~uint64_t(0);
         std::fprintf(stderr,"XMVSF F9 REPLAY START %s\n",path_.string().c_str());
         return true;
