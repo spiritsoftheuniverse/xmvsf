@@ -621,7 +621,7 @@ void Video::DrawObjects(int rasterLine, uint16_t *pens, uint8_t *priority, const
                         if (shown) {
                             pens[px] = static_cast<uint16_t>(colour + pen);
                             if (captureStunOcclusion)
-                                captureStunOcclusion[px] = stun_depth::Object(level);
+                                captureStunOcclusion[px] = stun_depth::Object(level,customCombatHud);
                             if (m_inkReady)
                                 RecordInk(static_cast<unsigned>(i / 4),
                                           px, rasterLine - kFirstLine);
