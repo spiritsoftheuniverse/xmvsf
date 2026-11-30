@@ -39,6 +39,7 @@
 #include <map>
 #include <random>
 #include <cstdlib>
+#include <cstdio>
 #include <cstring>
 #include <ctime>
 #include <deque>
@@ -47,6 +48,7 @@
 #include <thread>
 #ifdef _WIN32
 #include <windows.h>
+#include <io.h>
 #endif
 
 using namespace cps2recomp;
@@ -3905,12 +3907,20 @@ int main(int argc, char **argv) {
     // explicitly: GUI subsystem processes need not inherit shell pipes.
     const char* runtimeLog=std::getenv("XMVSF_RUNTIME_LOG");
     if(runtimeLog&&*runtimeLog&&std::strcmp(GAME_ID,"xmvsf")==0){
-        FILE* out=std::freopen(runtimeLog,"a",stdout);
+        // Open the file only once. Both streams share its underlying
+        // descriptor, avoiding Windows CRT sharing/offset conflicts.
         FILE* err=std::freopen(runtimeLog,"a",stderr);
-        if(out)std::setvbuf(stdout,nullptr,_IONBF,0);
         if(err){
             std::setvbuf(stderr,nullptr,_IONBF,0);
-            std::fprintf(stderr,"XMVSF RUNTIME LOG OPEN %s stdout=%u\n",runtimeLog,unsigned(out!=nullptr));
+            FILE* out=std::freopen("NUL","w",stdout);
+            const bool shared=out&&_dup2(_fileno(stderr),_fileno(stdout))==0;
+            if(shared)std::setvbuf(stdout,nullptr,_IONBF,0);
+            std::fprintf(stderr,"XMVSF RUNTIME LOG OPEN %s stdout=%u\n",runtimeLog,unsigned(shared));
+        }else{
+            // The launcher already verified the path; if it became
+            // unavailable, make that failure visible instead of proceeding.
+            MessageBoxA(nullptr,"Could not open XMVSF_RUNTIME_LOG.","XMVSF runtime log",MB_OK|MB_ICONERROR);
+            return 2;
         }
     } else if (!GetStdHandle(STD_ERROR_HANDLE) && AttachConsole(ATTACH_PARENT_PROCESS)) {
         freopen("CONOUT$", "w", stdout);
