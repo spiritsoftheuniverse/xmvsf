@@ -19,6 +19,7 @@
 #include "../../../runtime/state.h"
 #include <cstdlib>
 #include "../../../port/xmvsf_m68k_capture.h" // 87.472 native-frame F10 diagnostics
+#include "../../../port/xmvsf_replay.h"
 #include "../../../port/xmvsf_vs_handoff.h" // 87.482 original FBNeo match handoff
 
 namespace cps2recomp {
@@ -156,6 +157,7 @@ void RegisterGame() {
             Ram8(xmvsf::kFight)==xmvsf::kFighting &&
                 Ram16(xmvsf::kGameStep)==xmvsf::kGameMatch &&
                 Ram8(xmvsf::kPlaying)!=0);
+        xmvsf_replay::Current().State(machine);
         xmvsf_f10::Capture::Get().AfterFrame(machine);
         ChoosingLayoutAfterFrame(machine); // ROM has written cursor; restore source-grid preview
         session::Frame(machine);
@@ -197,7 +199,7 @@ void RegisterGame() {
         // picture from the following combat phase.
         const bool versus=Ram8(xmvsf::kPlaying)!=0 && step>=5u && step<=8u &&
                           Ram8(xmvsf::kFight)<8u;
-        return selecting || versus || (session::InSession()&&xmvsf_frames::enabled()) || modes::AttractMode() || modes::StageViewer() ||
+        return xmvsf_replay::Current().Active() || selecting || versus || (session::InSession()&&xmvsf_frames::enabled()) || modes::AttractMode() || modes::StageViewer() ||
                BattleMode() || marvel::ModelViewer();
     };
     // With the arcade timing, the game's own code runs in place of the rewrites but where they carry what the port adds
