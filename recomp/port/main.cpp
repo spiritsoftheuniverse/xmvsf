@@ -3901,8 +3901,18 @@ void SayFailed(const port::Options &opt, const std::string &error) {
 
 int main(int argc, char **argv) {
 #ifdef _WIN32
-    // (a windowed program has no console: started from one, its output goes there, unless it was sent elsewhere)
-    if (!GetStdHandle(STD_ERROR_HANDLE) && AttachConsole(ATTACH_PARENT_PROCESS)) {
+    // The launcher supplies a real file path. Reopen the CRT streams
+    // explicitly: GUI subsystem processes need not inherit shell pipes.
+    const char* runtimeLog=std::getenv("XMVSF_RUNTIME_LOG");
+    if(runtimeLog&&*runtimeLog&&std::strcmp(GAME_ID,"xmvsf")==0){
+        FILE* out=std::freopen(runtimeLog,"a",stdout);
+        FILE* err=std::freopen(runtimeLog,"a",stderr);
+        if(out)std::setvbuf(stdout,nullptr,_IONBF,0);
+        if(err){
+            std::setvbuf(stderr,nullptr,_IONBF,0);
+            std::fprintf(stderr,"XMVSF RUNTIME LOG OPEN %s stdout=%u\n",runtimeLog,unsigned(out!=nullptr));
+        }
+    } else if (!GetStdHandle(STD_ERROR_HANDLE) && AttachConsole(ATTACH_PARENT_PROCESS)) {
         freopen("CONOUT$", "w", stdout);
         freopen("CONOUT$", "w", stderr);
     }
