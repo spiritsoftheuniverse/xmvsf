@@ -29,7 +29,7 @@ class Hud {
     std::vector<uint32_t> overlay_;
     Team teams_[2]{};
     int sparkleCenters_[2][2][2]{};
-    unsigned wins_[2]{},clock_=99;
+    unsigned wins_[2]{},clock_=99,trainingPoints_=0,pulsePhase_=0;
     bool ready_=false,active_=false,round_=false,awarded_=false;
     uint64_t frame_=0;
     Mode mode_=Mode::Arcade;
@@ -127,11 +127,14 @@ class Hud {
         }
     }
     void timer(){
-        bool low=false,lost=false;
-        for(const auto& t:teams_){
-            low|=t.point.hp*10<144*3||t.reserve.hp*10<144*3;
-            lost|=t.point.hp==0&&t.reserve.hp==0;
-        }
+        const unsigned hp=std::min(teams_[0].point.hp,teams_[1].point.hp);
+        const bool low=hp*100u<=144u*30u;
+        const bool lost=(teams_[0].point.hp==0&&teams_[0].reserve.hp==0)||
+                        (teams_[1].point.hp==0&&teams_[1].reserve.hp==0);
+        const bool strobe=lost||hp*100u<=144u*5u;
+        // Smooth triangular pulse above 5%; abrupt two-state flash below.
+        const unsigned intensity=strobe?(pulsePhase_<32768u?0u:100u):
+            (pulsePhase_<32768u?pulsePhase_:65535u-pulsePhase_)*100u/32768u;
         // KO lettering is embedded in TimerBox.png. Select only its
         // neutral white/gray ink; never recolor the blue frame or red box.
         for(int y=19;y<=48;++y)for(int x=160;x<=223;++x){
@@ -139,8 +142,13 @@ class Hud {
             if(!c)continue;
             const unsigned rr=c&255u,g=(c>>8)&255u,b=(c>>16)&255u;
             if(x>=181&&x<=202&&y>=20&&y<=32&&rr==g&&g==b&&rr>=180){
-                if(lost){if((frame_/4)&1u)c=rgba(255,32,32);}
-                else if(low)c=rgba(rr*70/100,rr*18/100,rr*12/100);
+                if(low||lost){
+                    // Minimum red value is 70% of source white, not 30%.
+                    // Pulse toward the original bright white KO ink.
+                    const unsigned red=rr*(70u+30u*intensity/100u)/100u;
+                    const unsigned gb=rr*(30u+70u*intensity/100u)/100u;
+                    c=rgba(red,gb,gb);
+                }
             }
             pixel(x,y,c);
         }
@@ -175,16 +183,17 @@ public:
     bool Ready()const{return ready_;}
     bool Active()const{return active_;}
     void SetMode(Mode mode){mode_=mode;wins_[0]=wins_[1]=0;Reset();}
-    void Reset(){teams_[0]={};teams_[1]={};active_=round_=awarded_=false;frame_=0;}
-    void Observe(const std::vector<uint8_t>& r,uint64_t frame,bool allow){
+    void Reset(){teams_[0]={};teams_[1]={};active_=round_=awarded_=false;frame_=0;clock_=99;pulsePhase_=0;trainingPoints_=0;}
+    void Observe(const std::vector<uint8_t>& r,uint64_t frame,bool allow,unsigned displayClock,unsigned trainingPoints){
         if(!ready_||!allow||r.size()<65536||r[0x5100]==0||word(r,0x5104)!=8){Reset();return;}
         if(active_&&frame<frame_)Reset();
         if(active_&&frame==frame_)return;
         const unsigned phase=r[0x5000];
         if(phase<6){Reset();return;}
+        const uint64_t elapsed=active_?std::min<uint64_t>(frame-frame_,120u):1u;
         frame_=frame;active_=true;
-        const unsigned bcd=r[0x5008];
-        if((bcd>>4)<=9&&(bcd&15)<=9)clock_=(bcd>>4)*10+(bcd&15);
+        clock_=std::min(displayClock,99u);
+        trainingPoints_=trainingPoints;
         if(phase==6){round_=false;awarded_=false;}
         if(phase==8&&!round_){round_=true;awarded_=false;}
         for(unsigned side=0;side<2;++side){
@@ -193,6 +202,13 @@ public:
             else if(t.seeded&&t.oldPick!=p.pick&&phase==8)t.swap=frame;
             t.point=p;t.reserve=q;t.oldPick=p.pick;t.seeded=true;
         }
+        const unsigned hp=std::min(teams_[0].point.hp,teams_[1].point.hp);
+        if(hp*100u<=144u*30u){
+            // 54 frames at 30%, down to 16 at 5%. Phase is accumulated
+            // continuously, so changing health does not jump the pulse.
+            const unsigned period=hp<=7u?16u:16u+(std::min(hp,43u)-7u)*38u/36u;
+            pulsePhase_=unsigned((pulsePhase_+elapsed*(65536u/period))&65535u);
+        }else pulsePhase_=0;
         if(mode_==Mode::Versus&&round_&&!awarded_&&phase>=8){
             const bool l=teams_[0].point.hp==0&&teams_[0].reserve.hp==0;
             const bool rr=teams_[1].point.hp==0&&teams_[1].reserve.hp==0;
@@ -205,13 +221,18 @@ public:
         std::fill(overlay_.begin(),overlay_.end(),0u);
         for(unsigned side=0;side<2;++side)tagBars(side,teams_[side]);
         timer();
-        // Only a known KO-based versus count is shown; do not synthesize
-        // arcade score or infer native score digits from health.
+        // Training points are awarded at the native damage hook. Arcade
+        // scoring is still separate from the practice score.
         if(mode_==Mode::Versus){
             char label[32];for(unsigned side=0;side<2;++side){
                 std::snprintf(label,sizeof(label),"%u WINS",wins_[side]);
                 points_.Text(overlay_,W,H,label,side?206:178,10,1.f,255,side?0:2);
             }
+        }else if(mode_==Mode::Training){
+            char label[32];
+            std::snprintf(label,sizeof(label),"%u",trainingPoints_);
+            points_.Text(overlay_,W,H,label,178,10,1.f,255,2);
+            points_.Text(overlay_,W,H,"TRAINING MODE",206,10,1.f,255,0);
         }else if(mode_==Mode::Arcade){
             points_.Text(overlay_,W,H,"NEW HERO",178,10,1.f,255,2);
         }
