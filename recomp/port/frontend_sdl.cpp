@@ -51,6 +51,8 @@ uint16_t ChoosingVisualCommittedId(unsigned side, unsigned pick);
 void StartLocalVersusBoot(Machine& machine);
 bool LocalVersusBooting();
 void CancelLocalVersusBoot();
+unsigned XmvsfHudClock();
+unsigned XmvsfTrainingPoints();
 }
 
 using namespace cps2recomp;
@@ -1564,7 +1566,7 @@ int RunWindowed(Port &port) {
             }
         }
         combatHud.Observe(port.machine->ram,static_cast<std::uint64_t>(port.machine->frame),
-                          homeEnabled&&!cps2recomp::model::On());
+                          homeEnabled&&!cps2recomp::model::On(),XmvsfHudClock(),XmvsfTrainingPoints());
         stunBar.Observe(port.machine->ram,static_cast<std::uint64_t>(port.machine->frame),
                         stunVisible && !cps2recomp::model::On());
         // The captured ROM stays in step 04 throughout the VS screen.
@@ -1888,8 +1890,8 @@ int RunWindowed(Port &port) {
                 else if(zoomed.panel&&port.ShownWidth()==384&&shown.size()>=2*xmvsf_stun::kPixels)
                     combatHud.Paint(shown.data()+xmvsf_stun::kPixels,shown.size()-xmvsf_stun::kPixels,384,Video::kHeight,stunShockStep(),port.machine->video);
             }
-            if(framePane&&!trainingMenu.Active()&&!isZoomed&&!zoomed.columns&&FeatureOn("xmvsf_version4"))
-                xmvsf_home::frame_pane::Float(shown,port.ShownWidth(),Video::kHeight);
+            // Frame data belongs exclusively to the external side pane;
+            // do not rasterize the old floating S:xxF text in combat.
             if(trainingMenu.Active()){
                 const int w=zoomed.columns?zoomed.width:port.ShownWidth();
                 const int h=zoomed.columns?zoomed.height:Video::kHeight;
