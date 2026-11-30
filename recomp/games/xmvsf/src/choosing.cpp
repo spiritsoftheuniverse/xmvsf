@@ -118,7 +118,9 @@ namespace {
         std::fputc('\n',stderr);
     }
     bool AuthoritativeSelectionSound(Machine &m, uint8_t *request) {
-        const bool allowed=port::xmvsf_select::AllowNativeSelectionSound(request);
+        const bool allowed=port::xmvsf_select::AllowNativeSelectionSound(request) &&
+            !(g_layoutRunning && Ram16(kGameStep)==kGameChoosing &&
+              port::xmvsf_select::IsSelectionSpriteTransfer(request));
         TraceSound(m,"QSOUND_TRANSFER",request,0,allowed);
         return allowed;
     }
@@ -504,6 +506,7 @@ void ChoosingLayoutBeforeCpu(Machine &machine) {
 void ChoosingLayoutAfterFrame(Machine &machine) {
     if (!g_layoutRunning || !machine.video.hudShock ||
         Ram16(kGameStep) != kGameChoosing || !Ram8(kPlaying)) return;
+    bool autoAdvance[2]={false,false};
     for (int n = 0; n < 2; ++n) {
         const uint32_t record = kChoosing + static_cast<uint32_t>(n) * kChoosingSize;
         uint8_t accepted = Ram8(record + 3u);
@@ -558,6 +561,7 @@ void ChoosingLayoutAfterFrame(Machine &machine) {
                 CorrectNativeQueue(machine,Ram16(kSoundQueueEnd));
                 g_firstNameQueued[n]=g_frameAudio.name[n];
                 g_firstConfirmHeard[n]=g_frameAudio.confirm[n];
+                autoAdvance[n]=true;
                 g_layout.index[n] = port::xmvsf_select::NextTeamIndex(g_layout.index[n]);
             }
         }
@@ -581,14 +585,15 @@ void ChoosingLayoutAfterFrame(Machine &machine) {
     // During the first->second pick animation our custom grid can move
     // while its native movement sound is temporarily gated. Compare the
     // grid and this frame's native sound ring, and fill ONLY a missing
-    // movement tick. Includes the ROM-style automatic next-cell hop
-    // after first confirmation, without re-enqueuing the confirm voice.
+    // movement tick. Do NOT treat the automatic next-cell hop as a
+    // directional press: the replay shows it retriggering the same QSound
+    // sample channels one frame after confirmation (658->659, 788->789).
     // F10 87.511: the ROM uses distinct native sound IDs:
     // P1 0x84, P2 0x85. Injecting 0x84 for P2 caused audible
     // double-ticks on top of P2's native 0x85 movement.
-    const bool p1Moved = g_gridBeforeFrame[0] >= 0 &&
+    const bool p1Moved = !autoAdvance[0] && g_gridBeforeFrame[0] >= 0 &&
                          g_gridBeforeFrame[0] != g_layout.index[0];
-    const bool p2Moved = g_gridBeforeFrame[1] >= 0 &&
+    const bool p2Moved = !autoAdvance[1] && g_gridBeforeFrame[1] >= 0 &&
                          g_gridBeforeFrame[1] != g_layout.index[1];
     if ((p1Moved || p2Moved) && g_cursorSoundBegin != 0xFFFFu &&
         !RunningAhead() && machine.ram.size() >= 0x10000u) {
