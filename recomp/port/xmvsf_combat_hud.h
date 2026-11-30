@@ -3,6 +3,7 @@
 #include "xmvsf_home.h"
 #include "xmvsf_vs_handoff.h"
 #include "../video/video.h"
+#include "xmvsf_stun_bar.h"
 #include <array>
 #include <vector>
 #include <algorithm>
@@ -30,7 +31,7 @@ class Hud {
     Team teams_[2]{};
     int sparkleCenters_[2][2][2]{};
     unsigned wins_[2]{},clock_=99,trainingPoints_=0,pulsePhase_=0;
-    bool ready_=false,active_=false,round_=false,awarded_=false;
+    bool ready_=false,stunArtReady_=false,active_=false,round_=false,awarded_=false;
     uint64_t frame_=0;
     Mode mode_=Mode::Arcade;
     static bool canvas(const Image& i){return i.Valid()&&i.width==W&&i.height==H;}
@@ -126,6 +127,52 @@ class Hud {
             bar(side,t.point,false,direction*10*n/5,10*n/5,0);
         }
     }
+    void stun(unsigned side,const XM8733::Reading& reading){
+        if(reading.total<=0)return;
+        // Source art: Braces y40..47, Bars y42..45. P1's full
+        // span is [88..152] on row 42, shrinking by one at BOTH
+        // edges each row. P2 is its mirror; the sample is partial.
+        const int x0=side?227:84,x1=side?300:157;
+        for(int y=40;y<=47;++y)for(int x=x0;x<x1;++x)
+            pixel(x,y,braces_.pixels[size_t(y)*W+x]);
+        const int used=reading.flash?reading.total:std::clamp(reading.used,0,reading.total);
+        const bool rainbow=used==reading.total;
+        const int length=(65*used+reading.total-1)/reading.total;
+        const uint32_t body=bars_.pixels[42*W+88];
+        const uint32_t tip=bars_.pixels[42*W+152];
+        for(int row=0;row<4;++row){
+            const int span=std::max(0,length-2*row);
+            for(int k=0;k<span;++k){
+                const int x=88+row+k;
+                const bool edge=k==span-1;
+                uint32_t c=edge?tip:body;
+                if(rainbow){
+                    // Original diagonal hue pan, same 3px/native-frame
+                    // motion and palette. The moving tip remains brighter.
+                    c=XM8733::RainbowPan(static_cast<unsigned>(frame_),60-k,row);
+                    if(edge){
+                        const unsigned rr=c&255u,gg=(c>>8)&255u,bb=(c>>16)&255u;
+                        c=rgba(rr+(255u-rr)/4u,gg+(255u-gg)/4u,bb+(255u-bb)/4u);
+                    }
+                }
+                pixel(side?383-x:x,42+row,c);
+            }
+        }
+        // Do not show uninitialized numbers during the round intro.
+        if(!round_)return;
+        char total[16];
+        std::snprintf(total,sizeof(total),"%d/%d",used,reading.total);
+        const int totalWidth=int(std::strlen(total))*4-1;
+        const int labelCenter=side?278:105;
+        auto* bytes=reinterpret_cast<unsigned char*>(overlay_.data());
+        XM8733::Text(bytes,W*4,labelCenter-totalWidth/2,46,total,
+            reading.flash?XM8733::Rainbow(static_cast<unsigned>(frame_),side):rgba(68,226,240));
+        if(reading.hitStun>0&&!reading.flash){
+            char hit[16];std::snprintf(hit,sizeof(hit),"%d",reading.hitStun);
+            const int hitWidth=int(std::strlen(hit))*4-1;
+            XM8733::Text(bytes,W*4,side?303:80-hitWidth,46,hit,rgba(255,104,220));
+        }
+    }
     void timer(){
         const unsigned hp=std::min(teams_[0].point.hp,teams_[1].point.hp);
         const bool low=hp*100u<=144u*30u;
@@ -175,12 +222,22 @@ public:
                 if(!ink&&start>=0){if(n<10)digits_[(n+1)%10]={start,0,x-start,12};++n;start=-1;}
             }
             ready_=n==10;
-            if(ready_)overlay_.resize(W*H);
+            if(ready_){
+                overlay_.resize(W*H);
+                // Require the updated authored layers before replacing the
+                // standalone meter; old artwork still has a safe fallback.
+                stunArtReady_=(bars_.pixels[42*W+88]>>24)!=0 &&
+                    (bars_.pixels[42*W+152]>>24)!=0 &&
+                    bars_.pixels[42*W+88]!=bars_.pixels[42*W+152] &&
+                    (braces_.pixels[40*W+84]>>24)!=0 &&
+                    (braces_.pixels[40*W+299]>>24)!=0;
+            }
         }
         std::fprintf(stderr,"XMVSF COMBAT_HUD %s source-art 384x224\n",ready_?"READY":"REFUSED");
         return ready_;
     }
     bool Ready()const{return ready_;}
+    bool HasStunArt()const{return ready_&&stunArtReady_;}
     bool Active()const{return active_;}
     void SetMode(Mode mode){mode_=mode;wins_[0]=wins_[1]=0;Reset();}
     void Reset(){teams_[0]={};teams_[1]={};active_=round_=awarded_=false;frame_=0;clock_=99;pulsePhase_=0;trainingPoints_=0;}
@@ -215,11 +272,12 @@ public:
             if(l!=rr){++wins_[l?1:0];awarded_=true;}
         }
     }
-    bool Paint(uint32_t* dst,size_t count,unsigned width,unsigned height,unsigned step,const cps2recomp::Video& video){
+    bool Paint(uint32_t* dst,size_t count,unsigned width,unsigned height,unsigned step,const cps2recomp::Video& video,const xmvsf_stun::Meter& meter){
         if(!active_||!dst||width<W||height!=H||count<size_t(width)*height||!step)return false;
         const unsigned inset=(width-W)/2;
         std::fill(overlay_.begin(),overlay_.end(),0u);
         for(unsigned side=0;side<2;++side)tagBars(side,teams_[side]);
+        if(HasStunArt()&&meter.Active())for(unsigned side=0;side<2;++side)stun(side,meter.Reading(side));
         timer();
         // Training points are awarded at the native damage hook. Arcade
         // scoring is still separate from the practice score.
