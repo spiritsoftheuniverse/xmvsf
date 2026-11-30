@@ -7,6 +7,7 @@
 #include "bindings.h"
 #include "xmvsf_training_menu.h"
 #include "xmvsf_frame_pane.h"
+#include "xmvsf_character_select_rewrite.h"
 #include "xmvsf_home.h" // XMVSF_RECOMP_HOME_87_435
 #include "xmvsf_menu_audio.h" // XMVSF_RECOMP_HOME_87_437
 #include "xmvsf_versus_audio.h" // 87.482: FBNeo native VS timing and one-shot song
@@ -1436,7 +1437,17 @@ int RunWindowed(Port &port) {
             port.machine->ram.size() > 0x51aDu &&
             port.machine->ram[0x5100u] != 0u &&
             port.machine->ram[0x5104u] == 0u &&
-            port.machine->ram[0x5105u] == 4u;
+            port.machine->ram[0x5105u] == 4u &&
+            xmvsf_select::ShowCharacterGrid(4u,port.machine->ram[0x5101u],
+                port.machine->ram[0x5183u],port.machine->ram[0x51a3u]);
+        if(characterSelectWasActive&&!customChoosing){
+            const auto& ram=port.machine->ram;
+            std::fprintf(stderr,"XMVSF SELECT NATIVE_PRESENTATION_HANDOFF frame=%llu step=%02X joined=%02X phase=%02X/%02X count=%u/%u\n",
+                static_cast<unsigned long long>(port.machine->frame),ram[0x5105],ram[0x5101],
+                ram[0x5180],ram[0x51a0],ram[0x5183],ram[0x51a3]);
+            selectReveal.Cancel();
+            presenter.SetOverlay(touchPicture.empty()?nullptr:touchPicture.data(),touchWidth,touchHeight);
+        }
         if (customChoosing && !characterSelectWasActive)
             characterSelectEnteredFrame = static_cast<std::uint64_t>(port.machine->frame);
         characterSelectWasActive = customChoosing;
