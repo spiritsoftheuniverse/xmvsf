@@ -19,6 +19,7 @@
 #include "frame_data_capture.h"
 #include "../../../runtime/state.h"
 #include <cstdlib>
+#include <cstdio>
 #include "../../../port/xmvsf_m68k_capture.h" // 87.472 native-frame F10 diagnostics
 #include "../../../port/xmvsf_replay.h"
 #include "../../../port/xmvsf_vs_handoff.h" // 87.482 original FBNeo match handoff
@@ -30,6 +31,51 @@ static xmvsf_voice::Filter stormVoice;
 static xmvsf_cyclops::Tracker cyclopsRelease;
 static xmvsf_dash::Controller dashStartup;
 static xmvsf_akuma::Mechanics akumaMechanics;
+
+// The local two-player boot owns only the board's startup controls. It
+// never enables a training session, a dummy, or a four-person tag mode.
+static bool localVersusBoot=false;
+static unsigned localVersusBootFrames=0;
+void CancelLocalVersusBoot(){
+    if(localVersusBoot){localVersusBoot=false;SetFastForward(false);}
+}
+bool LocalVersusBooting(){return localVersusBoot;}
+void StartLocalVersusBoot(Machine& machine){
+    modes::End();
+    EndBattle();
+    EndSessionFeatures();
+    SetFeatureForNow("tag_team",0);
+    SetFeatureForNow("free_play",1);
+    machine.Reset();
+    localVersusBootFrames=0;
+    localVersusBoot=true;
+    SetFastForward(true);
+}
+static void LocalVersusBootBefore(Machine& machine){
+    if(!localVersusBoot)return;
+    // One pulse per native frame, NOT per SDL tick (120 native frames
+    // can run in a single tick while booting).
+    machine.players[0]=machine.players[1]=0;
+    const unsigned joined=Ram8(xmvsf::kPlayersIn)&3u;
+    const bool press=localVersusBootFrames%16u<6u;
+    if(press&&joined!=3u){
+        if(!Ram8(xmvsf::kFreePlay)&&Ram8(xmvsf::kCredits)<2u)machine.players[0]=kCoin;
+        else if(!(joined&1u))machine.players[0]=kStart;
+        else if(!(joined&2u))machine.players[1]=kStart;
+    }
+    ++localVersusBootFrames;
+    SetFastForward(true);
+}
+static void LocalVersusBootAfter(){
+    if(!localVersusBoot)return;
+    const bool ready=Ram8(xmvsf::kPlaying)!=0&&Ram16(xmvsf::kGameStep)==xmvsf::kGameChoosing&&
+        (Ram8(xmvsf::kPlayersIn)&3u)==3u&&Ram8(xmvsf::kChoosing)==1u&&
+        Ram8(xmvsf::kChoosing+xmvsf::kChoosingSize)==1u;
+    if(ready||localVersusBootFrames>=4000u){
+        std::fprintf(stderr,"XMVSF VERSUS BOOT %s native_frames=%u\n",ready?"READY":"TIMEOUT",localVersusBootFrames);
+        CancelLocalVersusBoot();
+    }
+}
 static bool AkumaV4Live(){
     return FeatureOn("xmvsf_version4") && !marvel::ModelViewer() &&
         !modes::StageViewer() && !modes::AttractMode() &&
@@ -127,6 +173,7 @@ void RegisterGame() {
         const uint16_t physicalP1=machine.players[0];
         session::BeforeFrame(machine);
         CustomTrainingBefore(machine,physicalP1);
+        LocalVersusBootBefore(machine);
         ChoosingLayoutBeforeCpu(machine); // after ownership handoff, before native CPU selection
         xmvsf_f10::Capture::Get().AfterRouting(machine);
         modes::BeforeFrame(machine);
@@ -173,6 +220,7 @@ void RegisterGame() {
         xmvsf_replay::Current().State(machine);
         xmvsf_f10::Capture::Get().AfterFrame(machine);
         ChoosingLayoutAfterFrame(machine); // ROM has written cursor; restore source-grid preview
+        LocalVersusBootAfter(); // stop the fast-forward slice at the first fully ready native selector
         session::Frame(machine);
         CustomTrainingAfter(machine);
         modes::Frame(machine);
@@ -213,7 +261,7 @@ void RegisterGame() {
         // picture from the following combat phase.
         const bool versus=Ram8(xmvsf::kPlaying)!=0 && step>=5u && step<=8u &&
                           Ram8(xmvsf::kFight)<8u;
-        return xmvsf_replay::Current().Active() || selecting || versus || (session::InSession()&&xmvsf_frames::enabled()) || modes::AttractMode() || modes::StageViewer() ||
+        return localVersusBoot || xmvsf_replay::Current().Active() || selecting || versus || (session::InSession()&&xmvsf_frames::enabled()) || modes::AttractMode() || modes::StageViewer() ||
                BattleMode() || marvel::ModelViewer();
     };
     // With the arcade timing, the game's own code runs in place of the rewrites but where they carry what the port adds
