@@ -1689,7 +1689,7 @@ int RunWindowed(Port &port) {
             if (port.machine->StunDepth())
                 stunBar.Paint(nativeGamePixels.data(),nativeGamePixels.size(),port.ShownWidth(),
                               Video::kHeight,stunShockStep(),port.machine->StunDepth());
-            combatHud.Paint(nativeGamePixels.data(),nativeGamePixels.size(),port.ShownWidth(),Video::kHeight,stunShockStep());
+            combatHud.Paint(nativeGamePixels.data(),nativeGamePixels.size(),port.ShownWidth(),Video::kHeight,stunShockStep(),port.machine->video);
             const bool f6Saved = nativeCapture.SavePixels("gameplay", nativeGamePixels.data(),
                                      port.ShownWidth(), Video::kHeight);
             // 87.488: pair this exact F6 gameplay PNG with a read-only
@@ -1884,9 +1884,9 @@ int RunWindowed(Port &port) {
                                   port.ShownWidth(),Video::kHeight,stunShockStep(),port.machine->StunDepth());
             }
             if(!zoomed.columns){
-                if(!isZoomed)combatHud.Paint(shown.data(),shown.size(),port.ShownWidth(),Video::kHeight,stunShockStep());
+                if(!isZoomed)combatHud.Paint(shown.data(),shown.size(),port.ShownWidth(),Video::kHeight,stunShockStep(),port.machine->video);
                 else if(zoomed.panel&&port.ShownWidth()==384&&shown.size()>=2*xmvsf_stun::kPixels)
-                    combatHud.Paint(shown.data()+xmvsf_stun::kPixels,shown.size()-xmvsf_stun::kPixels,384,Video::kHeight,stunShockStep());
+                    combatHud.Paint(shown.data()+xmvsf_stun::kPixels,shown.size()-xmvsf_stun::kPixels,384,Video::kHeight,stunShockStep(),port.machine->video);
             }
             if(framePane&&!trainingMenu.Active()&&!isZoomed&&!zoomed.columns&&FeatureOn("xmvsf_version4"))
                 xmvsf_home::frame_pane::Float(shown,port.ShownWidth(),Video::kHeight);
