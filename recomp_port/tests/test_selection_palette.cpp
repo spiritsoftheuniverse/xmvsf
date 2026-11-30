@@ -19,5 +19,17 @@ int main(int argc,char** argv){
     assert(c.Cycle(0,0,-1));assert(c.Selected(0,0)==0);
     assert(c.Cycle(0,0,-1));assert(c.Get(0,c.Selected(0,0)));
     assert(!c.Cycle(0,39,1));
+    assert(c.gridOwner[0]==0&&c.gridOwner[1]==1);
+    Slot base{},changed{};
+    base.pens.fill(0x111);changed.pens.fill(0x234);
+    assert(ProjectRGB(0x111111,base,base)==0x111111);
+    assert(ProjectRGB(0x111111,base,changed)==0x223344);
+    assert(ProjectPixel(0xff111111,base,changed)==0xff443322);
+    assert(ProjectPixel(0x00111111,base,changed)==0x00111111);
+    assert(ProjectPortraitWord(0xb111,base,changed)==0xb234);
+    uint16_t row[16];for(auto& v:row)v=0xe111;
+    assert(MatchesRow(row,base,0));ReplaceRow(row,changed,0);
+    assert(row[0]==0xe234&&row[14]==0xe234&&row[15]==0xe111);
+    assert(!MatchesRow(row,base,0));
     return 0;
 }
