@@ -325,8 +325,8 @@ public:
         for(int y=0;y<60;++y)for(int x=0;x<W;++x){
             const auto n=size_t(y)*W+x;uint32_t c=overlay_[n];
             if(!(c>>24)||(!XM87392::visible(x,y,step)&&!XM87392::shineCore(x,y,step)))continue;
-            // Visible native object ink is in front of the replacement HUD.
-            // Only skip this HUD pixel; never modify or erase combat ink.
+            // Only actor/effect ink, never stage-owned scenery, is in
+            // front of the authored HUD. Keep authored canvas coordinates.
             if(occlusion && width==W && occlusion[(y-cps2recomp::stun_depth::CaptureFirst)*W+x])continue;
             if(step<XM87392::RevealFrames){
                 const uint32_t rgb=((c&255u)<<16)|(c&0xff00u)|((c>>16)&255u);
