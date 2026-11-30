@@ -553,7 +553,14 @@ int RunWindowed(Port &port) {
     std::vector<uint32_t> menuBase, menuPicture, shown;
     uint32_t menuWidth = 0, menuHeight = 0;
     bool menuDirty = false;
-    uint16_t previousPad = 0, heldAtClose = 0;
+    uint16_t previousPad = 0;
+    // Menu navigation can use the union of buttons, but each player must
+    // release only their OWN held buttons. Never mask another player's panel.
+    uint16_t previousPlayerPad[Machine::kMaxPlayers]={};
+    uint16_t heldAtClose[Machine::kMaxPlayers]={};
+    auto latchMenuInput=[&](){
+        for(int p=0;p<Machine::kMaxPlayers;++p)heldAtClose[p]=previousPlayerPad[p];
+    };
     // XMVSF_RECOMP_PAD_OWNER_87_443: one deliberate key/button press
     // per menu action. Releasing all bits rearms the corresponding input.
     unsigned previousMenuButtons = 0;
@@ -563,9 +570,9 @@ int RunWindowed(Port &port) {
     // while it was held: then it was the zoom's)
     bool stickWaiting = false;
     auto toggleMenu = [&]() {
-        if(trainingMenu.Active()){trainingMenu.Close();heldAtClose=previousPad;return;}
+        if(trainingMenu.Active()){trainingMenu.Close();latchMenuInput();return;}
         if(trainingLive()&&!home.Visible()&&!port.menu.IsOpen()){
-            trainingMenu.Open();heldAtClose=previousPad;return;
+            trainingMenu.Open();latchMenuInput();return;
         }
         CancelLocalVersusBoot();
         trainingWaitingFight = false; // explicit menu navigation cancels a pending reveal hold
@@ -733,7 +740,7 @@ int RunWindowed(Port &port) {
             case SDL_EVENT_KEY_DOWN:
                 if(trainingMenu.Active()){
                     if(!ev.key.repeat&&(ev.key.scancode==SDL_SCANCODE_ESCAPE||ev.key.scancode==SDL_SCANCODE_F1||ev.key.scancode==SDL_SCANCODE_AC_BACK)){
-                        trainingMenu.Close();heldAtClose=previousPad;
+                        trainingMenu.Close();latchMenuInput();
                     }
                     break;
                 }
@@ -978,6 +985,7 @@ int RunWindowed(Port &port) {
             }
             uint16_t pressed = all & ~previousPad;
             previousPad = all;
+            for(int p=0;p<Machine::kMaxPlayers;++p)previousPlayerPad[p]=pads[p];
             // Start and Select held together open and close the menu, whatever they are bound to (the second
             // of them to go down is not also a press in the menu; neither reaches the game until let go)
             const bool liveTraining=trainingLive()&&!home.Visible()&&!options.Active()&&!stagePicker.Active()&&!port.menu.IsOpen();
@@ -988,14 +996,14 @@ int RunWindowed(Port &port) {
             const bool trainingCoinAction=liveTraining&&coinEdge;
             if(trainingCoinAction){
                 if(trainingMenu.Active())trainingMenu.Close();else trainingMenu.Open();
-                heldAtClose=previousPad;pressed=0;
+                latchMenuInput();pressed=0;
                 if(!port.menu.muted&&!audioLog)homeAudio.Select();
             }
             if(liveTraining)for(auto& pad:pads)pad&=static_cast<uint16_t>(~kCoin);
             if (both && !bothHeld && !liveTraining) {
                 toggleMenu();
                 pressed = 0;
-                heldAtClose = previousPad;
+                latchMenuInput();
             }
             bothHeld = both;
             // The menu's buttons are the same whatever the game's are set to: the arrows, the d-pad and the
@@ -1087,7 +1095,7 @@ int RunWindowed(Port &port) {
                     if(trainingSelectSongOverride){SetFeatureForNow("custom_soundtrack",0);port.opt.soundtrack.clear();trainingSelectSongOverride=false;}
                     versusAudio.Stop();port.machine->Reset();home.Open();
                 }
-                heldAtClose=previousPad;
+                latchMenuInput();
                 for(auto& pad:pads)pad=0;
             } else if (home.Visible()) { // XMVSF_RECOMP_HOME_87_435: main choices in the native SDL3 loop
                 if (stagePicker.Active()) {
@@ -1196,7 +1204,7 @@ int RunWindowed(Port &port) {
                 case xmvsf_home::Action::None: break;
                 }
                 }
-                heldAtClose = previousPad;
+                latchMenuInput();
             } else if (options.Active()) {
                 const int optionAction = options.Press(
                     menuPressed, window, g_bindings, Table(),
@@ -1204,7 +1212,7 @@ int RunWindowed(Port &port) {
                 if (optionAction == 1) homeAudio.Move();
                 if (optionAction == 2 || optionAction == 3) homeAudio.Select();
                 if (!options.Active()) home.Open();
-                heldAtClose = previousPad;
+                latchMenuInput();
             } else if (port.menu.IsOpen()) {
                 if (menuPressed) {
                     port.MenuAct(port.menu.Press(menuPressed));
@@ -1214,7 +1222,7 @@ int RunWindowed(Port &port) {
                     menuDirty = true;
                 }
                 if (!port.menu.IsOpen()) {
-                    heldAtClose = previousPad;
+                    latchMenuInput();
                 }
             } else if (port.leaving) {
                 // (online, Esc's overlay: the host's mode, this player's fighters, leaving: Port::OnlineMenu; this side's
@@ -1222,13 +1230,13 @@ int RunWindowed(Port &port) {
                 if (menuPressed) {
                     port.OnlineMenu(menuPressed);
                 }
-                heldAtClose = previousPad;
+                latchMenuInput();
             }
             if (homeReturnFromOptions && !port.menu.IsOpen()) {
                 homeReturnFromOptions = false;
                 home.Open();
             }
-            heldAtClose &= previousPad;
+            for(int p=0;p<Machine::kMaxPlayers;++p)heldAtClose[p]&=previousPlayerPad[p];
             // Character selection uses physical A/B independently of combat
             // remapping. Leave Training's established owner path untouched.
             if(homeEnabled&&!session::InSession()&&!home.Visible()&&!options.Active()&&
@@ -1242,7 +1250,7 @@ int RunWindowed(Port &port) {
                 }
             }
             for (int player = 0; player < Machine::kMaxPlayers; player++) {
-                port.pad[player] = pads[player] & ~heldAtClose;
+                port.pad[player] = pads[player] & ~heldAtClose[player];
             }
             // Independent physical selector input. In the capture, native
             // phases were ready for 525 frames, but the routed panel was
@@ -1296,6 +1304,19 @@ int RunWindowed(Port &port) {
                             static_cast<unsigned long long>(port.machine->frame),p+1,
                             unsigned(owners.AssignedInstance(p)),unsigned(ui),unsigned(pads[p]),
                             unsigned(versusSelectLatch[p]),unsigned(port.pad[p]),phase);
+                    }
+                }
+            }
+            if(localVersus&&xmvsf_replay::Current().Active()&&port.machine->ram[0x5105]==8){
+                // Capture the missing boundary: mapped device words before
+                // the release latch, and the actual words sent to the board.
+                static uint16_t lastMapped[2]={0xffff,0xffff},lastSent[2]={0xffff,0xffff};
+                for(int p=0;p<2;++p){
+                    if(lastMapped[p]!=pads[p]||lastSent[p]!=port.pad[p]){
+                        lastMapped[p]=pads[p];lastSent[p]=port.pad[p];
+                        std::fprintf(stderr,"XMVSF VERSUS_COMBAT_INPUT frame=%llu P%d device=%u mapped=%04X latch=%04X sent=%04X\\n",
+                            static_cast<unsigned long long>(port.machine->frame),p+1,unsigned(owners.AssignedInstance(p)),
+                            unsigned(pads[p]),unsigned(heldAtClose[p]),unsigned(port.pad[p]));
                     }
                 }
             }
