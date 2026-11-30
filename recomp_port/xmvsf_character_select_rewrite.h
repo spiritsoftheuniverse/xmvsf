@@ -248,13 +248,31 @@ struct SelectionAudioEvidence {
         }
     }
 };
-// Only the active human selectors own the custom grid. Release its visual
-// ownership as soon as their character picks are complete, even if the
-// native game remains at step 04 for mode/speed or the VS setup.
-inline constexpr bool ShowCharacterGrid(unsigned step,unsigned joined,
-                                         unsigned p1Count,unsigned p2Count){
-    if(step!=4u)return false;
-    return ((joined&1u)&&p1Count<2u)||((joined&2u)&&p2Count<2u);
+// Europe 961004 replay: both teams complete at frame 758, but the
+// first VS wipe is frame 852. FF5104 stays 0004 through the VS screen.
+// Native transition control FF5140=03 / FF5149=02 is armed at 850;
+// the shadow scroll pair FF53C6/FF53C8 reaches the actual CPS-A
+// registers 9/10 at 852. Use that published raster edge, not a timer,
+// the pick count, or the sound queue. Stage/character IDs are irrelevant.
+inline constexpr bool VersusRasterPublished(unsigned transition,unsigned substep,
+    unsigned scrollY,unsigned scrollX,unsigned shadowY,unsigned shadowX){
+    return transition==3u && substep>=2u &&
+           scrollY!=0u && scrollX!=0u &&
+           scrollY==shadowY && scrollX==shadowX;
 }
+struct SelectionPresentation {
+    bool released=false;
+    bool ShowCharacterGrid(unsigned step,bool playing,bool picksPending,
+        unsigned transition,unsigned substep,unsigned scrollY,unsigned scrollX,
+        unsigned shadowY,unsigned shadowX){
+        if(!playing||step!=4u){released=false;return false;}
+        // A fresh chooser (or undo before the VS transition) owns its grid.
+        if(picksPending){released=false;return true;}
+        if(VersusRasterPublished(transition,substep,scrollY,scrollX,shadowY,shadowX))
+            released=true;
+        // Latch through the entire native VS, even after its scroll changes.
+        return !released;
+    }
+};
 
 } // namespace port::xmvsf_select
