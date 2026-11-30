@@ -57,26 +57,62 @@ def resolve(mem,data):
     selectors=sorted(set(v for _,v in selects))
     selector=unique(selectors,"native recovery selector")
     select_ref=next(p for p,v in selects if v==selector)
-    # The original 87.99 injected stub explicitly JSRs 016E76.
-    # A stock direct caller is NOT a prerequisite: the stub adds that call.
-    # Europe 961004 local disassembly confirmed the same entry:
-    # 016E76 LEA -0x3C00(A5),A0; 016E7A CLR.B 0x135(A6).
-    # Require both exact instructions and a unique match in this region.
-    final_sig=bytes.fromhex("41edc400422e0135")
-    finalizer=unique(hits(mem,final_sig,0x16d70,0x16f80),
-                     "combo finalizer LEA/CLR entry")
-    first=m68k.decode(mem,finalizer)
-    second=m68k.decode(mem,finalizer+4)
-    if first.length!=4 or first.flow!="next" or first.interp or second.length!=4 or second.flow!="next" or second.interp:
-        raise ValueError("combo finalizer entry decode mismatch")
+    # Europe 961004: 016E76 is an INTERNAL side-selection arm, not
+    # a callable entry. The local listing proves 016F0C restores six
+    # longwords (D0-D2/A0-A2) before RTS. Calling 016E76 skips the
+    # matching save and consumes 24 bytes of the caller's stack.
+    clear=unique(hits(mem,bytes.fromhex("41edc400422e0135"),
+                      0x16d70,0x16f80),"combo finalizer internal arm")+4
+    restore=unique(hits(mem,bytes.fromhex("4cdf07074e75"),
+                        clear,clear+0x120),"combo finalizer restore/RTS")
+    # MOVEM predecrement mask is reversed relative to postincrement.
+    # Verify the entry saves exactly the restored registers and that
+    # both native side-selection paths reach the common CLR.B.
+    saves=hits(mem,bytes.fromhex("48e7e0e0"),clear-0x60,clear)
+    def reaches_clear(entry,side):
+        pc=entry+4
+        chosen=None
+        z=None
+        for _ in range(16):
+            if pc==clear:
+                return chosen == (0xc400 if side==0 else 0xc000)
+            if not entry+4<=pc<clear:
+                return False
+            ins=m68k.decode(mem,pc)
+            raw=mem[pc:pc+ins.length]
+            if raw in (bytes.fromhex("41edc000"),bytes.fromhex("41edc400")):
+                chosen=int.from_bytes(raw[2:4],"big")
+            elif raw==bytes.fromhex("4a2e0002"):
+                z=side==0
+            elif ins.flow=="cond" and raw[0] in (0x66,0x67) and z is not None:
+                pc=ins.target if z==(raw[0]==0x67) else pc+ins.length
+                continue
+            elif ins.flow=="branch" and ins.target is not None:
+                pc=ins.target
+                continue
+            else:
+                return False
+            pc+=ins.length
+        return False
+    candidates=[v for v in saves if reaches_clear(v,0) and reaches_clear(v,1)]
+    for v in saves:
+        print("XMVSF DIZZY FINALIZER SAVE",hex(v),
+              "P1",reaches_clear(v,0),"P2",reaches_clear(v,1),flush=True)
+    if not candidates:
+        p=clear-0x30
+        while p<clear:
+            i=m68k.decode(mem,p)
+            print(f"XMVSF FINALIZER ENTRY {p:06X} {mem[p:p+i.length].hex()} {i.text}",flush=True)
+            p+=i.length
+    finalizer=unique(candidates,"balanced combo finalizer entry")
     print("XMVSF DIZZY FINALIZER VERIFIED",hex(finalizer),
-          first.text,second.text,flush=True)
+          "clear",hex(clear),"restore",hex(restore),"stack=24/24",flush=True)
     sites=dict(init=init,air=air,hand=hand,ground=ground+28,
                selector=selector,finalizer=finalizer)
     # Guard the original instruction windows, the actual call chain and
     # both destinations again against the running executable's ROM.
     windows=[(init,12),(air,22),(hand,10),(flag,4),(ground,36),
-             (select_ref,6),(selector,16),(finalizer,16)]
+             (select_ref,6),(selector,16),(finalizer,restore+6-finalizer)]
     for p,n in windows:
         if p<0 or p+n>len(mem):
             raise ValueError("guard outside ROM")
