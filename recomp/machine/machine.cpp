@@ -4,6 +4,7 @@
 #include "machine.h"
 
 #include "../runtime/state.h"
+#include "../port/xmvsf_replay.h"
 
 #include <algorithm>
 #include <map>
@@ -721,8 +722,9 @@ void Machine::WriteRegister(uint32_t address, uint16_t value, uint16_t mask) {
             if (at == 0x00F && soundRam[0x00F] != 0xFF) { // complete CPS2 QSound request
                 // Custom select owns character speech at the final
                 // M68K->Z80 sound handoff, not at a guessed ROM hook.
-                if (selectionSoundRequestFilter &&
-                    !selectionSoundRequestFilter(*this, soundRam)) {
+                const bool allow=!selectionSoundRequestFilter || selectionSoundRequestFilter(*this, soundRam);
+                xmvsf_replay::Current().Audio(frame+1,"QSOUND_TRANSFER",soundRam,0,allow);
+                if (!allow) {
                     // Acknowledge dropped native selection audio so
                     // the original main CPU's producer does not stall.
                     soundRam[0x00F] = 0xFF;
@@ -908,6 +910,7 @@ void Machine::WriteCps1(uint32_t address, uint16_t value, uint16_t mask) {
             const uint32_t at = (address - 0xF18000) / 2;
             soundRam[at] = static_cast<uint8_t>(value);
             if (at == 0x00F && soundRam[0x00F] != 0xFF) { // (a request is there: soundtrack.h)
+                xmvsf_replay::Current().Audio(frame+1,"QSOUND_TRANSFER_ALT",soundRam,0,true);
                 soundtrack.Request(soundRam, frame);
             }
         }
@@ -1031,8 +1034,9 @@ bool Machine::LeaveSoundRequest(const uint8_t request[16]) {
     // never mutate a queued native sound command through this pointer.
     uint8_t delivered[16];
     memcpy(delivered, request, sizeof(delivered));
-    if (selectionSoundRequestFilter &&
-        !selectionSoundRequestFilter(*this, delivered))
+    const bool allow=!selectionSoundRequestFilter || selectionSoundRequestFilter(*this, delivered);
+    xmvsf_replay::Current().Audio(frame+1,"QSOUND_DRIVER",delivered,0,allow);
+    if (!allow)
         return true; // filtered command acknowledged, not sent to Z80
     memcpy(soundRam, delivered, 15);
     soundRam[0x00F] = delivered[15];
