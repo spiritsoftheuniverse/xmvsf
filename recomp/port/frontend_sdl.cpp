@@ -51,7 +51,7 @@ uint16_t ChoosingVisualCommittedId(unsigned side, unsigned pick);
 void StartLocalVersusBoot(Machine& machine);
 bool LocalVersusBooting();
 void CancelLocalVersusBoot();
-unsigned XmvsfHudClock();
+unsigned XmvsfHudClock(unsigned nativeBcd);
 unsigned XmvsfTrainingPoints();
 }
 
@@ -1566,7 +1566,7 @@ int RunWindowed(Port &port) {
             }
         }
         combatHud.Observe(port.machine->ram,static_cast<std::uint64_t>(port.machine->frame),
-                          homeEnabled&&!cps2recomp::model::On(),XmvsfHudClock(),XmvsfTrainingPoints());
+                          homeEnabled&&!cps2recomp::model::On(),XmvsfHudClock(port.machine->ram[0x5008]),XmvsfTrainingPoints());
         stunBar.Observe(port.machine->ram,static_cast<std::uint64_t>(port.machine->frame),
                         stunVisible && !cps2recomp::model::On());
         // The captured ROM stays in step 04 throughout the VS screen.
