@@ -129,9 +129,12 @@ public:
             count<kPixels || shockStep==0) return false;
         std::fill(overlay_.begin()+kFirstRow*kWidth,
                   overlay_.begin()+(kLastRow+1)*kWidth,0u);
-        for (unsigned side=0;side<2;++side)
+        for (unsigned side=0;side<2;++side) {
+            auto display=readings_[side];
+            display.hitStun=0; // keep diagnostic readings, never paint hit-stun damage
             XM8733::DrawOne(reinterpret_cast<unsigned char*>(overlay_.data()),
-                kWidth*4,side,readings_[side],false,static_cast<unsigned>(frame_),&art_,intro_);
+                kWidth*4,side,display,false,static_cast<unsigned>(frame_),&art_,intro_);
+        }
         for (unsigned y=kFirstRow;y<=kLastRow;++y) for (unsigned x=0;x<kWidth;++x) {
             const auto n=y*kWidth+x;
             uint32_t pixel=overlay_[n];
