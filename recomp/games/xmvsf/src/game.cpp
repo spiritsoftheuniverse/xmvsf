@@ -86,7 +86,8 @@ static bool AkumaV4Live(){
 void DescribeEngine(); // engine.cpp
 void RegisterCoins(); // coins.cpp
 void CoinsFrame(Machine &machine);
-void RegisterCheats(); // cheats.cpp
+void RegisterCheats();
+void XmvsfHudCountersBefore(Machine& machine); // cheats.cpp
 void RegisterTitle(); // title.cpp
 void TitleFrame(Machine &machine);
 void RegisterBoard(); // board.cpp
@@ -149,6 +150,7 @@ void RegisterGame() {
     RegisterMusic();
     xmvsf_dizzy::Register();
     TheGame().beforeFrame = [](Machine &machine) {
+        XmvsfHudCountersBefore(machine);
         // Filter the complete register command for both Z80 and native driver.
         // Keep command/phase/address timing intact. The DSP mixer receives
         // only the transformed voice volume.
