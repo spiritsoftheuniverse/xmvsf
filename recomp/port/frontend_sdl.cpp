@@ -480,6 +480,7 @@ int RunWindowed(Port &port) {
     xmvsf_home::StagePicker stagePicker; // XMVSF_RECOMP_STAGES_87_455
     xmvsf_home::SelectReveal selectReveal;
     bool characterSelectWasActive = false;
+    xmvsf_select::SelectionPresentation selectionPresentation;
     unsigned selectTraceState[7]={~0u,~0u,~0u,~0u,~0u,~0u,~0u};
     const auto selectTrace=[](){return xmvsf_replay::Current().Active()||std::getenv("XMVSF_SELECT_TRACE")!=nullptr;};
     std::uint64_t characterSelectEnteredFrame = 0;
@@ -1424,15 +1425,18 @@ int RunWindowed(Port &port) {
         }
         stunBar.Observe(port.machine->ram,static_cast<std::uint64_t>(port.machine->frame),
                         stunVisible && !cps2recomp::model::On());
-        // 87.498: only the real FF5104=0004 chooser is replaced visually.
-        // Never mask the ROM's VS, stage announcement or combat frames.
-        const bool customChoosing = homeEnabled && port.machine &&
-            port.machine->ram.size() > 0x51aDu &&
-            port.machine->ram[0x5100u] != 0u &&
-            port.machine->ram[0x5104u] == 0u &&
-            port.machine->ram[0x5105u] == 4u &&
-            xmvsf_select::ShowCharacterGrid(4u,port.machine->ram[0x5101u],
-                port.machine->ram[0x5183u],port.machine->ram[0x51a3u]);
+        // The captured ROM stays in step 04 throughout the VS screen.
+        // Keep the custom grid even after both teams finish, until the
+        // native versus raster coordinates are actually published.
+        const auto& chooseRam=port.machine->ram;
+        const unsigned step=unsigned(chooseRam[0x5104])*256u+chooseRam[0x5105];
+        const unsigned joined=chooseRam[0x5101];
+        const bool picksPending=((joined&1u)&&chooseRam[0x5183]<2u)||
+                                ((joined&2u)&&chooseRam[0x51a3]<2u);
+        const auto word=[&](unsigned at){return unsigned(chooseRam[at])*256u+chooseRam[at+1];};
+        const bool customChoosing=homeEnabled&&selectionPresentation.ShowCharacterGrid(
+            step,chooseRam[0x5100]!=0,picksPending,chooseRam[0x5140],chooseRam[0x5149],
+            port.machine->cpsA[9],port.machine->cpsA[10],word(0x53c6),word(0x53c8));
         // Trace actual frontend ownership alongside native phase changes.
         // No per-frame OAM dumps; the F6 marks correlate visible artwork.
         if(selectTrace()&&homeEnabled&&port.machine&&port.machine->ram.size()>0x51adu){
