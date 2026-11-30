@@ -269,6 +269,24 @@ int main() {
     assert(q[0x2648u + 16u + 3u] == 0x82u); // confirmation untouched
     assert(q[0x2648u + 32u + 3u] == 0x84u); // missing move tick
     assert(q[0x2648u + 32u + 6u] == 0x10u);
+    // Custom artwork must never cover native mode/speed/VS once the
+    // human teams are complete; Arcade CPU teams do not block release.
+    static_assert(ShowCharacterGrid(4,3,2,1));
+    static_assert(ShowCharacterGrid(4,3,1,2));
+    static_assert(!ShowCharacterGrid(4,3,2,2));
+    static_assert(!ShowCharacterGrid(4,1,2,0));
+    static_assert(!ShowCharacterGrid(6,3,1,1));
+    static_assert(ShowCharacterGrid(4,2,0,1));
+    {
+        std::array<std::uint8_t,65536> ring{};
+        assert(AppendSelectionRingSound(ring.data(),ring.size(),0xA4u));
+        assert(AppendSelectionRingSound(ring.data(),ring.size(),0xC7u));
+        assert(AppendFirstPickConfirm(ring.data(),ring.size(),1u));
+        SelectionAudioEvidence evidence;
+        evidence.Observe(ring.data(),ring.size(),0,48);
+        assert(evidence.name[0]&&evidence.name[1]);
+        assert(!evidence.confirm[0]&&evidence.confirm[1]);
+    }
     // First-pick confirmation effects must survive the phase-02 skip.
     assert(ObservedPickConfirm(q.data(),q.size(),0u,32u,0u));
     assert(!ObservedPickConfirm(q.data(),q.size(),0u,32u,1u));
