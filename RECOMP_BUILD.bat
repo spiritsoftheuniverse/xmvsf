@@ -125,6 +125,14 @@ if errorlevel 1 (
   goto :fail
 )
 
+REM Original XMVSF frame-data engine and sampler preflight.
+"%BASH%" -c "python3 ../recomp_port/tests/test_original_frame_data.py"
+if errorlevel 1 (
+  echo ERROR: XMVSF original frame-data preflight FAILED. No build performed.
+  popd
+  goto :fail
+)
+
 REM 87.464: compile curl-noise edge smoke; validate 20% entrance dither on all film layers.
 "%BASH%" -c "python3 ../recomp_port/tests/test_menu_film.py"
 if errorlevel 1 (
