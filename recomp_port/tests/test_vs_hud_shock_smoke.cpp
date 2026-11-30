@@ -60,6 +60,10 @@ int main() {
     assert(ReplacedHudSource(8, 7, 2, 0x15c1a, -2, 8, 1, 2));
     assert(ReplacedHudSource(8, 7, 15, 0x15bd3, 370, 8, 1, 2));
     assert(ReplacedHudSource(8, 7, 4, 0x15c37, 276, 16, 4, 1));
+    assert(ReplacedHudSource(8, 7, 4, 0x15c37, 292, 16, 3, 1));
+    assert(ReplacedHudSource(8, 7, 4, 0x15c37, 324, 30, 1, 1));
+    assert(ReplacedHudSource(8, 7, 2, 0x15d48, 34, 16, 2, 1));
+    assert(!ReplacedHudSource(8, 7, 4, 0x20000, 292, 16, 3, 1));
     assert(ReplacedHudSource(8, 7, 0, 0x1564a, 48, 0, 5, 1));
     assert(ReplacedHudSource(8, 7, 4, 0x15d4a, 336, 20, 1, 1));
     assert(!ReplacedHudSource(8, 7, 4, 0x15c37, 276, 17, 4, 1));
