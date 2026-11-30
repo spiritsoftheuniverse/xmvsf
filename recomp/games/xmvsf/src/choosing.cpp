@@ -720,43 +720,69 @@ void ApplyCustomTeamPicksBeforeMatch() {
     g_commitPending = false;
 }
 
-// Apply only a verified native palette row, retaining the high brightness
-// nibble. Never overwrite transient hit/super color transformations.
-// The native per-character palette pointer follows the fighter on tags.
-void ApplySelectionPalettes(Machine& machine) {
+// The native palette chip copies video RAM before the first entrance
+// sprites. Recolor the upload itself, not RAM or a post-Fight frame.
+// This also covers palette re-uploads made during tag-out/entrance.
+static void TransformSelectionPalette(native_video::PaletteUpload& upload){
     using namespace xmvsf;
-    auto& catalog=port::xmvsf_select_palette::Current();
-    if(!machine.video.hudShock||!catalog.loaded||Ram16(kGameStep)!=8u||
-       Ram8(kFight)<6u||Ram8(kFight)>10u)return;
-    for(unsigned side=0;side<2;++side)for(unsigned slot=0;slot<2;++slot){
-        const unsigned record=Player(side)+slot*kPartners;
-        if(!Ram8(record))continue;
-        const unsigned id=Ram16(record+kCharacter);
-        unsigned selected=9;
-        for(unsigned pick=0;pick<2;++pick)
-            if(g_paletteTeam[side][pick]==id)selected=g_palettePick[side][pick];
-        const auto* wanted=catalog.Get(id,selected);
-        const auto* p=catalog.Get(id,0);const auto* k=catalog.Get(id,1);
-        if(!wanted||!p||!k)continue;
-        const unsigned base=Ram32(record+kPalette);
-        if(base<kPaletteBuffer+0x0cu*0x20u||
-           base>kPaletteBuffer+0x15u*0x20u||
-           (base-kPaletteBuffer)%0x60u)continue;
-        for(unsigned row=0;row<3;++row){
-            bool nativeP=true,nativeK=true;
-            for(unsigned pen=0;pen<15;++pen){
-                const unsigned at=row*16+pen;
-                const unsigned v=Ram16(base+at*2)&0xfffu;
-                nativeP&=v==p->pens[at];nativeK&=v==k->pens[at];
-            }
-            if(!nativeP&&!nativeK)continue;
-            for(unsigned pen=0;pen<15;++pen){
-                const unsigned at=row*16+pen,addr=base+at*2;
-                const uint16_t v=Ram16(addr);
-                SetRam16(addr,uint16_t((v&0xf000u)|wanted->pens[at]));
+    using namespace port::xmvsf_select_palette;
+    const auto& catalog=Current();
+    if(!catalog.loaded||!Ram8(kPlaying)||upload.source!=kPaletteBuffer||!(upload.pages&1u))return;
+    const unsigned step=Ram16(kGameStep);
+    auto* colors=upload.colours[0];
+    if(step==kGameChoosing&&Ram8(0xff5140u)==3u&&Ram8(0xff5149u)>=2u){
+        // Native VS OAM captures 900/930 show four disjoint five-bank
+        // portrait groups: P1 point 4..8, reserve 9..13; P2 14..18, 19..23.
+        // Their art has its own pens. Use the same projection as the editor.
+        for(unsigned side=0;side<2;++side)for(unsigned pick=0;pick<2;++pick){
+            const unsigned id=g_committed[side][pick];
+            if(!Catalog::ValidId(id)||!(Ram8(kPlayersIn)&(1u<<side)))continue;
+            const unsigned selected=catalog.Selected(side,id);
+            const auto* base=catalog.Get(id,0);const auto* wanted=catalog.Get(id,selected);
+            if(!selected||!base||!wanted)continue;
+            const unsigned first=4+side*10+pick*5;
+            for(unsigned bank=first;bank<first+5;++bank)
+                for(unsigned pen=0;pen<15;++pen)
+                    colors[bank*16+pen]=ProjectPortraitWord(colors[bank*16+pen],*base,*wanted);
+        }
+        return;
+    }
+    if(step!=kGameMatch)return;
+    // No FF5000/Fight gate: replay frame 980 already has all four
+    // original palette sets at phase 02. Banks 0C/0F/12/15 identify the
+    // owning team even when its outgoing fighter record is inactive.
+    for(unsigned bank=0x0c;bank<=0x15;bank+=3){
+        const unsigned side=((bank-0x0c)/3)&1u;
+        unsigned preferred=0xffffu;
+        for(unsigned slot=0;slot<2;++slot){
+            const unsigned record=Player(side)+slot*kPartners;
+            if(Ram32(record+kPalette)==kPaletteBuffer+bank*32u)
+                preferred=Ram16(record+kCharacter);
+        }
+        for(unsigned line=0;line<3;++line){
+            auto* row=colors+(bank+line)*16;
+            // Match the actual native row for either member of this team.
+            // Prefer the record's identity if both characters share a row.
+            for(unsigned attempt=0;attempt<2;++attempt){
+                bool replaced=false;
+                for(unsigned pick=0;pick<2;++pick){
+                    const unsigned id=g_paletteTeam[side][pick];
+                    if(!Catalog::ValidId(id)||((id==preferred)!=(attempt==0)))continue;
+                    const auto* p=catalog.Get(id,0);const auto* k=catalog.Get(id,1);
+                    const auto* wanted=catalog.Get(id,g_palettePick[side][pick]);
+                    if(!p||!k||!wanted)continue;
+                    if(MatchesRow(row,*p,line)||MatchesRow(row,*k,line)){
+                        ReplaceRow(row,*wanted,line);replaced=true;break;
+                    }
+                }
+                if(replaced)break;
             }
         }
     }
+}
+
+void ApplySelectionPalettes(Machine& machine) {
+    native_video::paletteUploadFilter=machine.video.hudShock?&TransformSelectionPalette:nullptr;
 }
 
 void RegisterChoosing() {
