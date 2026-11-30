@@ -192,7 +192,12 @@ void RegisterGame() {
     TheGame().noRunAhead = [] {
         const bool selecting = Ram8(xmvsf::kPlaying) != 0 &&
                                Ram16(xmvsf::kGameStep) == xmvsf::kGameChoosing;
-        return selecting || (session::InSession()&&xmvsf_frames::enabled()) || modes::AttractMode() || modes::StageViewer() ||
+        const unsigned step=Ram16(xmvsf::kGameStep);
+        // Show the native VS and match-setup frames, not a speculative
+        // picture from the following combat phase.
+        const bool versus=Ram8(xmvsf::kPlaying)!=0 && step>=5u && step<=8u &&
+                          Ram8(xmvsf::kFight)<8u;
+        return selecting || versus || (session::InSession()&&xmvsf_frames::enabled()) || modes::AttractMode() || modes::StageViewer() ||
                BattleMode() || marvel::ModelViewer();
     };
     // With the arcade timing, the game's own code runs in place of the rewrites but where they carry what the port adds
