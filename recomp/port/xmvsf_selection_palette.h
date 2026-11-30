@@ -19,6 +19,7 @@ struct Slot {
 struct Catalog {
     std::array<std::array<Slot,9>,19> rows{};
     std::array<std::array<unsigned,19>,2> choices{};
+    std::array<unsigned,19> gridOwner{}; // last player to cycle this shared grid cell
     std::string choicePath;
     bool loaded=false;
     static int Hex(char c) {
@@ -144,7 +145,10 @@ struct Catalog {
         if(loaded){
             std::ifstream f(choicePath);
             unsigned side,id,slot;
-            while(f>>side>>id>>slot)if(side<2&&id<19&&slot<9&&rows[id][slot].valid)choices[side][id]=slot;
+            while(f>>side>>id>>slot){
+                if(side<2&&id<19&&slot<9&&rows[id][slot].valid)choices[side][id]=slot;
+                if(side==2&&id<19&&slot<2)gridOwner[id]=slot;
+            }
         }
         return loaded;
     }
@@ -154,6 +158,7 @@ struct Catalog {
         if(!f)return;
         for(unsigned side=0;side<2;++side)for(unsigned id=0;id<19;++id)
             f<<side<<' '<<id<<' '<<choices[side][id]<<'\n';
+        for(unsigned id=0;id<19;++id)f<<2<<' '<<id<<' '<<gridOwner[id]<<'\n';
     }
     static bool ValidId(unsigned rom){return rom<=36u&&!(rom&1u);}
     unsigned Selected(unsigned side,unsigned rom)const {
@@ -168,10 +173,46 @@ struct Catalog {
         auto& v=choices[side][rom/2];
         for(unsigned i=1;i<=9;++i){
             const unsigned next=(v+9u+(direction>0?i:9u-i))%9u;
-            if(Get(rom,next)){if(v==next)return false;v=next;Save();return true;}
+            if(Get(rom,next)){if(v==next)return false;v=next;gridOwner[rom/2]=side;Save();return true;}
         }
         return false;
     }
 };
+// Authored portraits are not fighter-indexed. Apply the Palette Studio's
+// nearest native body-pen RGB delta, preserving the portrait's own shading.
+// Original P is the unmodified source. All channels below use 0xRRGGBB.
+inline unsigned ProjectRGB(unsigned rgb,const Slot& original,const Slot& wanted){
+    const int r=int((rgb>>16)&255),g=int((rgb>>8)&255),b=int(rgb&255);
+    int best=0x7fffffff;unsigned match=1;
+    for(unsigned pen=1;pen<15;++pen){
+        const unsigned v=original.pens[pen];
+        const int dr=r-int((v>>8)&15)*17,dg=g-int((v>>4)&15)*17,db=b-int(v&15)*17;
+        const int distance=26*dr*dr+61*dg*dg+13*db*db;
+        if(distance<best){best=distance;match=pen;}
+    }
+    const unsigned p=original.pens[match],q=wanted.pens[match];
+    const auto delta=[p,q](unsigned shift){return (int((q>>shift)&15)-int((p>>shift)&15))*17;};
+    return (unsigned(std::clamp(r+delta(8),0,255))<<16)|
+        (unsigned(std::clamp(g+delta(4),0,255))<<8)|unsigned(std::clamp(b+delta(0),0,255));
+}
+inline uint32_t ProjectPixel(uint32_t pixel,const Slot& original,const Slot& wanted){
+    if(!(pixel>>24))return pixel;
+    const unsigned rgb=((pixel&255u)<<16)|(pixel&0xff00u)|((pixel>>16)&255u);
+    const unsigned out=ProjectRGB(rgb,original,wanted);
+    return (pixel&0xff000000u)|((out&255u)<<16)|(out&0xff00u)|((out>>16)&255u);
+}
+inline uint16_t ProjectPortraitWord(uint16_t word,const Slot& original,const Slot& wanted){
+    const unsigned rgb=(((word>>8)&15u)*17u<<16)|(((word>>4)&15u)*17u<<8)|((word&15u)*17u);
+    const unsigned c=ProjectRGB(rgb,original,wanted);
+    return uint16_t((word&0xf000u)|((((c>>16)&255u)+8u)/17u<<8)|
+        ((((c>>8)&255u)+8u)/17u<<4)|((c&255u)+8u)/17u);
+}
+inline bool MatchesRow(const uint16_t* row,const Slot& palette,unsigned line){
+    for(unsigned pen=0;pen<15;++pen)if((row[pen]&0xfffu)!=palette.pens[line*16+pen])return false;
+    return true;
+}
+inline void ReplaceRow(uint16_t* row,const Slot& palette,unsigned line){
+    for(unsigned pen=0;pen<15;++pen)row[pen]=uint16_t((row[pen]&0xf000u)|palette.pens[line*16+pen]);
+}
 inline Catalog& Current(){static Catalog value;return value;}
 }
