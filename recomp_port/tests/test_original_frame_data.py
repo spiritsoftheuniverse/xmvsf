@@ -1,0 +1,31 @@
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+
+root = Path(__file__).resolve().parents[2]
+src = root / "recomp/games/xmvsf/src"
+old = root / "dev/stable/buildtree/src/burner/sdl"
+original = (old / "xmvsf_stage30_frame_data.h").read_text()
+assert original.strip() in (src / "frame_data_original.h").read_text()
+capture = (src / "frame_data_capture.h").read_text()
+assert "c.Read(" not in capture and "c.Write(" not in capture
+assert "c.ram[a-0xff0000u]" in capture and "c.rom[a]" in capture
+assert "base=point" in capture and "b(c,point+0x220)&1u" in capture
+assert "if(!id||(id&0x8000))continue;" in capture
+assert "sample.projectileHits[n]=attack" in capture
+game = (src / "game.cpp").read_text()
+assert game.index("xmvsf_frames::Before(machine);") > game.index("ChoosingLayoutBeforeCpu(machine);")
+assert game.index("xmvsf_frames::After(machine);") < game.index("xmvsf_dizzy::After(machine);")
+menu = (root / "recomp/port/xmvsf_training_menu.h").read_text()
+assert 'case 10:toggle("xmvsf_training_frame_data")' in menu
+assert "d.ownFramePresentation = true" in (src / "training.cpp").read_text()
+assert "if(!d.ownFramePresentation)" in (root / "recomp/fight/session.cpp").read_text()
+gpp = shutil.which("g++")
+assert gpp, "UCRT64 g++ required"
+with tempfile.TemporaryDirectory(prefix="xmvsf_frame_data_") as d:
+    exe = Path(d) / "frame_data.exe"
+    subprocess.run([gpp, "-std=c++20", "-Wall", "-Wextra",
+                    str(root / "recomp_port/tests/test_original_frame_data.cpp"),
+                    "-o", str(exe)], check=True)
+    subprocess.run([str(exe)], check=True)
