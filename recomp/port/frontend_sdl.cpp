@@ -1113,6 +1113,7 @@ int RunWindowed(Port &port) {
                         trainingWaitingFight = homeAudio.Fight(!port.menu.muted && !audioLog);
                         if (!trainingWaitingFight && !port.menu.muted && !audioLog)
                             homeAudio.Select(); // missing WAV/device: retain button feedback
+                        combatHud.SetMode(xmvsf_combat::Mode::Training);
                         session::StartSession(*port.machine);
                         stagePicker.Close();
                         home.Hide();
@@ -1140,7 +1141,6 @@ int RunWindowed(Port &port) {
                     home.Hide();
                     break;
                 case xmvsf_home::Action::Training:
-                    combatHud.SetMode(xmvsf_combat::Mode::Training);
                     stagePicker.Open(); // select before training resets the machine
                     break;
                 case xmvsf_home::Action::Versus:
