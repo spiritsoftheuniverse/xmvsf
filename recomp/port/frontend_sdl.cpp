@@ -1613,6 +1613,13 @@ int RunWindowed(Port &port) {
                                  port.menu.muted || audioLog);
             }
         }
+        // Versus holds HOME until BOTH selectors are truly ready. Its
+        // native boot has already stopped fast-forward at that exact frame.
+        if(LocalVersusBooting()){
+            port.machine->audio.clear();
+            nextFrame=SDL_GetTicksNS();
+            continue;
+        }
         // XMVSF_RECOMP_TRAINING_ENTRY_87_467: fast boot runs up to 120
         // native frames per Tick. Keep the last stage-picker presentation
         // until character select; never display the ROM's disclaimer/title.
@@ -1621,13 +1628,6 @@ int RunWindowed(Port &port) {
             // The original 87.467 startup guard stays independently tested.
             port.machine->audio.clear();
             nextFrame = SDL_GetTicksNS();
-            continue;
-        }
-        // Versus holds HOME until BOTH selectors are truly ready. Its
-        // native boot has already stopped fast-forward at that exact frame.
-        if(LocalVersusBooting()){
-            port.machine->audio.clear();
-            nextFrame=SDL_GetTicksNS();
             continue;
         }
         if (trainingWaitingFight) {
