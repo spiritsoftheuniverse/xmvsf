@@ -9,7 +9,13 @@ inline constexpr unsigned Size=Width*(Last-First+1);
 // Full authored HUD depth capture. Keep the standalone meter's strip API.
 inline constexpr unsigned CaptureFirst=0, CaptureLast=59;
 inline constexpr unsigned CaptureSize=Width*(CaptureLast-CaptureFirst+1);
-inline constexpr bool Object(unsigned priority) { return priority>=Threshold; }
-// Scrolls always sit behind this authored HUD; only visible OBJ ink
-// at priority 5..7 occludes it. No whole-layer priority mask.
+// Legacy standalone meter: original priority-5..7 rule.
+// Authored replacement HUD: preserve every visible native OBJ pixel.
+// CPS2 priority describes scroll interaction, not fighter identity.
+inline constexpr bool Object(unsigned priority,bool authoredHud=false) {
+    return authoredHud || priority>=Threshold;
+}
+static_assert(!Object(0) && !Object(4) && Object(5) && Object(7));
+static_assert(Object(0,true) && Object(4,true) && Object(7,true));
+// Scroll coverage alone never occludes the HUD.
 }
