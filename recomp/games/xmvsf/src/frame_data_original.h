@@ -1,3 +1,4 @@
+#pragma once
 // Original FBNeo Stage30 event engine, preserved verbatim (no generic recomp meter).
 #include <cstdint>
 #include <cstdio>
