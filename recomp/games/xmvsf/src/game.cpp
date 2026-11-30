@@ -12,6 +12,7 @@
 #include "xmvsf.h"
 #include "tournament.h"
 #include "storm_voice.h"
+#include "dizzy_native.h"
 #include "../../../runtime/state.h"
 #include <cstdlib>
 #include "../../../port/xmvsf_m68k_capture.h" // 87.472 native-frame F10 diagnostics
@@ -82,6 +83,7 @@ void RegisterGame() {
     RegisterTitle();
     RegisterBoard();
     RegisterMusic();
+    xmvsf_dizzy::Register();
     TheGame().beforeFrame = [](Machine &machine) {
         // Filter the complete register command for both Z80 and native driver.
         // Keep command/phase/address timing intact. The DSP mixer receives
@@ -110,6 +112,7 @@ void RegisterGame() {
         BattleBeforeFrame(machine);
         colours::BeforeFrame(machine);
         marvel::ModelBeforeFrame(machine);
+        xmvsf_dizzy::Before(machine);
         xmvsf_f10::Capture::Get().BeforeCpu(machine);
     };
     // (the training aids see what the frame did before the cheats put things back)
@@ -122,6 +125,7 @@ void RegisterGame() {
             Ram8(xmvsf::kChoosing + xmvsf::kChoosingSize),
             Ram8(xmvsf::kFight), static_cast<unsigned>(machine.frame),
             Ram8(xmvsf::kPlaying) != 0 && machine.video.hudShock);
+        xmvsf_dizzy::After(machine); // native dizzy lock before Tournament knockdowns
         // Native CPU has finished the hit. Sample the real routed buttons
         // (bits 4..9, LP MP HP LK MK HK) before training/mode processing.
         tournamentRules.Frame(machine.ram.data(),
@@ -146,6 +150,8 @@ void RegisterGame() {
         BoardState(ar);
         ar.Pod(tournamentRules); // deterministic connected-hit history on rollback
         ar.Pod(stormVoice); // sample ownership and bounded attack history
+        ar.Pod(xmvsf_dizzy::resistance);
+        ar.Pod(xmvsf_dizzy::popExit);
         session::State(ar);
         modes::State(ar);
         ModesState(ar);

@@ -407,6 +407,13 @@ def main():
     for path in (args.hooks or "").split(os.pathsep):
         if path and os.path.exists(path):
             hooks |= {int(line, 16) for line in open(path).read().split()}
+    # The custom XMVSF dizzy sites are located from the actual decrypted
+    # program before blocks are made. A warm Ninja rebuild alone cannot
+    # install new instruction boundaries.
+    if any(os.path.basename(os.path.dirname(os.path.normpath(d))) == "xmvsf" for d in folders):
+        import xmvsf_dizzy_map
+        data = open(args.data, "rb").read() if args.data and os.path.exists(args.data) else b""
+        hooks |= xmvsf_dizzy_map.generate(mem,data,args.out)
     hooks = sorted(hooks - {0})  # (0: a place the game does not have, lift.h's kNoPlace)
     watches = set()
     for path in (args.watches or "").split(os.pathsep):
