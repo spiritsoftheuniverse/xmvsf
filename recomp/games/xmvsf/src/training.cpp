@@ -25,6 +25,7 @@ namespace {
     xmvsf_training::Position position;
     XM87105HP::State presets;
     XM87100Idle::State idle;
+    XM87100Idle::DamageMode damageMode;
     XM87105KO::Detector ko;
     bool koResetPending=false;
     unsigned hpChoice[2]={~0u,~0u};
@@ -64,8 +65,27 @@ void CustomTrainingBefore(Machine& m,uint16_t physicalP1){
 void CustomTrainingAfter(Machine& m){
     const bool training=session::InSession(), live=CustomLive(m);
     position.After(m.ram.data(),live);
-    if(!training){presets={};idle={};ko.reset();koResetPending=false;hpChoice[0]=hpChoice[1]=~0u;return;}
+    if(!training){presets={};idle={};damageMode={};ko.reset();koResetPending=false;hpChoice[0]=hpChoice[1]=~0u;return;}
     const bool lethal=FeatureOn("xmvsf_training_ko");
+    const bool resumeRegeneration=damageMode.observe(training,lethal);
+    if(resumeRegeneration){
+        // Reset the idle/refilled latch and re-enable the normal 120-frame
+        // controller even if the mode switch happened during a native KO.
+        idle.reset();ko.reset();koResetPending=false;
+        if(session::HasRoundStart()){
+            unsigned teamHp[4]{};bool valid[4]{};
+            for(unsigned n=0;n<2;++n)for(unsigned slot=0;slot<2;++slot){
+                const unsigned p=Player(n)+slot*kPartners,i=n*2+slot;
+                teamHp[i]=Ram16(p+kHealth);
+                valid[i]=Ram8(p)!=0u&&xmvsf_dizzy::cap(Ram16(p+kCharacter))!=0;
+            }
+            // Do not write health into a fighter still in a native KO
+            // state: the already-supported round snapshot revives safely.
+            if(XM87100Idle::NeedsRoundRestore(Ram8(kFight),teamHp,valid))
+                koResetPending=true;
+        }
+        std::fprintf(stderr,"XMVSF TRAINING REGEN_RESUME reset=%u\n",unsigned(koResetPending));
+    }
     const unsigned hp[2]={Ram16(Player(0)+kHealth),Ram16(Player(1)+kHealth)};
     const unsigned actions[2]={Ram16(Player(0)+0x60),Ram16(Player(1)+0x60)};
     if(ko.observe(true,lethal,session::HasRoundStart(),Ram8(kFight),hp,actions)>=0)
@@ -96,20 +116,26 @@ void CustomTrainingAfter(Machine& m){
         auto& fighter=idle.fighters[n];
         const bool hit=contact!=0&&contact!=fighter.previousContact;
         fighter.previousContact=contact;
-        if(fighter.tick(true,Ram16(p+0x60),Ram16(p+kHealth),Ram16(p+kX),Ram16(p+kY),hit,target(n)))
+        if(fighter.tick(true,Ram16(p+0x60),Ram16(p+kHealth),Ram16(p+kX),Ram16(p+kY),hit,target(n))){
             RestoreHP(p,target(n));
+            // Refill the corresponding bench character as well, without
+            // changing the dummy's individual preset or reviving dead OAM.
+            const unsigned reserve=p+kPartners,hp=Ram16(reserve+kHealth);
+            if(hp>=1u&&hp<=144u&&xmvsf_dizzy::cap(Ram16(reserve+kCharacter)))
+                RestoreHP(reserve,n==0?144u:presets.target(presets.slotOwner[1]));
+        }
     }
 }
 void CustomTrainingFinish(Machine& m){
     if(!koResetPending)return;
     koResetPending=false;
     if(session::RestoreRoundStart(m)){
-        presets.queueAll();idle.reset();ko.reset();position={};
+        presets.queueAll();idle.reset();damageMode.lethal=FeatureOn("xmvsf_training_ko");ko.reset();position={};
         std::fprintf(stderr,"XMVSF TRAINING KO_LANDING_RESET\n");
     }
 }
 void CustomTrainingState(Archive& ar){
-    ar.Pod(position);ar.Pod(presets);ar.Pod(idle);ar.Pod(ko);ar.Pod(koResetPending);ar.Pod(hpChoice);
+    ar.Pod(position);ar.Pod(presets);ar.Pod(idle);ar.Pod(ko);ar.Pod(koResetPending);ar.Pod(hpChoice);ar.Pod(damageMode);
 }
 void RegisterTraining() {
     session::Description d;
