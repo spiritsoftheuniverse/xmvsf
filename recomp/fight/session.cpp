@@ -214,6 +214,7 @@ void StartSession(Machine &machine) {
     EndBattle();
     SetFeature("training_mode", true);
     machine.Reset();
+    g_roundStart.clear();g_roundFought=false;
     g_boot = true;
     g_bootFrames = 0;
     g_p1Accepted = 0;
@@ -225,6 +226,11 @@ void StartSession(Machine &machine) {
     SetFastForward(true);
 }
 
+bool HasRoundStart(){return InSession()&&!g_roundStart.empty();}
+bool RestoreRoundStart(Machine &machine){
+    if(!HasRoundStart())return false;
+    Archive ar(g_roundStart,false);machine.Serialize(ar);Afresh(true);return true;
+}
 bool InSession() {
     return FeatureOn("training_mode");
 }
