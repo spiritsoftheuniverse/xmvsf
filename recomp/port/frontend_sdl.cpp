@@ -20,7 +20,6 @@
 #include "xmvsf_select_reveal.h" // XMVSF_RECOMP_SELECT_REVEAL_87_468
 #include "xmvsf_native_capture.h" // XMVSF_NATIVE_CAPTURE_87_458
 #include "xmvsf_m68k_capture.h" // XMVSF_NATIVE_M68K_F10_87_472
-#include "xmvsf_graphics_inspector.h" // XMVSF_F9_SOURCE_INSPECTOR_87_489
 #include "xmvsf_options.h" // XMVSF_RECOMP_OPTIONS_87_442
 #include "xmvsf_pad_owners.h" // XMVSF_RECOMP_PAD_OWNER_87_443
 #include "../fight/session.h"
@@ -473,7 +472,6 @@ int RunWindowed(Port &port) {
     };
     xmvsf_home::MenuAudio homeAudio(homeEnabled);
     xmvsf_home::VersusAudio versusAudio;
-    xmvsf_home::GraphicsInspector graphicsInspector; // display-copy only
     std::uint64_t versusSeen = 0;
     // The request filter is XMVSF-only and music-only: native SFX remain.
     port.machine->soundtrack.suppressXmvsfVsMusic = homeEnabled;
@@ -500,7 +498,7 @@ int RunWindowed(Port &port) {
     bool trainingWaitingFight = false; // 87.469: stage image holds until the voice finishes
     // F10 feedback is visual and independent of the diagnostic's file I/O.
     bool f10PreviousActive = false;
-    if(homeEnabled)std::fprintf(stderr,"XMVSF F9_REPLAY_EXCLUSIVE_V3 READY (F9 record; Ctrl+F8 inspector; Shift+F5 load)\n");
+    if(homeEnabled)std::fprintf(stderr,"XMVSF F9_REPLAY_ONLY_V4 READY (F9 record; Shift+F5 load; HUD Ink viewer retired)\n");
     std::string f10Notice;
     uint64_t f10NoticeUntil = 0;
     std::string f10LastTitle = title;
@@ -523,9 +521,9 @@ int RunWindowed(Port &port) {
         if(ec)return;
         if(FILE* out=std::fopen((dir/"key-route.log").string().c_str(),"a")){
             const auto& r=port.machine->ram;
-            std::fprintf(out,"%s frame=%llu step=%02X%02X phase=%02X/%02X count=%u/%u inspector=%u record=%u\n",event,
+            std::fprintf(out,"%s frame=%llu step=%02X%02X phase=%02X/%02X count=%u/%u record=%u\n",event,
                 static_cast<unsigned long long>(port.machine->frame),r[0x5104],r[0x5105],r[0x5180],r[0x51a0],r[0x5183],r[0x51a3],
-                unsigned(graphicsInspector.Active()),unsigned(xmvsf_replay::Current().Active()));
+                unsigned(xmvsf_replay::Current().Active()));
             std::fclose(out);
         }
     };
@@ -660,7 +658,7 @@ int RunWindowed(Port &port) {
                     const std::string root=f6Folder&&*f6Folder?f6Folder:"../screenshots/";
                     if(wasRecording){replay.Stop("F9 stop");f10.Stop("F9 stop");}
                     else if(replay.Start(root))f10.Start(*port.machine,root);
-                    std::fprintf(stderr,"XMVSF F9 KEY frame=%llu mod=%04X recording=%u inspector=%u\n",static_cast<unsigned long long>(port.machine->frame),unsigned(ev.key.mod),unsigned(replay.Active()),unsigned(graphicsInspector.Active()));
+                    std::fprintf(stderr,"XMVSF F9 KEY frame=%llu mod=%04X recording=%u\n",static_cast<unsigned long long>(port.machine->frame),unsigned(ev.key.mod),unsigned(replay.Active()));
                     f10PreviousActive=replay.Active();
                     if (wasRecording) {
                         f10Notice = "F9 SAVED";
@@ -678,60 +676,6 @@ int RunWindowed(Port &port) {
                     replayKeyEvidence("F9 AFTER");
                 }
                 continue;
-            }
-            // 87.489: F9 opens the read-only indexed native source
-            // inspector. F5 is still Save State, Shift+F9 is Load State,
-            // and F6/F10 retain their previous diagnostic functions.
-            // F8 changes source family; [ and ] page the 7-row ledger.
-            const bool inspectInput = homeEnabled && !port.typing &&
-                !home.Visible() && !stagePicker.Active() &&
-                !options.Active() && !port.menu.IsOpen();
-            if (ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat &&
-                inspectInput && (ev.key.mod & SDL_KMOD_CTRL) && !(ev.key.mod & SDL_KMOD_SHIFT) &&
-                ev.key.scancode == SDL_SCANCODE_F8) {
-                // F9 selects the object family implicated by the
-                // native capture if those wall sources are present now.
-                // This is an inspector VIEW choice, not a renderer filter.
-                bool hasWallSources = false;
-                if (port.machine) {
-                    const auto current = port.machine->video.InspectGraphics();
-                    for (const auto &object : current.records) {
-                        if (object.kind != 0u || !object.enabled) continue;
-                        if (xmvsf_sources::IsWallBlock({
-                                object.index, object.tile, object.attributes,
-                                object.priority, static_cast<unsigned>(object.w / 16),
-                                static_cast<unsigned>(object.h / 16)})) {
-                            hasWallSources = true;
-                            break;
-                        }
-                    }
-                }
-                graphicsInspector.Toggle(hasWallSources);
-                continue;
-            }
-            if (ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat &&
-                inspectInput && graphicsInspector.Active()) {
-                // F4 affects the diagnostic presentation copy ONLY.
-                // Ignore Alt+F4 and Ctrl+F4 OS/window shortcuts.
-                if (ev.key.scancode == SDL_SCANCODE_F4 &&
-                    !(ev.key.mod & (SDL_KMOD_ALT | SDL_KMOD_CTRL))) {
-                    graphicsInspector.ToggleTint();
-                    continue;
-                }
-                if (ev.key.scancode == SDL_SCANCODE_F8) {
-                    graphicsInspector.NextMode();
-                    continue;
-                }
-                if (ev.key.scancode == SDL_SCANCODE_LEFTBRACKET ||
-                    ev.key.scancode == SDL_SCANCODE_RIGHTBRACKET) {
-                    const int direction =
-                        ev.key.scancode == SDL_SCANCODE_RIGHTBRACKET ? 1 : -1;
-                    // 87.494: no Shift modifier. Brackets directly
-                    // select the visible OAM source, crossing pages at
-                    // their boundaries.
-                    graphicsInspector.Select(direction);
-                    continue;
-                }
             }
             if (touch.Event(ev)) {
                 continue;
@@ -1454,12 +1398,7 @@ int RunWindowed(Port &port) {
         // (the game's time to the screen's: under 1 slowed, over 1 faster than the board)
         const auto rate = port.menu.GameRate();
         const double pace = port.paused ? 1.0 : static_cast<double>(rate.frames) / rate.ticks;
-        // 87.492: source pixels are attributed in the actual native
-        // renderer, not guessed from OAM geometry after composition.
-        // Entirely dormant when F9 is off; does not affect game state.
-        if (port.machine)
-            port.machine->video.EnableInkInspection(
-                homeEnabled && graphicsInspector.Active());
+        // Live HUD Ink viewer retired; F6/F9 are passive evidence only.
         // Capture the primary raster pass even on the transition into combat.
         // Do not rely on F9 or recalculate object bounds after the frame.
         const bool stunVisible=stunEnabled && !FeatureOn("xmvsf_hide_stun");
@@ -1589,21 +1528,14 @@ int RunWindowed(Port &port) {
                                      touchWidth, touchHeight);
             }
         }
-        cps2recomp::Video::GraphicsInspection graphicsSnapshot;
-        if (graphicsInspector.Active() && homeEnabled)
-            graphicsSnapshot = port.machine->video.InspectGraphics();
         if (nativeCapture.Pending()) {
             // One native game-frame screenshot, at its actual source pixel
             // width and 224 rows. F12 continues to use Port::Screenshot().
             std::vector<uint32_t> nativeGamePixels;
             port.Shown(nativeGamePixels);
-            if (!graphicsInspector.Active() && port.machine->StunDepth())
+            if (port.machine->StunDepth())
                 stunBar.Paint(nativeGamePixels.data(),nativeGamePixels.size(),port.ShownWidth(),
                               Video::kHeight,stunShockStep(),port.machine->StunDepth());
-            if (graphicsInspector.Active() && homeEnabled) {
-                graphicsInspector.Paint(nativeGamePixels, port.ShownWidth(),
-                    Video::kHeight, graphicsSnapshot, port.machine->frame);
-            }
             const bool f6Saved = nativeCapture.SavePixels("gameplay", nativeGamePixels.data(),
                                      port.ShownWidth(), Video::kHeight);
             // 87.488: pair this exact F6 gameplay PNG with a read-only
@@ -1705,7 +1637,7 @@ int RunWindowed(Port &port) {
         // The 384x224 source canvas is sent through the normal Presenter,
         // preserving nearest-neighbour sizing, the 87.468 dither transition,
         // F10 status and regular video/device lifecycle. The ROM still ticks.
-        if (customChoosing && !turned && !graphicsInspector.Active() &&
+        if (customChoosing && !turned &&
             !port.menu.IsOpen() && presenter.Renderer()) {
             const auto &ram = port.machine->ram;
             // F10 87.504: the ROM sometimes leaves cursor FF518C/FF51AC
@@ -1743,7 +1675,7 @@ int RunWindowed(Port &port) {
                 drawn = true;
             }
         }
-        if (!drawn && !framePane && !trainingMenu.Active() && !(trainingLive()&&FeatureOn("xmvsf_training_display")) && !graphicsInspector.Active() && port.gpuWanted &&
+        if (!drawn && !framePane && !trainingMenu.Active() && !(trainingLive()&&FeatureOn("xmvsf_training_display")) && port.gpuWanted &&
             !(stunBar.Active() && port.ShownWidth()==384) &&
             presenter.UsesGpu() && !presenter.Shaded() &&
             !turned && !port.FramedColumns()) {
@@ -1781,25 +1713,19 @@ int RunWindowed(Port &port) {
             // (the camera's zoom is a fighting game's: not with the picture turned)
             static std::vector<uint32_t> upright;
             port.Windowed(shown, zoomed);
-            if (graphicsInspector.Active() && homeEnabled)
-                graphicsInspector.Paint(shown, port.ShownWidth(), Video::kHeight,
-                                        graphicsSnapshot, port.machine->frame);
             TurnPicture(shown.data(), port.ShownWidth(), upright);
             xmvsf_replay::Current().Picture(port.machine->frame,xmvsf_replay::ShownPicture,upright.data(),Video::kHeight,port.ShownWidth());
             presenter.Show(upright.data(), Video::kHeight, port.ShownWidth(), where, nullptr);
         } else if (!drawn) {
             const bool isZoomed = port.Windowed(shown, zoomed);
-            if (!graphicsInspector.Active() && !zoomed.columns && port.machine->StunDepth()) {
+            if (!zoomed.columns && port.machine->StunDepth()) {
                 if (!isZoomed)
                     stunBar.Paint(shown.data(),shown.size(),port.ShownWidth(),Video::kHeight,stunShockStep(),port.machine->StunDepth());
                 else if (zoomed.panel && port.ShownWidth()==384 && shown.size()>=2*xmvsf_stun::kPixels)
                     stunBar.Paint(shown.data()+xmvsf_stun::kPixels,shown.size()-xmvsf_stun::kPixels,
                                   port.ShownWidth(),Video::kHeight,stunShockStep(),port.machine->StunDepth());
             }
-            if (graphicsInspector.Active() && homeEnabled)
-                graphicsInspector.Paint(shown, port.ShownWidth(), Video::kHeight,
-                                        graphicsSnapshot, port.machine->frame);
-            if(framePane&&!trainingMenu.Active()&&!graphicsInspector.Active()&&!isZoomed&&!zoomed.columns&&FeatureOn("xmvsf_version4"))
+            if(framePane&&!trainingMenu.Active()&&!isZoomed&&!zoomed.columns&&FeatureOn("xmvsf_version4"))
                 xmvsf_home::frame_pane::Float(shown,port.ShownWidth(),Video::kHeight);
             if(trainingMenu.Active()){
                 const int w=zoomed.columns?zoomed.width:port.ShownWidth();
