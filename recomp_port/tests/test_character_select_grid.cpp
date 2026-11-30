@@ -248,6 +248,14 @@ int main() {
     request(0x40u, 0x20u);
     assert(AllowNativeSelectionSound(sound.data()));
     assert(!AllowNativeSelectionSound(nullptr));
+    // Captured transport, not the FF2648 ring envelope.
+    const std::array<std::uint8_t,16> sprite{{0x05,0xdb,0,0,0,0x10,0,0x16,0,0,0,0,0,0,0,0}};
+    const std::array<std::uint8_t,16> confirm{{0,0x82,0,0,0,0x10,0,0x10,0,0,0,0,0,0,0,0}};
+    const std::array<std::uint8_t,16> name{{0,0xa2,0,0,0,0x10,0,0x10,0,0,0,0,0,0,0,0}};
+    assert(IsSelectionSpriteTransfer(sprite.data()));
+    assert(!IsSelectionSpriteTransfer(confirm.data()));
+    assert(!IsSelectionSpriteTransfer(name.data()));
+
 
     // 87.509: reproduce frame 648 first confirmation: A7 voice and
     // 82 confirmation SFX already enqueued, but the automatic 1-slot
