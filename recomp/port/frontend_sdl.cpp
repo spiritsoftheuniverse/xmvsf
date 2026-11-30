@@ -1256,8 +1256,9 @@ int RunWindowed(Port &port) {
                     versusSelectReady[p]=false;
                     continue;
                 }
-                constexpr uint16_t selectMask=kSticks|kAllButtons;
-                uint16_t ui=pads[p]&(kSticks|kKick1|kKick2);
+                constexpr uint16_t directions=kLeft|kRight|kUp|kDown;
+                constexpr uint16_t selectMask=directions|kPunch1|kPunch2|kPunch3|kKick1|kKick2|kKick3;
+                uint16_t ui=pads[p]&(directions|kKick1|kKick2);
                 if(auto* gp=owners.Gamepad(p)){
                     const int x=SDL_GetGamepadAxis(gp,SDL_GAMEPAD_AXIS_LEFTX);
                     const int y=SDL_GetGamepadAxis(gp,SDL_GAMEPAD_AXIS_LEFTY);
