@@ -54,7 +54,7 @@ def main():
         "std::fflush(hooks_)", "F10 M68K CAPTURE START",
     ):
         assert token in header, f"missing native F10 observation: {token}"
-    assert 'ev.key.scancode == SDL_SCANCODE_F10' in front
+    assert 'ev.key.scancode == SDL_SCANCODE_F9' in front
     assert "xmvsf_f10_" not in header, "timestamped F10 folders must not be created"
     assert "650000" not in header, "unbounded raw OAM legacy cap must not return"
     assert "const bool panel =" not in header, "per-frame panel write spam must not return"
@@ -66,9 +66,9 @@ def main():
         "OAM bank must be declared outside sampled frame scope"
     )
     assert 'auto &f10 = xmvsf_f10::Capture::Get();' in front
-    assert 'f10.Toggle(*port.machine,' in front
+    assert 'f10.Start(*port.machine,' in front
     assert 'xmvsf_f10::Capture::Get().Stop("frontend shutdown")' in front
-    assert front.index("ev.key.scancode == SDL_SCANCODE_F10") < front.index("if (touch.Event(ev))")
+    assert front.index("ev.key.scancode == SDL_SCANCODE_F9") < front.index("if (touch.Event(ev))")
     assert 'void (*objectWriteProbe)(const Machine &, int bank, uint32_t busAddress)' in machine
     assert 'if (objectWriteProbe) objectWriteProbe(*this, bank, address);' in machine
     assert 'selectionRamWriteProbe' in machine
