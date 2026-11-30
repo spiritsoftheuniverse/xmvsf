@@ -225,6 +225,12 @@ def main():
     assert "g_gridBeforeFrame[1] = g_layout.index[1];" in chooser
     assert "g_gridBeforeFrame[0] != g_layout.index[0]" in chooser
     assert "g_gridBeforeFrame[1] != g_layout.index[1]" in chooser
+    assert "g_frameAudio.Observe(" in chooser
+    assert chooser.index("g_frameAudio.Observe(") < chooser.index("port::xmvsf_select::RewriteQueuedSelectionNames(")
+    assert "NativeCharacterVoice(g_committed[n][0])" in chooser
+    assert "AppendSelectionRingSound(machine.ram.data(),machine.ram.size(),code)" in chooser
+    assert "xmvsf_select::ShowCharacterGrid(4u" in frontend
+    assert "XMVSF SELECT NATIVE_PRESENTATION_HANDOFF" in frontend
     assert "QueueMissingCursorMovementSound(" in chooser
     assert "const bool p1Moved =" in chooser
     assert "const bool p2Moved =" in chooser
