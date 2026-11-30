@@ -57,7 +57,11 @@ def main() -> None:
     assert front.index("while (SDL_PollEvent(&ev))") < front.index(key)
     assert front.index(key) < front.index("if (touch.Event(ev))")
     assert front.index(key) < front.index("options.HandleEvent(")
-    assert "if (!ev.key.repeat) nativeCapture.Request();" in front
+    # F6 also records a timing marker; preserve its edge-only request.
+    f6_handler = front.split(key, 1)[1].split("continue;", 1)[0]
+    assert "if (!ev.key.repeat)" in f6_handler
+    assert "nativeCapture.Request();" in f6_handler
+    assert f6_handler.index("if (!ev.key.repeat)") < f6_handler.index("nativeCapture.Request();")
     assert "ev.key.scancode == SDL_SCANCODE_F7" in front
     assert "ev.key.mod & SDL_KMOD_SHIFT" in front
     assert "nativeCapture.SaveMenu(presenter.Renderer(), \"home\"" in front
