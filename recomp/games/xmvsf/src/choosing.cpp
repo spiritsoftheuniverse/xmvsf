@@ -11,6 +11,7 @@
 #include "../../../port/xmvsf_replay.h"
 #include "../../../port/xmvsf_m68k_capture.h" // native accept-hook event, not inferred selection
 #include "../../../port/xmvsf_character_select_layout.h" // fixed 18-slot visual/ROM map
+#include "../../../port/xmvsf_selection_palette.h"
 #include "../../../port/xmvsf_character_select_rewrite.h" // in-frame native bus selection writes
 #include <array>
 #include <cstdio>
@@ -30,6 +31,9 @@ namespace {
     uint8_t g_accepted[2] = {0, 0}; // real FF5183 / FF51A3 native accepted counts
     uint16_t g_committed[2][2] = {{0xFFFFu, 0xFFFFu}, {0xFFFFu, 0xFFFFu}};
     bool g_commitPending = false; // one native match handoff, not every arcade round
+    unsigned g_paletteHeld[2]{};
+    uint16_t g_paletteTeam[2][2]={{0xffffu,0xffffu},{0xffffu,0xffffu}};
+    unsigned g_palettePick[2][2]{};
 
     // 87.519: NO extra per-player/pick voice queue and NO direct QSound
     // injection. The game's own FF2648 sound queue is rewritten at the
@@ -358,6 +362,8 @@ void ChoosingLayoutBeforeCpu(Machine &machine) {
         for (unsigned n = 0u; n < 2u; ++n) {
             g_aHeld[n] = g_bHeld[n] = g_confirmQueued[n] = false;
             g_earlySecond[n] = 0xFFFFu;
+            g_paletteHeld[n]=0;
+            g_paletteTeam[n][0]=g_paletteTeam[n][1]=0xffffu;
         }
         g_layoutRunning = true;
     }
@@ -429,6 +435,7 @@ void ChoosingLayoutBeforeCpu(Machine &machine) {
             g_aHeld[n] = g_bHeld[n] = g_confirmQueued[n] = false;
             g_earlySecond[n] = 0xFFFFu;
             g_layout.Advance(n,0u,false);
+            g_paletteHeld[n]=0;
             continue;
         }
         const uint16_t physical = machine.players[n];
@@ -504,6 +511,16 @@ void ChoosingLayoutBeforeCpu(Machine &machine) {
         // the held first-pick button. Moving, B, or changing ID cancels.
         const unsigned readyPhase=Ram8(record), readyCount=Ram8(record+3u);
         const auto target=IntendedNativeId(static_cast<unsigned>(n));
+        // Default Xbox X=LP, Y=MP. X cycles down, Y cycles up.
+        // Consume the edges after the authoritative cursor move and after
+        // the Training P1->P2 routing; never cycle the unjoined side.
+        const unsigned paletteKeys=physical&(kPunch1|kPunch2);
+        const unsigned paletteEdge=paletteKeys&~g_paletteHeld[n];
+        g_paletteHeld[n]=paletteKeys;
+        if(selecting&&!RunningAhead()&&!b&&!a&&paletteEdge!=0u&&
+           paletteEdge!=(kPunch1|kPunch2))
+            port::xmvsf_select_palette::Current().Cycle(n,target,
+                paletteEdge&kPunch1?1:-1);
         const bool duplicate=readyCount==1u &&
             port::xmvsf_select::SameTeamCharacter(g_committed[n][0],target);
         if(b||readyCount!=1u||readyPhase<2u||readyPhase>3u||
@@ -696,9 +713,50 @@ void ApplyCustomTeamPicksBeforeMatch() {
         for (unsigned pick = 0; pick < 2u; ++pick) {
             SetRam16(kPicks + static_cast<uint32_t>(n * 4u + pick * 2u),
                      g_committed[n][pick]);
+            g_paletteTeam[n][pick]=g_committed[n][pick];
+            g_palettePick[n][pick]=port::xmvsf_select_palette::Current().Selected(n,g_committed[n][pick]);
         }
     }
     g_commitPending = false;
+}
+
+// Apply only a verified native palette row, retaining the high brightness
+// nibble. Never overwrite transient hit/super color transformations.
+// The native per-character palette pointer follows the fighter on tags.
+void ApplySelectionPalettes(Machine& machine) {
+    using namespace xmvsf;
+    auto& catalog=port::xmvsf_select_palette::Current();
+    if(!machine.video.hudShock||!catalog.loaded||Ram16(kGameStep)!=8u||
+       Ram8(kFight)<6u||Ram8(kFight)>10u)return;
+    for(unsigned side=0;side<2;++side)for(unsigned slot=0;slot<2;++slot){
+        const unsigned record=Player(side)+slot*kPartners;
+        if(!Ram8(record))continue;
+        const unsigned id=Ram16(record+kCharacter);
+        unsigned selected=9;
+        for(unsigned pick=0;pick<2;++pick)
+            if(g_paletteTeam[side][pick]==id)selected=g_palettePick[side][pick];
+        const auto* wanted=catalog.Get(id,selected);
+        const auto* p=catalog.Get(id,0);const auto* k=catalog.Get(id,1);
+        if(!wanted||!p||!k)continue;
+        const unsigned base=Ram32(record+kPalette);
+        if(base<kPaletteBuffer+0x0cu*0x20u||
+           base>kPaletteBuffer+0x15u*0x20u||
+           (base-kPaletteBuffer)%0x60u)continue;
+        for(unsigned row=0;row<3;++row){
+            bool nativeP=true,nativeK=true;
+            for(unsigned pen=1;pen<15;++pen){
+                const unsigned at=row*16+pen;
+                const unsigned v=Ram16(base+at*2)&0xfffu;
+                nativeP&=v==p->pens[at];nativeK&=v==k->pens[at];
+            }
+            if(!nativeP&&!nativeK)continue;
+            for(unsigned pen=1;pen<15;++pen){
+                const unsigned at=row*16+pen,addr=base+at*2;
+                const uint16_t v=Ram16(addr);
+                SetRam16(addr,uint16_t((v&0xf000u)|wanted->pens[at]));
+            }
+        }
+    }
 }
 
 void RegisterChoosing() {
