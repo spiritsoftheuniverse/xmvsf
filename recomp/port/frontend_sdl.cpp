@@ -463,7 +463,8 @@ int RunWindowed(Port &port) {
     const XM8733::BarArt stunBase{reinterpret_cast<const unsigned char*>(stunArt.pixels.data()),
         stunArt.width,stunArt.height,stunArt.width*4};
     xmvsf_combat::Hud combatHud;
-    combatHud.Configure(homeEnabled);
+    combatHud.Configure(homeEnabled && !(std::getenv("XMVSF_COMBAT_HUD") &&
+        std::strcmp(std::getenv("XMVSF_COMBAT_HUD"),"0")==0));
     xmvsf_stun::Meter stunBar;
     stunBar.Configure(port.roms.program,stunBase,stunEnabled,
                       std::getenv("XMVSF_STUN_TRACE")!=nullptr);
@@ -1694,7 +1695,7 @@ int RunWindowed(Port &port) {
         }
         if (!drawn && !framePane && !trainingMenu.Active() && !(trainingLive()&&FeatureOn("xmvsf_training_display")) && port.gpuWanted &&
             !(stunBar.Active() && port.ShownWidth()==384) &&
-            !combatHud.Active() &&
+            !(combatHud.Ready() && step>=5u && step<=8u) &&
             presenter.UsesGpu() && !presenter.Shaded() &&
             !turned && !port.FramedColumns()) {
             if (port.gpuPicture.Device() != presenter.Device()) {
