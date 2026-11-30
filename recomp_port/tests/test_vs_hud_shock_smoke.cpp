@@ -53,7 +53,17 @@ int main() {
     assert(ReplacedHudSource(8, 7, 2, 0x159B5, 144, 20, 1, 1));
     assert(ReplacedHudSource(8, 0, 1, 87808, 176, 20, 2, 2));
     assert(ReplacedHudSource(8, 7, 10, 0x3f6d0, 100, 6, 2, 2));
-    assert(!ReplacedHudSource(8, 7, 3, 0x15BA9, 176, 0, 1, 1));
+    // The replay now proves this exact object is the original KO plate.
+    assert(ReplacedHudSource(8, 7, 3, 0x15BA9, 176, 0, 1, 1));
+    assert(!ReplacedHudSource(8, 7, 3, 0x15BA9, 176, 1, 1, 1));
+    assert(ReplacedHudSource(8, 7, 3, 0x15b60, 184, 12, 1, 1));
+    assert(ReplacedHudSource(8, 7, 2, 0x15c1a, -2, 8, 1, 2));
+    assert(ReplacedHudSource(8, 7, 15, 0x15bd3, 370, 8, 1, 2));
+    assert(ReplacedHudSource(8, 7, 4, 0x15c37, 276, 16, 4, 1));
+    assert(ReplacedHudSource(8, 7, 0, 0x1564a, 48, 0, 5, 1));
+    assert(ReplacedHudSource(8, 7, 4, 0x15d4a, 336, 20, 1, 1));
+    assert(!ReplacedHudSource(8, 7, 4, 0x15c37, 276, 17, 4, 1));
+    assert(!ReplacedHudSource(8, 7, 2, 0x1c60a, 16, 20, 4, 3));
     assert(!ReplacedHudSource(8, 7, 2, 0x20000, 144, 20, 4, 5));
     assert(!ReplacedHudSource(8, 7, 10, 0x3f6d0, 100, 7, 2, 2));
     assert(!ReplacedHudSource(0, 7, 2, 0x159B5, 144, 20, 1, 1));
