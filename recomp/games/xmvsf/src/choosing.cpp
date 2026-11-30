@@ -413,6 +413,14 @@ void ChoosingLayoutBeforeCpu(Machine &machine) {
                 std::fprintf(stderr,"XMVSF SELECT INSTANT_SECOND_READY P%d frame=%llu\n",
                     n+1,static_cast<unsigned long long>(machine.frame));
         }
+        // The unjoined side belongs to native Start/join, not the grid.
+        // Do not consume its inputs or allow a phase-zero preview to move.
+        if (!(Ram8(kPlayersIn) & (1u << n)) || phase == 0u) {
+            g_aHeld[n] = g_bHeld[n] = g_confirmQueued[n] = false;
+            g_earlySecond[n] = 0xFFFFu;
+            g_layout.Advance(n,0u,false);
+            continue;
+        }
         const uint16_t physical = machine.players[n];
         const bool a = (physical & kKick1) != 0u;
         const bool b = (physical & kKick2) != 0u;
@@ -434,6 +442,14 @@ void ChoosingLayoutBeforeCpu(Machine &machine) {
                 std::fprintf(stderr,
                     "XMVSF 87.524 A_RECOVER P%u count=%u phase=%u->%u\\n",
                     n + 1u, count, phase, restored);
+        }
+        // The custom character grid has no native mode/speed rows. Outside
+        // Training, give each completed side the same default confirmation
+        // pulses as Training's P1 tail, without transferring controller ownership.
+        // Only AFTER two real accepted characters; never auto-pick a fighter.
+        if (!session::InSession() && count == 2u && phase >= 4u && phase <= 6u) {
+            machine.players[n] &= static_cast<uint16_t>(~(kPunch1|kPunch2|kPunch3|kKick1|kKick2|kKick3));
+            if (!b && (aEdge || (machine.frame % 12u == 4u))) machine.players[n] |= kPunch1;
         }
         // Character selection is explicitly A/B, not all six attacks.
         // The custom grid is the sole character-navigation owner. The
@@ -576,7 +592,8 @@ void ChoosingLayoutAfterFrame(Machine &machine) {
         // animation) must reach 03 before the next A can be accepted.
         // Write AFTER the ROM's original navigation, not only before it.
         // Do not overwrite native mode/speed (steps 4+) or completed picks.
-        if (accepted < 2u && Ram8(record) <= 3u) {
+        if (accepted < 2u && Ram8(record) <= 3u && Ram8(record) != 0u &&
+            (Ram8(kPlayersIn) & (1u << n))) {
             const unsigned preview = static_cast<unsigned>(g_layout.index[n]);
             SetRam16(record + kCursor, port::xmvsf_select::kSlots[preview].rom);
         }
