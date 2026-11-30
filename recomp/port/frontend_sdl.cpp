@@ -1688,10 +1688,10 @@ int RunWindowed(Port &port) {
             // width and 224 rows. F12 continues to use Port::Screenshot().
             std::vector<uint32_t> nativeGamePixels;
             port.Shown(nativeGamePixels);
-            if (port.machine->StunDepth())
+            if (!combatHud.HasStunArt() && port.machine->StunDepth())
                 stunBar.Paint(nativeGamePixels.data(),nativeGamePixels.size(),port.ShownWidth(),
                               Video::kHeight,stunShockStep(),port.machine->StunDepth());
-            combatHud.Paint(nativeGamePixels.data(),nativeGamePixels.size(),port.ShownWidth(),Video::kHeight,stunShockStep(),port.machine->video);
+            combatHud.Paint(nativeGamePixels.data(),nativeGamePixels.size(),port.ShownWidth(),Video::kHeight,stunShockStep(),port.machine->video,stunBar);
             const bool f6Saved = nativeCapture.SavePixels("gameplay", nativeGamePixels.data(),
                                      port.ShownWidth(), Video::kHeight);
             // 87.488: pair this exact F6 gameplay PNG with a read-only
@@ -1878,7 +1878,7 @@ int RunWindowed(Port &port) {
             presenter.Show(upright.data(), Video::kHeight, port.ShownWidth(), where, nullptr);
         } else if (!drawn) {
             const bool isZoomed = port.Windowed(shown, zoomed);
-            if (!zoomed.columns && port.machine->StunDepth()) {
+            if (!combatHud.HasStunArt() && !zoomed.columns && port.machine->StunDepth()) {
                 if (!isZoomed)
                     stunBar.Paint(shown.data(),shown.size(),port.ShownWidth(),Video::kHeight,stunShockStep(),port.machine->StunDepth());
                 else if (zoomed.panel && port.ShownWidth()==384 && shown.size()>=2*xmvsf_stun::kPixels)
@@ -1886,9 +1886,9 @@ int RunWindowed(Port &port) {
                                   port.ShownWidth(),Video::kHeight,stunShockStep(),port.machine->StunDepth());
             }
             if(!zoomed.columns){
-                if(!isZoomed)combatHud.Paint(shown.data(),shown.size(),port.ShownWidth(),Video::kHeight,stunShockStep(),port.machine->video);
+                if(!isZoomed)combatHud.Paint(shown.data(),shown.size(),port.ShownWidth(),Video::kHeight,stunShockStep(),port.machine->video,stunBar);
                 else if(zoomed.panel&&port.ShownWidth()==384&&shown.size()>=2*xmvsf_stun::kPixels)
-                    combatHud.Paint(shown.data()+xmvsf_stun::kPixels,shown.size()-xmvsf_stun::kPixels,384,Video::kHeight,stunShockStep(),port.machine->video);
+                    combatHud.Paint(shown.data()+xmvsf_stun::kPixels,shown.size()-xmvsf_stun::kPixels,384,Video::kHeight,stunShockStep(),port.machine->video,stunBar);
             }
             // Frame data belongs exclusively to the external side pane;
             // do not rasterize the old floating S:xxF text in combat.
