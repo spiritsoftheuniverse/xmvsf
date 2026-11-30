@@ -1545,7 +1545,7 @@ int RunWindowed(Port &port) {
         // Capture the primary raster pass even on the transition into combat.
         // Do not rely on F9 or recalculate object bounds after the frame.
         const bool stunVisible=stunEnabled && !FeatureOn("xmvsf_hide_stun");
-        if (port.machine) port.machine->captureStunDepth=stunVisible;
+        if (port.machine) port.machine->captureStunDepth=stunVisible || combatHud.Ready();
         // Optional one-shot automatic diagnostic: begin before the next
         // native selection tick. Never use a keyboard event to arm it.
         if(autoSelectReplay&&!autoSelectStarted&&homeEnabled&&port.machine&&
@@ -1691,7 +1691,7 @@ int RunWindowed(Port &port) {
             if (!combatHud.HasStunArt() && port.machine->StunDepth())
                 stunBar.Paint(nativeGamePixels.data(),nativeGamePixels.size(),port.ShownWidth(),
                               Video::kHeight,stunShockStep(),port.machine->StunDepth());
-            combatHud.Paint(nativeGamePixels.data(),nativeGamePixels.size(),port.ShownWidth(),Video::kHeight,stunShockStep(),port.machine->video,stunBar);
+            combatHud.Paint(nativeGamePixels.data(),nativeGamePixels.size(),port.ShownWidth(),Video::kHeight,stunShockStep(),port.machine->video,stunBar,port.machine->CombatHudDepth());
             const bool f6Saved = nativeCapture.SavePixels("gameplay", nativeGamePixels.data(),
                                      port.ShownWidth(), Video::kHeight);
             // 87.488: pair this exact F6 gameplay PNG with a read-only
@@ -1886,9 +1886,9 @@ int RunWindowed(Port &port) {
                                   port.ShownWidth(),Video::kHeight,stunShockStep(),port.machine->StunDepth());
             }
             if(!zoomed.columns){
-                if(!isZoomed)combatHud.Paint(shown.data(),shown.size(),port.ShownWidth(),Video::kHeight,stunShockStep(),port.machine->video,stunBar);
+                if(!isZoomed)combatHud.Paint(shown.data(),shown.size(),port.ShownWidth(),Video::kHeight,stunShockStep(),port.machine->video,stunBar,port.machine->CombatHudDepth());
                 else if(zoomed.panel&&port.ShownWidth()==384&&shown.size()>=2*xmvsf_stun::kPixels)
-                    combatHud.Paint(shown.data()+xmvsf_stun::kPixels,shown.size()-xmvsf_stun::kPixels,384,Video::kHeight,stunShockStep(),port.machine->video,stunBar);
+                    combatHud.Paint(shown.data()+xmvsf_stun::kPixels,shown.size()-xmvsf_stun::kPixels,384,Video::kHeight,stunShockStep(),port.machine->video,stunBar,port.machine->CombatHudDepth());
             }
             // Frame data belongs exclusively to the external side pane;
             // do not rasterize the old floating S:xxF text in combat.
