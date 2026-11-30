@@ -349,22 +349,18 @@ void Video::PaintRecoverySparkles(uint32_t *dst, const int (&centers)[2][2][2]) 
 // The palette in video RAM is up to six pages of 512 colours (objects, scroll 1-3, two for stars);
 // the control register says which pages are there. A colour is 4 bits each of brightness, red, green, blue.
 void Video::CopyPalette() {
-    const uint32_t base = (static_cast<uint32_t>(m_src.cpsA[kPaletteBase]) * 256) & ~0x3FFu & 0x3FFFF;
-    const uint16_t control = m_src.cpsB[m_src.board.paletteControl / 2];
-    uint32_t at = base;
-    for (int page = 0; page < 6; page++) {
-        if (control & (1u << page)) {
-            for (int n = 0; n < 0x200; n++) {
-                const uint16_t colour = Word(&m_src.videoRam[at & 0x3FFFF]);
-                at += 2;
-                const unsigned bright = 0x0F + ((colour >> 12) << 1);
-                const unsigned r = ((colour >> 8) & 0x0F) * 0x11 * bright / 0x2D;
-                const unsigned g = ((colour >> 4) & 0x0F) * 0x11 * bright / 0x2D;
-                const unsigned b = (colour & 0x0F) * 0x11 * bright / 0x2D;
-                m_palette[0x200 * page + n] = r | (g << 8) | (b << 16);
-            }
-        } else if (at != base) {
-            at += 0x400; // (a page left out after the first still takes its room)
+    // DecodePalette uses the same upload (including game-owned color
+    // selection) as the native record renderer. Preserve CPS2 brightness.
+    const auto upload=DecodePalette();
+    for(int page=0;page<6;++page){
+        if(!(upload.pages&(1u<<page)))continue;
+        for(int n=0;n<0x200;++n){
+            const uint16_t colour=upload.colours[page][n];
+            const unsigned bright=0x0f+((colour>>12)<<1);
+            const unsigned r=((colour>>8)&15)*17*bright/45;
+            const unsigned g=((colour>>4)&15)*17*bright/45;
+            const unsigned b=(colour&15)*17*bright/45;
+            m_palette[0x200*page+n]=r|(g<<8)|(b<<16);
         }
     }
 }
