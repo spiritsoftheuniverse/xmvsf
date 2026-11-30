@@ -103,12 +103,13 @@ inline bool ReplacedHudSource(int phase,unsigned priority,unsigned palette,
         in(0x15bb0u,0x15c18u) &&
         ((palette==12u && (x==-18 || x==-2 || x==14)) ||
          (palette==15u && (x==386 || x==370 || x==354)))) return true;
-    // Character names: 16px high ROM text blocks anchored to the
-    // exact point/reserve text baselines, not arbitrary upper-screen tiles.
-    if (down==1u && across>=2u && across<=9u && palette==4u &&
-        in(0x15c1cu,0x15d48u) &&
-        ((y==16 && (x==26 || x+int(across)*16==340)) ||
-         (y==30 && (x==16 || x+int(across)*16==352)))) return true;
+    // Character names: the dedicated native name atlas, not a list of
+    // observed character-specific widths or right-alignment endpoints.
+    // Names may be one tile, split blocks, or have different padding.
+    // Retain the HUD text rows and atlas identity; never filter a generic
+    // combat sprite merely because it overlaps those screen coordinates.
+    if (down==1u && across<=9u && (palette==2u || palette==4u) &&
+        in(0x15c1cu,0x15d48u) && (y==16 || y==30)) return true;
     // Training top labels and the two bottom edge-of-portrait blank tiles.
     if (palette==0u && y==0 && across==5u && down==1u &&
         tile==0x1564au && (x==48 || x==240)) return true;
