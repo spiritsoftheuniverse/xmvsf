@@ -263,6 +263,16 @@ int RunWindowed(Port &port) {
     }
     // Use the saved frame-pane preference before creating the window.
     constexpr float framePaneRatio=240.f/540.f;
+    // Normal XMVSF II always owns the authored HUD. Never silently fall
+    // back to shocking the ROM's old HUD when an asset fails validation.
+    xmvsf_combat::Hud combatHud;
+    if(homeEnabled && !combatHud.Configure(true)){
+        std::fprintf(stderr,"XMVSF COMBAT_HUD FATAL: authored HUD initialization failed; native fallback forbidden.\n");
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,"XMVSF II",
+            "The authored combat HUD could not load. Check recomp-runtime.log for the asset dimensions and paths. The native HUD fallback is disabled.",nullptr);
+        SDL_Quit();
+        return 1;
+    }
     const int scale = port.opt.scale > 0 ? port.opt.scale : WindowSize();
     // (the window's name: game.cfg's "title" where a game has one, else its name)
 #ifdef GAME_TITLE
@@ -478,13 +488,11 @@ int RunWindowed(Port &port) {
     const auto stunArt = stunEnabled ? xmvsf_home::LoadPng("stunbar_base.png") : xmvsf_home::Image{};
     const XM8733::BarArt stunBase{reinterpret_cast<const unsigned char*>(stunArt.pixels.data()),
         stunArt.width,stunArt.height,stunArt.width*4};
-    xmvsf_combat::Hud combatHud;
     // Local Versus has independent selector ownership after hidden native boot.
     bool localVersus=false;
     uint16_t versusSelectLatch[2]={0,0};
     bool versusSelectReady[2]={false,false};
-    combatHud.Configure(homeEnabled && !(std::getenv("XMVSF_COMBAT_HUD") &&
-        std::strcmp(std::getenv("XMVSF_COMBAT_HUD"),"0")==0));
+
     xmvsf_stun::Meter stunBar;
     stunBar.Configure(port.roms.program,stunBase,stunEnabled,
                       std::getenv("XMVSF_STUN_TRACE")!=nullptr);
@@ -499,7 +507,7 @@ int RunWindowed(Port &port) {
     std::uint64_t versusSeen = 0;
     // The request filter is XMVSF-only and music-only: native SFX remain.
     port.machine->soundtrack.suppressXmvsfVsMusic = homeEnabled;
-    port.machine->video.hudShock = homeEnabled;
+    port.machine->video.hudShock = combatHud.Ready(); // timing/first-source clock only
     port.machine->video.customCombatHud = combatHud.Ready();
     xmvsf_home::TexturedMenu homeTextures(home);
     xmvsf_home::StagePicker stagePicker; // XMVSF_RECOMP_STAGES_87_455
@@ -1558,7 +1566,11 @@ int RunWindowed(Port &port) {
         // Capture the primary raster pass even on the transition into combat.
         // Do not rely on F9 or recalculate object bounds after the frame.
         const bool stunVisible=stunEnabled && !FeatureOn("xmvsf_hide_stun");
-        if (port.machine) port.machine->captureStunDepth=stunVisible || combatHud.Ready();
+        if (port.machine) {
+            port.machine->video.hudShock= combatHud.Ready();
+            port.machine->video.customCombatHud= combatHud.Ready();
+            port.machine->captureStunDepth=stunVisible || combatHud.Ready();
+        }
         // Optional one-shot automatic diagnostic: begin before the next
         // native selection tick. Never use a keyboard event to arm it.
         if(autoSelectReplay&&!autoSelectStarted&&homeEnabled&&port.machine&&
@@ -1849,7 +1861,7 @@ int RunWindowed(Port &port) {
         }
         if (!drawn && !framePane && !trainingMenu.Active() && port.gpuWanted &&
             !(stunBar.Active() && port.ShownWidth()==384) &&
-            !(combatHud.Ready() && step>=5u && step<=8u) &&
+            !(combatHud.Ready() && (combatHud.Active() || (step>=5u && step<=8u))) &&
             presenter.UsesGpu() && !presenter.Shaded() &&
             !turned && !port.FramedColumns()) {
             if (port.gpuPicture.Device() != presenter.Device()) {
