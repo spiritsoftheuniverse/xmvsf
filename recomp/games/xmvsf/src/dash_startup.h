@@ -54,8 +54,15 @@ struct Controller {
                 // native positive countdown rule, irrespective of facing.
                 // Air dash retains the original entry-only shortening.
                 const unsigned timer=w(r,p+0x3e);
+                // Reverse dash may preload negative velocity on its entry
+                // frame. Remove that first hold only if X has not moved;
+                // subsequent moving animation retains native timing.
+                const bool stationary=x==a.x;
                 const bool waiting=a.tracking&&
-                    ((ground(mode)&&vx==0u)||(air(mode)&&entry));
+                    ((ground(mode)&&stationary&&(vx==0u||entry))||(air(mode)&&entry));
+                if(entry&&std::getenv("XMVSF_DASH_TRACE"))
+                    std::fprintf(stderr,"XMVSF DASH ENTRY frame=%u side=%u id=%02X mode=%02X action=%04X eligible=%u stationary=%u timer=%u facing=%u vx=%08X\n",
+                        f,side+1,id,mode,w(r,p+0x60),unsigned(a.tracking),unsigned(stationary),timer,b(r,p+0x4b)&1u,vx);
                 if(waiting&&timerMayAdvance(timer)){
                     sw(r,p+0x3e,1u);
                     if(std::getenv("XMVSF_DASH_TRACE"))
