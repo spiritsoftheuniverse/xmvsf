@@ -332,10 +332,11 @@ void Raster::DrawObjects(int rasterLine, const Layers &layers, const PictureOpti
         // No per-16px fragment or display-coordinate tile filtering.
         const bool wallSource = xmvsf_sources::IsWallBlock({
             t.entry, t.entryTile, t.attributes, t.level, across, down});
+        const bool scenerySource = stun_depth::Scenery(t.level,t.entryTile,t.attributes & 0x1Fu,wallSource);
         const bool hudSource = options.hudShock && !wallSource &&
             XM87392::objectForPhase(nativeHudPhase, t.level,
                 t.attributes & 0x1Fu, t.entryTile, sourceX, sourceY,
-                across, down, false, false);
+                across, down, false, scenerySource);
         if (hudSource && XM87392::verifiedTransitionHud(t.level,
                 t.attributes & 0x1Fu, t.entryTile, sourceX, sourceY,
                 across, down)) {
@@ -370,7 +371,9 @@ void Raster::DrawObjects(int rasterLine, const Layers &layers, const PictureOpti
                     continue;
                 if (shown) {
                     pens[px] = static_cast<uint16_t>(t.colour + pen);
-                    if (stunOcclusion) stunOcclusion[px]=stun_depth::Object(t.level,options.customCombatHud);
+                    if (stunOcclusion) stunOcclusion[px]=options.customCombatHud
+                        ? stun_depth::ActorObject(t.level,t.attributes & 0x1Fu,scenerySource)
+                        : stun_depth::Object(t.level);
                     // 87.492: report only an OAM pixel that actually
                     // survived alpha, priority, native HUD concealment.
                     // OAM entry identity survives 16px tile expansion.
