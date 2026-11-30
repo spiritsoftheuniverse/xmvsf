@@ -86,7 +86,7 @@ def main():
     assert "const bool liveHp = hudSource && level == 7u" in video
     assert "HudObjectPhase(" in video
     assert "hudShockGameStep" in video
-    assert "static_cast<unsigned>(down), false, false);" in video
+    assert "xmvsf_vs::ReplacedHudSource(" in video
     assert "(attr & 0x1Fu) >= 0x1Au);" not in video
     assert "if (shown && shockTile &&" in video
     assert "if (hudInk && shockTile) hudInk[px] = 1;" in video
@@ -106,7 +106,7 @@ def main():
     assert "const bool liveHp = hudSource && t.level == 7u" in native
     assert "HudObjectPhase(" in native
     assert "options.hudShockGameStep" in native
-    assert "across, down, false, false);" in native
+    assert "xmvsf_vs::ReplacedHudSource(" in native
     assert "(t.attributes & 0x1Fu) >= 0x1Au);" not in native
     assert "if (shown && shockTile &&" in native
     assert "uint8_t *hudInk = nullptr" in native_h
