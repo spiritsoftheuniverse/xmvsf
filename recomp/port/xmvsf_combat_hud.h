@@ -192,7 +192,8 @@ public:
         }
     }
     bool Paint(uint32_t* dst,size_t count,unsigned width,unsigned height,unsigned step){
-        if(!active_||!dst||width!=W||height!=H||count<W*H||!step)return false;
+        if(!active_||!dst||width<W||height!=H||count<size_t(width)*height||!step)return false;
+        const unsigned inset=(width-W)/2;
         std::fill(overlay_.begin(),overlay_.end(),0u);
         for(unsigned side=0;side<2;++side)tagBars(side,teams_[side]);
         timer();
@@ -214,7 +215,7 @@ public:
                 const uint32_t glow=XM87392::shineRGB(rgb,x,y,step);
                 c=(c&0xff000000u)|((glow&255u)<<16)|(glow&0xff00u)|((glow>>16)&255u);
             }
-            xmvsf_home::Blend(dst[n],c);
+            xmvsf_home::Blend(dst[size_t(y)*width+inset+unsigned(x)],c);
         }
         return true;
     }
