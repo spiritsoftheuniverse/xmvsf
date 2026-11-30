@@ -72,7 +72,17 @@ namespace {
         g_earlySecond[n] = 0xFFFFu;
         const uint32_t record = kChoosing + static_cast<uint32_t>(n) * kChoosingSize;
         const unsigned count = Ram8(record + 3u);
-        if (count > 2u || Ram8(record) > 4u) return;
+        const unsigned phase = Ram8(record);
+        // Local two-player selection remains editable while the opposing
+        // team is incomplete, even if this side has finished the hidden
+        // native mode/speed tail (phase 05..07). Never reopen a match
+        // handoff after both sides are committed, or Training's P1 owner.
+        const uint32_t other = kChoosing + (1u - n) * kChoosingSize;
+        const bool waitingForOpponent = !session::InSession() &&
+            (Ram8(kPlayersIn) & 3u) == 3u && count == 2u &&
+            phase >= 5u && phase <= kChoosingDone &&
+            Ram8(other + 3u) < 2u;
+        if (count > 2u || (phase > 4u && !waitingForOpponent)) return;
         // B must cancel a pending A even if the ROM hasn't yet committed
         // the first pick. Otherwise the old permission can remain latched.
         if (count == 0u) {
@@ -461,6 +471,16 @@ void ChoosingLayoutBeforeCpu(Machine &machine) {
                   kKick1 | kKick2 | kKick3));
         }
         if (bEdge && phase <= 4u) {
+            CancelTeamPick(static_cast<unsigned>(n));
+        } else if (bEdge && !session::InSession() && count == 2u &&
+                   phase >= 5u && phase <= kChoosingDone &&
+                   (Ram8(kPlayersIn) & 3u) == 3u &&
+                   Ram8(kChoosing + static_cast<uint32_t>(1 - n) * kChoosingSize + 3u) < 2u) {
+            // The early finisher's B is a selection action, not a
+            // native mode/speed or combat button. Undo pick two and
+            // restore the same native phase/progress pair as ordinary B.
+            machine.players[n] &= static_cast<uint16_t>(
+                ~(kPunch1 | kPunch2 | kPunch3 | kKick1 | kKick2 | kKick3));
             CancelTeamPick(static_cast<unsigned>(n));
         }
         const bool selecting = Ram8(record) <= 3u && Ram8(record + 3u) < 2u;
