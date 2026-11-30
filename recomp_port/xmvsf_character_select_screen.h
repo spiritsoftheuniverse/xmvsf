@@ -6,6 +6,8 @@
 #include "xmvsf_home.h"
 #include "xmvsf_character_select_backdrop.h"
 #include "xmvsf_character_select_layout.h"
+#include "xmvsf_selection_palette.h"
+#include <cmath>
 #include <algorithm>
 #include <array>
 #include <cstdio>
@@ -17,7 +19,9 @@ namespace port::xmvsf_home {
 class CharacterSelectScreen {
     CharacterSelectBackdrop background_;
     CharacterSelectPortraitBackdrop portraitVideo_{"menu/characterselect/portraitbackground.fdb"};
-    Image characters_, grid_, p1Cursor_, p2Cursor_, maskL_, maskR_, stageBrace_;
+    Image characters_, grid_, p1Cursor_, p2Cursor_, maskL_, maskR_, stageBrace_, controls_;
+    bool controlsShown_[2]{};
+    uint64_t controlsSince_[2]{}, lastControlsFrame_=0;
     std::array<Image, 18> portraits_{};
     std::array<Image, 18> stageThumbs_{};
     std::vector<std::string> stageNames_;
@@ -79,6 +83,63 @@ class CharacterSelectScreen {
         Blit(canvas_.pixels, 384, 224, source, {0,0,384,224},
              {dx,dy,384,224});
     }
+    // Original 384x224 authored overlay, no filtered scaling. Recolor
+    // only the nine swatch cells; all check/X/button/dotted ink is source art.
+    void Controls(unsigned side, unsigned id, bool selecting, uint64_t frame) {
+        if(!selecting){controlsShown_[side]=false;return;}
+        if(!NativeLayer(controls_))return;
+        if(!controlsShown_[side]){controlsShown_[side]=true;controlsSince_[side]=frame;}
+        const unsigned reveal=unsigned(std::min<uint64_t>(16,frame-controlsSince_[side]+1));
+        static constexpr unsigned bayer[16]={0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5};
+        const auto& catalog=xmvsf_select_palette::Current();
+        const unsigned selected=catalog.Selected(side,id);
+        // Pixel-space source layout: left x35..38, right x345..348;
+        // nine 4x4 swatches, y137..212, stride 9.
+        const int stripX=side?345:35;
+        const int buttonX=side?367:16;
+        const auto intensity=[frame](float offset){
+            constexpr float tau=6.28318530718f;
+            return 0.9f+0.1f*std::cos(tau*(float(frame%72u)/72.f-offset));
+        };
+        const auto shade=[](uint32_t c,float v){
+            return (c&0xff000000u)|uint32_t(float(c&255u)*v)|
+                (uint32_t(float((c>>8)&255u)*v)<<8)|
+                (uint32_t(float((c>>16)&255u)*v)<<16);
+        };
+        for(int y=130;y<224;++y)for(int x=side?341:0;x<(side?384:43);++x){
+            if(bayer[(y&3)*4+(x&3)]>=reveal)continue;
+            uint32_t c=controls_.pixels[size_t(y)*384+x];
+            if(!(c>>24))continue;
+            const int row=(y-137)/9;
+            const bool swatch=x>=stripX&&x<stripX+4&&y>=137&&row<9&&(y-137)%9<4;
+            if(swatch){
+                const auto* slot=catalog.Get(id,unsigned(row));
+                c=slot?slot->swatch:0xff303030u;
+                c=shade(c,intensity(float(row)/9.f));
+            }else{
+                // Clockwise P1, counterclockwise P2: top/right/bottom/left.
+                // Dotted paths advance from the buttons toward the strip.
+                const float dx=float(x-buttonX),dy=float(y-175);
+                const bool button=std::abs(dx)+std::abs(dy)<=13.f;
+                float phase=0.f;
+                if(button){
+                    const float angle=std::atan2(dx,-dy)/6.28318530718f;
+                    phase=side?-angle:angle;
+                }else phase=float(side?buttonX-x:x-buttonX)/24.f;
+                c=shade(c,intensity(phase));
+            }
+            Blend(canvas_.pixels[size_t(y)*384+x],c);
+        }
+        // An outline identifies the remembered slot without changing its
+        // color or adding another swatch to the authored nine.
+        if(catalog.Get(id,selected)){
+            const int sy=137+int(selected)*9;
+            for(int y=sy-1;y<=sy+4;++y)for(int x=stripX-1;x<=stripX+4;++x)
+                if((x==stripX-1||x==stripX+4||y==sy-1||y==sy+4)&&
+                   bayer[(y&3)*4+(x&3)]<reveal)
+                    Blend(canvas_.pixels[size_t(y)*384+x],0xffeeeeeeu);
+        }
+    }
     bool LoadArt() {
         if (loaded_) return valid_;
         loaded_ = true;
@@ -89,6 +150,7 @@ class CharacterSelectScreen {
         maskL_ = Layer("Portrait Mask L.png");
         maskR_ = Layer("Portrait Mask R.png");
         stageBrace_ = Layer("Stage Brace.png");
+        controls_ = Layer("controlpalette.png");
         valid_ = NativeLayer(characters_) && NativeLayer(grid_) &&
             NativeLayer(p1Cursor_) && NativeLayer(p2Cursor_) &&
             NativeLayer(maskL_) && NativeLayer(maskR_) &&
@@ -219,6 +281,12 @@ public:
                           192, 151, size, 255, 1);
             }
         }
+        // Control ink is independent of the frozen portrait/selector.
+        // A new selection or training handoff begins a fresh dither.
+        if(nativeFrames<lastControlsFrame_)controlsShown_[0]=controlsShown_[1]=false;
+        lastControlsFrame_=nativeFrames;
+        Controls(0,p1,showP1&&cursorP1,nativeFrames);
+        Controls(1,p2,showP2&&cursorP2,nativeFrames);
         return &canvas_;
     }
 };
