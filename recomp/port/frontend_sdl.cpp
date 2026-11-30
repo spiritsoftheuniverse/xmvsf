@@ -1577,7 +1577,8 @@ int RunWindowed(Port &port) {
             // (When much more than that is waiting (the game caught up after being held up, say) what waits
             // is thrown away: a click once, rather than sound that stays late for the seconds it would take
             // to play it off.)
-            if (waiting > kAudioMost) {
+            const bool droppedAudio=waiting > kAudioMost;
+            if (droppedAudio) {
                 SDL_ClearAudioStream(audio);
                 waiting = 0;
                 audioDropped++;
@@ -1591,7 +1592,9 @@ int RunWindowed(Port &port) {
                 audioLeast = 1;
             }
             soundFilter.Apply(made.data(), made.size() / 2, FeatureValue("sound_filter"), QSound::kSampleRate);
-            SDL_PutAudioStreamData(audio, made.data(), static_cast<int>(made.size() * sizeof(int16_t)));
+            const bool submitted=SDL_PutAudioStreamData(audio, made.data(), static_cast<int>(made.size() * sizeof(int16_t)));
+            xmvsf_replay::Current().PCM(port.machine->frame,made.data(),made.size(),QSound::kSampleRate,
+                unsigned(silent)|(unsigned(droppedAudio)<<1)|(unsigned(submitted)<<2));
         }
         made.clear();
         if (ran && port.soundtrackOn && port.soundtrack.Any()) {
