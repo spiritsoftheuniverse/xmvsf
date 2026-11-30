@@ -32,6 +32,13 @@ namespace {
             return false;
         }
         const uint32_t record = c.a[6] & 0xFFFFFF;
+        // Native D5 is the hypothetical damage before the no-KO, health,
+        // or other cheat clamps. Keep scoring even at the dummy's HP floor.
+        const int potentialDamage=static_cast<int16_t>(c.d[5]&0xffffu);
+        if(side==1 && session::InSession() && !RunningAhead() &&
+           Ram8(kFight)==kFighting && potentialDamage>0){
+            trainingPoints=std::min(99999999u,trainingPoints+100u*unsigned(potentialDamage));
+        }
         if ((c.d[5] & 0xFFFF) && record == Player(side)) {
             // (what comes back: the part of the bar left red, 016934, which the hit takes before this)
             session::Hit(side, c.d[5] & 0xFFFF);
@@ -44,14 +51,6 @@ namespace {
         const int16_t health = static_cast<int16_t>(Ram16(record + kHealth));
         if (session::NoKnockOut() && !(session::InSession() && FeatureOn("xmvsf_training_ko")) && static_cast<int16_t>(c.d[5] & 0xFFFF) >= health) {
             SetLow16(c.d[5], static_cast<uint32_t>(health > 1 ? health - 1 : 0));
-        }
-        // Award only real damage leaving P2's health, before any training
-        // refills/reset. This is practice scoring, not a claimed arcade score.
-        if(side==1 && session::InSession() && !RunningAhead() &&
-           Ram8(kFight)==kFighting && health>0){
-            const int damage=static_cast<int16_t>(c.d[5]&0xffffu);
-            if(damage>0)
-                trainingPoints=std::min(99999999u,trainingPoints+100u*unsigned(std::min<int>(health,damage)));
         }
         return false;
     }
