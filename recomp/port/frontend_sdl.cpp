@@ -1338,10 +1338,11 @@ int RunWindowed(Port &port) {
                 homeEnabled && graphicsInspector.Active());
         // Capture the primary raster pass even on the transition into combat.
         // Do not rely on F9 or recalculate object bounds after the frame.
-        if (port.machine) port.machine->captureStunDepth=stunEnabled;
+        const bool stunVisible=stunEnabled && !FeatureOn("xmvsf_hide_stun");
+        if (port.machine) port.machine->captureStunDepth=stunVisible;
         const bool ran = port.Tick();
         stunBar.Observe(port.machine->ram,static_cast<std::uint64_t>(port.machine->frame),
-                        stunEnabled && !cps2recomp::model::On());
+                        stunVisible && !cps2recomp::model::On());
         // 87.498: only the real FF5104=0004 chooser is replaced visually.
         // Never mask the ROM's VS, stage announcement or combat frames.
         const bool customChoosing = homeEnabled && port.machine &&

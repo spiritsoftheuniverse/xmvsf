@@ -400,7 +400,9 @@ public:
         if (tab_ == 0) {
             switch (gameRow_) {
             case 0: Notice("V2 IS THE CURRENT RECOMP GAME"); break;
-            case 1: case 2: case 3: Notice("FEATURE NOT PORTED TO V2"); break;
+            case 1: cps2recomp::SetFeature("xmvsf_tournament", !cps2recomp::FeatureOn("xmvsf_tournament")); break;
+            case 2: Notice("FEATURE NOT PORTED TO V2"); break;
+            case 3: cps2recomp::SetFeature("xmvsf_hide_stun", !cps2recomp::FeatureOn("xmvsf_hide_stun")); break;
             case 4: cps2recomp::SetFeature("free_play", !cps2recomp::FeatureOn("free_play")); break;
             case 5: cps2recomp::SetFeatureValue("board_difficulty",
                         (cps2recomp::FeatureSetting("board_difficulty") + 1) % 9);
@@ -443,9 +445,11 @@ public:
 
     std::string GameLabel(int row) const {
         if (row == 0) return "GAME VERSION : V2";
-        if (row == 1) return "TOURNAMENT : NOT PORTED";
+        if (row == 1) return std::string("TOURNAMENT : ") +
+                             (cps2recomp::FeatureOn("xmvsf_tournament") ? "ON" : "OFF");
         if (row == 2) return "DOUBLE FEATURE : NOT PORTED";
-        if (row == 3) return "DIZZY BAR : NOT PORTED";
+        if (row == 3) return std::string("STUN BAR : ") +
+                             (cps2recomp::FeatureOn("xmvsf_hide_stun") ? "OFF" : "ON");
         if (row == 4) return std::string("FREE PLAY : ") +
                              (cps2recomp::FeatureOn("free_play") ? "ON" : "OFF");
         if (row == 5) {

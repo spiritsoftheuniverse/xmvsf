@@ -10,10 +10,14 @@
 #include "session.h"
 #include "tag.h"
 #include "xmvsf.h"
+#include "tournament.h"
+#include "../../../runtime/state.h"
 #include "../../../port/xmvsf_m68k_capture.h" // 87.472 native-frame F10 diagnostics
 #include "../../../port/xmvsf_vs_handoff.h" // 87.482 original FBNeo match handoff
 
 namespace cps2recomp {
+
+static xmvsf_tournament::Rules tournamentRules;
 
 void DescribeEngine(); // engine.cpp
 void RegisterCoins(); // coins.cpp
@@ -49,6 +53,11 @@ void RegisterStages(); // stages.cpp
 
 void RegisterGame() {
     DescribeEngine();
+    TheGame().features.push_back({"xmvsf_tournament","Game","Tournament",
+        "Confirmed heavy-hit flying-screen knockdown rules", kFeatureOwn});
+    // Inverted saved setting preserves the existing default-on stun display.
+    TheGame().features.push_back({"xmvsf_hide_stun","Game","Hide stun bar",
+        "Hide the native resistance meter", kFeatureOwn});
     RandomNumberAsTheBoardDoes();
     RegisterModes();
     RegisterTraining();
@@ -96,6 +105,15 @@ void RegisterGame() {
             Ram8(xmvsf::kChoosing + xmvsf::kChoosingSize),
             Ram8(xmvsf::kFight), static_cast<unsigned>(machine.frame),
             Ram8(xmvsf::kPlaying) != 0 && machine.video.hudShock);
+        // Native CPU has finished the hit. Sample the real routed buttons
+        // (bits 4..9, LP MP HP LK MK HK) before training/mode processing.
+        tournamentRules.Frame(machine.ram.data(),
+            (machine.players[0] >> 4) & 63u,(machine.players[1] >> 4) & 63u,
+            FeatureOn("xmvsf_tournament") && !marvel::ModelViewer() &&
+                !modes::StageViewer() && !modes::AttractMode(),
+            Ram8(xmvsf::kFight)==xmvsf::kFighting &&
+                Ram16(xmvsf::kGameStep)==xmvsf::kGameMatch &&
+                Ram8(xmvsf::kPlaying)!=0);
         xmvsf_f10::Capture::Get().AfterFrame(machine);
         ChoosingLayoutAfterFrame(machine); // ROM has written cursor; restore source-grid preview
         session::Frame(machine);
@@ -109,6 +127,7 @@ void RegisterGame() {
     // (what the sources keep between frames, with save states and run-ahead's frames taken back)
     TheGame().state = [](Archive &ar) {
         BoardState(ar);
+        ar.Pod(tournamentRules); // deterministic connected-hit history on rollback
         session::State(ar);
         modes::State(ar);
         ModesState(ar);

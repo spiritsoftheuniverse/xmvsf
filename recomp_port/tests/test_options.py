@@ -118,7 +118,10 @@ def main():
     actions = BIND.read_text(encoding="utf-8")
     require_matching_versions(HOME.read_text(encoding="utf-8"), art, minimum=(87, 442))
     assert '"GAME VERSION : V2"' in src
-    assert '"TOURNAMENT : NOT PORTED"' in src
+    assert '"TOURNAMENT : "' in src and '"STUN BAR : "' in src
+    assert 'SetFeature("xmvsf_tournament"' in src
+    assert 'SetFeature("xmvsf_hide_stun"' in src
+    assert '"TOURNAMENT : NOT PORTED"' not in src
     assert "SetFeature(\"free_play\"" in src
     assert "SetFeatureValue(\"board_difficulty\"" in src
     assert "SetFeatureValue(\"board_speed\"" in src
