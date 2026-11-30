@@ -5,6 +5,7 @@
 #include "game_info.h"
 
 #include "bindings.h"
+#include "xmvsf_training_menu.h"
 #include "xmvsf_home.h" // XMVSF_RECOMP_HOME_87_435
 #include "xmvsf_menu_audio.h" // XMVSF_RECOMP_HOME_87_437
 #include "xmvsf_versus_audio.h" // 87.482: FBNeo native VS timing and one-shot song
@@ -439,6 +440,10 @@ int RunWindowed(Port &port) {
     const bool homeEnabled = !std::strcmp(GAME_ID, "xmvsf") && port.opt.frames == 0 && !port.net &&
                              MultiGame().empty() && std::getenv("XMVSF_RECOMP_HOME_OFF") == nullptr;
     xmvsf_home::Menu home(homeEnabled);
+    xmvsf_home::TrainingMenu trainingMenu;
+    bool trainingCoinHeld=false;
+    auto trainingLive=[&](){return homeEnabled&&port.machine&&session::InSession()&&
+        port.machine->ram.size()>=0x10000u&&port.machine->ram[0x5000]==8u;};
     const bool stunEnabled = homeEnabled &&
         !(std::getenv("XM8733_DIZZY_BAR") && std::strcmp(std::getenv("XM8733_DIZZY_BAR"),"0")==0);
     const auto stunArt = stunEnabled ? xmvsf_home::LoadPng("stunbar_base.png") : xmvsf_home::Image{};
@@ -514,6 +519,10 @@ int RunWindowed(Port &port) {
     // while it was held: then it was the zoom's)
     bool stickWaiting = false;
     auto toggleMenu = [&]() {
+        if(trainingMenu.Active()){trainingMenu.Close();heldAtClose=previousPad;return;}
+        if(trainingLive()&&!home.Visible()&&!port.menu.IsOpen()){
+            trainingMenu.Open();heldAtClose=previousPad;return;
+        }
         trainingWaitingFight = false; // explicit menu navigation cancels a pending reveal hold
         if (selectReveal.Active()) {
             selectReveal.Cancel();
@@ -719,6 +728,12 @@ int RunWindowed(Port &port) {
             switch (ev.type) {
             case SDL_EVENT_QUIT: running = false; break;
             case SDL_EVENT_KEY_DOWN:
+                if(trainingMenu.Active()){
+                    if(!ev.key.repeat&&(ev.key.scancode==SDL_SCANCODE_ESCAPE||ev.key.scancode==SDL_SCANCODE_F1||ev.key.scancode==SDL_SCANCODE_AC_BACK)){
+                        trainingMenu.Close();heldAtClose=previousPad;
+                    }
+                    break;
+                }
                 if (stagePicker.Active()) {
                     // Navigation is handled by the edge-filtered menu poll below.
                     // In particular, Backspace must NOT reach port.Key('k') / restart.
@@ -802,6 +817,7 @@ int RunWindowed(Port &port) {
                 }
                 break;
             case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+                if(trainingMenu.Active())break;
                 if (stagePicker.Active() && Shoulder(ev.gbutton.button)) {
                     break; // selector LB/RB; must not trigger in-game restart or zoom
                 }
@@ -962,7 +978,19 @@ int RunWindowed(Port &port) {
             previousPad = all;
             // Start and Select held together open and close the menu, whatever they are bound to (the second
             // of them to go down is not also a press in the menu; neither reaches the game until let go)
-            if (both && !bothHeld) {
+            const bool liveTraining=trainingLive()&&!home.Visible()&&!options.Active()&&!stagePicker.Active()&&!port.menu.IsOpen();
+            const bool coinNow=(all&kCoin)!=0||keys[SDL_SCANCODE_5];
+            const bool coinEdge=coinNow&&!trainingCoinHeld;
+            trainingCoinHeld=coinNow;
+            if(!liveTraining&&trainingMenu.Active())trainingMenu.Close();
+            const bool trainingCoinAction=liveTraining&&coinEdge;
+            if(trainingCoinAction){
+                if(trainingMenu.Active())trainingMenu.Close();else trainingMenu.Open();
+                heldAtClose=previousPad;pressed=0;
+                if(!port.menu.muted&&!audioLog)homeAudio.Select();
+            }
+            if(liveTraining)for(auto& pad:pads)pad&=static_cast<uint16_t>(~kCoin);
+            if (both && !bothHeld && !liveTraining) {
                 toggleMenu();
                 pressed = 0;
                 heldAtClose = previousPad;
@@ -1025,7 +1053,22 @@ int RunWindowed(Port &port) {
                 stagePagesNow, stagePicker.Active() && !both);
             const bool stageLeftEdge = (stagePagePressed & xmvsf_home::stage_nav::Left) != 0u;
             const bool stageRightEdge = (stagePagePressed & xmvsf_home::stage_nav::Right) != 0u;
-            if (home.Visible()) { // XMVSF_RECOMP_HOME_87_435: main choices in the native SDL3 loop
+            if(trainingMenu.Active()||trainingCoinAction){
+                const auto action=trainingMenu.Press(trainingCoinAction?0u:menuPressed);
+                using TrainingAction=xmvsf_home::TrainingMenu::Action;
+                if(!port.menu.muted&&!audioLog){
+                    if(action==TrainingAction::Move)homeAudio.Move();
+                    else if(action!=TrainingAction::None)homeAudio.Select();
+                }
+                if(action==TrainingAction::Main){
+                    EndSessionFeatures();
+                    if(stageBeforeTraining>=0){SetFeatureForNow(session::kStageFeature,stageBeforeTraining);stageBeforeTraining=-1;}
+                    if(trainingSelectSongOverride){SetFeatureForNow("custom_soundtrack",0);port.opt.soundtrack.clear();trainingSelectSongOverride=false;}
+                    versusAudio.Stop();port.machine->Reset();home.Open();
+                }
+                heldAtClose=previousPad;
+                for(auto& pad:pads)pad=0;
+            } else if (home.Visible()) { // XMVSF_RECOMP_HOME_87_435: main choices in the native SDL3 loop
                 if (stagePicker.Active()) {
                     const auto stageAction = stagePicker.Press(stagePressed, stageLeftEdge, stageRightEdge);
                     if (stageAction == xmvsf_home::StagePicker::Action::Move) homeAudio.Move();
@@ -1568,7 +1611,7 @@ int RunWindowed(Port &port) {
                 drawn = true;
             }
         }
-        if (!drawn && !graphicsInspector.Active() && port.gpuWanted &&
+        if (!drawn && !trainingMenu.Active() && !graphicsInspector.Active() && port.gpuWanted &&
             !(stunBar.Active() && port.ShownWidth()==384) &&
             presenter.UsesGpu() && !presenter.Shaded() &&
             !turned && !port.FramedColumns()) {
@@ -1621,6 +1664,11 @@ int RunWindowed(Port &port) {
             if (graphicsInspector.Active() && homeEnabled)
                 graphicsInspector.Paint(shown, port.ShownWidth(), Video::kHeight,
                                         graphicsSnapshot, port.machine->frame);
+            if(trainingMenu.Active()){
+                const int w=zoomed.columns?zoomed.width:port.ShownWidth();
+                const int h=zoomed.columns?zoomed.height:Video::kHeight;
+                trainingMenu.Draw(shown,w,h);
+            }
             if (zoomed.columns) {
                 presenter.Show(shown.data(), zoomed.width, zoomed.height, where, nullptr); // (framed: Port::Framed)
             } else {
