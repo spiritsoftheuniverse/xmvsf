@@ -48,7 +48,11 @@ def main():
     assert "quickState(" not in handler
     assert "ev.key.scancode == SDL_SCANCODE_F8) {" in front
     assert "port.Windowed(underlying" not in front
-    assert "F9_REPLAY_EXCLUSIVE_V2 READY" in front
+    assert 'key==SDL_SCANCODE_F9)continue;' in front
+    assert 'replayKeyEvidence("F9 BEFORE")' in handler
+    assert 'replayKeyEvidence("F9 AFTER")' in handler
+    assert 'XMVSF_REPLAY_AUTO_SELECT' in front
+    assert "F9_REPLAY_EXCLUSIVE_V3 READY" in front
     assert "SDL_SetRenderClipRect(m_renderer,nullptr);" in present_cpp
     assert "auto &f10 = xmvsf_f10::Capture::Get();" in front
     assert "f10.Start(*port.machine," in front
