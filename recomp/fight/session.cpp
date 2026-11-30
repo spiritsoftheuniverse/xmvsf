@@ -431,7 +431,8 @@ void Frame(Machine &machine) {
         }
     }
     const int side = d.wideSide ? d.wideSide() : 0;
-    g_frames.Hud(FeatureOn("frame_data"), FeatureOn("frame_meter"), lines, boxes, d.framesY, d.framesTop, Video::kWidth, side);
+    if(!d.ownFramePresentation)
+        g_frames.Hud(FeatureOn("frame_data"), FeatureOn("frame_meter"), lines, boxes, d.framesY, d.framesTop, Video::kWidth, side);
     if (d.boxes && FeatureOn("hit_boxes")) {
         // What the game's memory says now is what the next picture shows, so the boxes are drawn a frame after they
         // are worked out (in a wide picture the stage is further right than on the board's)
