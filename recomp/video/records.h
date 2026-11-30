@@ -30,6 +30,10 @@ namespace native_video {
         void Describe(const PaletteUpload &other, FILE *out) const;
     };
 
+    // Optional game-owned display-only transform shared by both board and
+    // native palette records. It changes the upload, never guest RAM.
+    inline void (*paletteUploadFilter)(PaletteUpload &) = nullptr;
+
     // The object list the board draws a frame from: 1,024 entries of four words (x, with the entry's priority in
     // its top bits; y; tile; attributes), as the game's code put them, and what the game's code said of all of them:
     // the priority control and the offsets across and down
