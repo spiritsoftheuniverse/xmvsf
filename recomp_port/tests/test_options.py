@@ -168,3 +168,7 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+# Options text is composited as isolated strips, not individual atlas draws.
+assert 'OptionText(renderer' in DRAW.read_text(encoding="utf-8")
+assert 'strip.pixels.assign' in DRAW.read_text(encoding="utf-8")

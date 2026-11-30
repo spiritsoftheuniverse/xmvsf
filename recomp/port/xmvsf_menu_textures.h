@@ -35,6 +35,16 @@ class TexturedMenu {
     SDL_Texture *smallFont_ = nullptr;
     SDL_Texture *selectionLargeFont_ = nullptr; // 87.496 separate 12x15 source atlas
     SDL_Texture *revealLarge_ = nullptr, *revealSmall_ = nullptr;
+    // Options strings are cached as isolated native-pixel strips. Never
+    // sample neighboring atlas cells at a fractional window coordinate.
+    struct OptionTextSlot {
+        const Font *font = nullptr;
+        std::string text;
+        SDL_Texture *texture = nullptr;
+        int width = 0, height = 0;
+    };
+    std::array<OptionTextSlot,64> optionText_{};
+    size_t optionTextIndex_ = 0;
     XM87235II::Painter iiPainter_;
     MenuFilmStrips films_;
     std::vector<Uint8> originalLogoRGBA_, pulsedLogo_, introLogo_;
@@ -208,6 +218,47 @@ class TexturedMenu {
                  float(int(menu_.logoII_.height * scale + .5f))});
         }
     }
+    void OptionText(SDL_Renderer *r,const Font &font,const char *text,
+                    int anchorX,int top,float scale,int brightness,int alignment) {
+        if (!r || !text || !*text || !font.sheet.Valid() ||
+            optionTextIndex_>=optionText_.size()) return;
+        auto &slot=optionText_[optionTextIndex_++];
+        if (slot.font!=&font || slot.text!=text || !slot.texture) {
+            if (slot.texture) SDL_DestroyTexture(slot.texture);
+            slot={};
+            slot.font=&font; slot.text=text;
+            slot.width=font.Measure(text);
+            slot.height=font.cell;
+            // Compose with direct RGBA copies, not the opaque CPU Blend
+            // helper. The transparent margin and tracking remain empty.
+            Image strip;
+            strip.width=slot.width+2; strip.height=slot.height+2;
+            strip.pixels.assign(size_t(strip.width)*strip.height,0u);
+            int pen=1;
+            for (const unsigned char *p=reinterpret_cast<const unsigned char*>(text);*p;++p) {
+                const auto &g=font.glyphs[*p<128?*p:32u];
+                if (*p>=33 && *p<127 && g.rect.w>0)
+                    for(int y=0;y<g.rect.h && y<slot.height;++y)
+                        for(int x=0;x<g.rect.w && pen+x<strip.width-1;++x)
+                            strip.pixels[size_t(y+1)*strip.width+pen+x]=
+                                font.sheet.pixels[size_t(g.rect.y+y)*font.sheet.width+g.rect.x+x];
+                pen+=g.advance;
+            }
+            slot.texture=MakeTexture(r,strip);
+        }
+        if (!slot.texture) return;
+        int x=anchorX;
+        if(alignment==1)x-=int(slot.width*scale/2+.5f);
+        else if(alignment==2)x-=int(slot.width*scale+.5f);
+        const int margin=std::max(1,int(scale+.5f));
+        SDL_FRect dst{float(x-margin),float(top-margin),
+            float(int(slot.width*scale+.5f)+2*margin),
+            float(int(slot.height*scale+.5f)+2*margin)};
+        Tint(slot.texture,brightness);
+        SDL_RenderTexture(r,slot.texture,nullptr,&dst);
+        Tint(slot.texture,255);
+    }
+
     void RevealFonts(int level) {
         level = std::clamp(level, 0, 16);
         if (level == menuRevealStep_) return;
@@ -276,6 +327,11 @@ public:
         characterSelect_.Release();
         films_.Release();
         iiPainter_.release();
+        for(auto &slot:optionText_) {
+            if(slot.texture) SDL_DestroyTexture(slot.texture);
+            slot={};
+        }
+        optionTextIndex_=0;
         for (SDL_Texture *texture : {background_, logo_, logoII_, largeFont_, smallFont_, selectionLargeFont_, revealLarge_, revealSmall_})
             if (texture) SDL_DestroyTexture(texture);
         background_ = logo_ = logoII_ = largeFont_ = smallFont_ = selectionLargeFont_ = nullptr;
@@ -361,15 +417,14 @@ public:
         SDL_RenderClear(renderer);
         DrawBackground(renderer, now);
 
+        optionTextIndex_=0;
         const auto center = [&](const char *str, int x, int y,
                                 float scale, int bright, bool large = false) {
-            GlyphText(renderer, large ? menu_.large_ : menu_.small_,
-                      large ? largeFont_ : smallFont_, str, x, y,
-                      scale, bright, 1);
+            OptionText(renderer, large ? menu_.large_ : menu_.small_,
+                       str,x,y,scale,bright,1);
         };
         const auto left = [&](const char *str, int x, int y, float scale, int bright) {
-            GlyphText(renderer, menu_.small_, smallFont_, str, x, y,
-                      scale, bright, 0);
+            OptionText(renderer,menu_.small_,str,x,y,scale,bright,0);
         };
         center("OPTIONS", 480, 23, 2.8f, 190, true);
         left("LB/Q", 88, 76, 1.8f, 138);
@@ -437,7 +492,7 @@ public:
             center(notice, 480, 462, 1.45f, options.Capturing() ? 255 : 173);
         }
         center("A SELECT   B / ESC BACK", 480, 511, 1.5f, 176);
-        left("TEST 87.529", 834, 523, 1.05f, 160);
+        left("TEST 87.530", 834, 523, 1.05f, 160);
         if (present) SDL_RenderPresent(renderer);
         return true;
     }
@@ -487,7 +542,7 @@ public:
         GlyphText(renderer, menu_.small_, captionFont,
                   "ESC TO RETURN", 18, 522, 1.08f, 185, 0);
         GlyphText(renderer, menu_.small_, captionFont,
-                  "TEST 87.529", 942, 522, 1.08f, 185, 2);
+                  "TEST 87.530", 942, 522, 1.08f, 185, 2);
         if (present) SDL_RenderPresent(renderer);
         return true;
     }
