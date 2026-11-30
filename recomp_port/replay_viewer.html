@@ -9,7 +9,7 @@
 <div class="screen"><canvas id="pic" width="384" height="224"></canvas></div>
 <div class="toolbar"><button id="prev">◀ −1</button><button id="next">+1 ▶</button><button id="play">Play</button><span id="frame" class="frame">—</span><select id="view"><option value="2">Shown source</option><option value="3">Native underlying</option></select></div>
 <input id="timeline" type="range" min="0" max="0" value="0" disabled>
-<div class="toolbar"><label>Go to native frame <input id="jump" type="number" min="0" style="width:100px"></label><button id="go">Go</button><button id="export">Save frame report</button></div>
+<div class="toolbar"><label>Go to native frame <input id="jump" type="number" min="0" style="width:100px"></label><button id="go">Go</button><button id="export">Save frame report</button><button id="wav">Export audio (entire capture)</button></div>
 <p id="status" class="muted">Left/right: one native frame · Shift+arrow: ten · Home/End: first/last · Space: play/pause.</p>
 </main><aside class="panel"><h2>Native frame state</h2><pre id="state">No replay loaded.</pre><h2>Sound requests (this frame)</h2><pre id="audio">—</pre><h2>Guest memory</h2><label>Address <input id="addr" value="FF5180"></label><button id="mem">Inspect</button><pre id="dump">—</pre></aside></div>
 <script>
@@ -32,11 +32,11 @@ async function load(f){
    const h=new DataView(window.buffer,window.byteOffset+offset-windowStart,32);
    const k=h.getUint32(0,true),frame=h.getUint32(4,true)+4294967296*h.getUint32(8,true),
     w=h.getUint32(12,true),height=h.getUint32(16,true),raw=h.getUint32(20,true),size=h.getUint32(24,true),crc=h.getUint32(28,true);
-   if(k<1||k>4||!raw||raw>4194304||!size||offset+32+size>f.size){truncated=true;break}
+   if(k<1||k>7||!raw||raw>4194304||!size||offset+32+size>f.size){truncated=true;break}
    const rec={kind:k,frame,w,h:height,raw,size,crc,at:offset+32};
-   if(!records.has(frame))records.set(frame,{sound:[]});
+   if(!records.has(frame))records.set(frame,{sound:[],chip:[]});
    const item=records.get(frame);
-   if(k===4)item.sound.push(rec);else item[k]=rec;
+   if(k===4)item.sound.push(rec);else if(k===5)item.chip.push(rec);else item[k]=rec;
    offset+=32+size;
  }
  keys=Array.from(records.keys()).filter(k=>records.get(k)[1]||records.get(k)[2]).sort((a,b)=>a-b);
@@ -87,10 +87,13 @@ async function show(index){
  if(!keys.length)return;pos=Math.max(0,Math.min(keys.length-1,index));const token=++generation,frame=keys[pos],item=records.get(frame);
  el('timeline').value=pos;el('frame').textContent='Frame '+frame+'  ['+(pos+1)+'/'+keys.length+']';el('jump').value=frame;
  const desired=Number(el('view').value),image=item[desired]||item[desired===3?2:3];
- const [state,pixels,sounds]=await Promise.all([decode(item[1]),decode(image),Promise.all(item.sound.map(decode))]);
+ const [state,pixels,sounds,chips,voices]=await Promise.all([decode(item[1]),decode(image),Promise.all(item.sound.map(decode)),Promise.all(item.chip.map(decode)),decode(item[7])]);
  if(token!==generation)return;
  currentState=state;el('state').textContent=report(state);dump();
  el('audio').textContent=sounds.map(x=>{const v=new DataView(x.buffer,x.byteOffset,x.length);return new TextDecoder().decode(x.slice(24)).replace(/\0.*$/,'')+' offset='+hex(v.getUint32(0,true),4)+' allowed='+v.getUint32(4,true)+'\n'+Array.from(x.slice(8,24),a=>hex(a)).join(' ')}).join('\n')||'No recorded sound request this frame.';
+ if(chips.length){let lines=[];for(const bytes of chips){const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);for(let at=0;at+16<=v.byteLength;at+=16){const d=v.getUint32(at+12,true);lines.push('CHIP '+hex(v.getUint32(at+8,true))+' '+hex(d&65535,4)+' → '+hex(d>>>16,4)+' cycle '+(v.getUint32(at,true)+4294967296*v.getUint32(at+4,true)))}}el('audio').textContent+='\n'+lines.join('\n')}
+ if(voices&&voices.length===288){const v=new DataView(voices.buffer,voices.byteOffset,voices.byteLength);let lines=[];for(let n=0;n<16;n++){let a=Array.from({length:9},(_,j)=>v.getUint16(18*n+2*j,true));if(a[6])lines.push('CH '+n+' bank='+hex(a[0],4)+' addr='+hex(a[1],4)+' rate='+hex(a[2],4)+' end='+hex(a[5],4)+' volume='+hex(a[6],4))}el('audio').textContent+='\nACTIVE VOICES\n'+lines.join('\n')}
+ if(item[6])el('audio').textContent+='\nSDL PCM '+(item[6].raw/4)+' stereo samples; muted='+Boolean(item[6].h&1)+' queue-cleared='+Boolean(item[6].h&2)+' submitted='+Boolean(item[6].h&4);
  if(pixels&&image&&image.w*image.h*4===pixels.length){
   canvas.width=image.w;canvas.height=image.h;const rgba=new Uint8ClampedArray(pixels);for(let i=3;i<rgba.length;i+=4)rgba[i]=255;
   ctx.putImageData(new ImageData(rgba,image.w,image.h),0,0);
@@ -110,5 +113,14 @@ el('play').onclick=()=>{if(playing){stop();return}if(!keys.length)return;playing
  tick();
 };
 el('export').onclick=()=>{if(!keys.length)return;const text='FRAME '+keys[pos]+'\n'+el('state').textContent+'\nSOUND\n'+el('audio').textContent+'\nMEMORY\n'+el('dump').textContent;const url=URL.createObjectURL(new Blob([text],{type:'text/plain'}));const a=document.createElement('a');a.href=url;a.download='frame-'+keys[pos]+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+el('wav').onclick=async()=>{try{
+ if(!keys.length)return;const chunks=[];let bytes=0,rate=0;
+ for(const k of keys){const rec=records.get(k)[6];if(!rec)continue;if(rate&&rate!==rec.w)throw Error('PCM rate changed');rate=rec.w;
+  const pcm=await decode(rec);if((rec.h&1)||!(rec.h&4))pcm.fill(0);chunks.push(pcm);bytes+=pcm.length;}
+ if(!bytes)throw Error('This replay has no submitted PCM records; record with the updated build.');
+ const header=new ArrayBuffer(44),v=new DataView(header),b=new Uint8Array(header),str=(at,t)=>b.set(new TextEncoder().encode(t),at);
+ str(0,'RIFF');v.setUint32(4,36+bytes,true);str(8,'WAVE');str(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,2,true);v.setUint32(24,rate,true);v.setUint32(28,rate*4,true);v.setUint16(32,4,true);v.setUint16(34,16,true);str(36,'data');v.setUint32(40,bytes,true);
+ const url=URL.createObjectURL(new Blob([header,...chunks],{type:'audio/wav'}));const a=document.createElement('a');a.href=url;a.download='replay-qsound.wav';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ }catch(e){fail(e)}};
 document.addEventListener('keydown',e=>{if(['INPUT','SELECT'].includes(document.activeElement.tagName)&&document.activeElement.id!=='timeline')return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();stop();step((e.key==='ArrowLeft'?-1:1)*(e.shiftKey?10:1))}else if(e.key==='Home'||e.key==='End'){e.preventDefault();stop();show(e.key==='Home'?0:keys.length-1).catch(fail)}else if(e.code==='Space'){e.preventDefault();el('play').click()}});
 </script></html>
