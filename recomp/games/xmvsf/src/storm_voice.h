@@ -71,10 +71,13 @@ struct Filter {
             }
             muted[ch]=candidate && (ch==12 ||
                 (verifiedBankKnown && bankKnown[ch] && banks[ch]==verifiedBank));
-            if(trace && candidate)std::fprintf(stderr,
-                "STORM_VOICE frame=%llu stage=%u step=%04X fight=%02X side=%u channel=%u bank=%04X bank_known=%u sample=%04X muted=%u\n",
-                static_cast<unsigned long long>(frame),unsigned(ram[0x5113]),Word(ram,0x5104),
-                unsigned(ram[0x5000]),actor+1,ch,banks[ch],unsigned(bankKnown[ch]),value,unsigned(muted[ch]));
+            if(trace && enabled && ram && value==0x6508)std::fprintf(stderr,
+                "STORM_VOICE frame=%llu stage=%u playing=%02X step=%04X fight=%02X side=%u channel=%u bank=%04X bank_known=%u verified_bank=%04X verified=%u sample=%04X candidate=%u muted=%u P1=%04X/%04X/%04X P2=%04X/%04X/%04X\n",
+                static_cast<unsigned long long>(frame),unsigned(ram[0x5113]),unsigned(ram[0x5100]),Word(ram,0x5104),
+                unsigned(ram[0x5000]),actor<2?actor+1:0,ch,banks[ch],unsigned(bankKnown[ch]),
+                verifiedBank,unsigned(verifiedBankKnown),value,unsigned(candidate),unsigned(muted[ch]),
+                Word(ram,0x4052),Word(ram,0x4040),Word(ram,0x4060),
+                Word(ram,0x4452),Word(ram,0x4440),Word(ram,0x4460));
         }
         if(enabled && field==6 && muted[ch])return 0;
         return value;
