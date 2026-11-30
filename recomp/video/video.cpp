@@ -543,10 +543,11 @@ void Video::DrawObjects(int rasterLine, uint16_t *pens, uint8_t *priority, const
             static_cast<unsigned>(i / 4), code,
             static_cast<unsigned>(attr), level,
             static_cast<unsigned>(across), static_cast<unsigned>(down)});
+        const bool scenerySource = stun_depth::Scenery(level,code,attr & 0x1Fu,wallSource);
         const bool hudSource = hudShock && !wallSource &&
             XM87392::objectForPhase(nativeHudPhase, level, attr & 0x1Fu, code,
                 sourceX, sourceY, static_cast<unsigned>(across),
-                static_cast<unsigned>(down), false, false);
+                static_cast<unsigned>(down), false, scenerySource);
         if (hudSource && XM87392::verifiedTransitionHud(level, attr & 0x1Fu,
                  code, sourceX, sourceY, static_cast<unsigned>(across),
                  static_cast<unsigned>(down))) {
@@ -620,7 +621,9 @@ void Video::DrawObjects(int rasterLine, uint16_t *pens, uint8_t *priority, const
                         if (shown) {
                             pens[px] = static_cast<uint16_t>(colour + pen);
                             if (captureStunOcclusion)
-                                captureStunOcclusion[px] = stun_depth::Object(level,customCombatHud);
+                                captureStunOcclusion[px] = customCombatHud
+                                    ? stun_depth::ActorObject(level,attr & 0x1Fu,scenerySource)
+                                    : stun_depth::Object(level);
                             if (m_inkReady)
                                 RecordInk(static_cast<unsigned>(i / 4),
                                           px, rasterLine - kFirstLine);
