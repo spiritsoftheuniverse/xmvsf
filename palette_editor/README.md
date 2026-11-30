@@ -136,6 +136,15 @@ three-row native palette color data. Slot IDs remain fixed when you
 rename profiles, so X/Y selection order does not depend on sorting names.
 An empty slot is represented by `null`.
 
+Every Save All also writes both native choices for all 19 characters (38
+logical profiles), even when there are no pending edits. The files are named
+`original-p.json` and `original-k.json` in each character's profile directory
+under `palette_editor/profiles/` and mirrored under
+`recomp/work/xmvsf/palettes/native_profiles/`. Each carries its own display
+swatch, native bank, slot, and unchanged ROM palette data. These are read-only
+exports, not additional custom profiles; the seven custom slots remain
+available. The game catalog continues to use the same nine-slot format.
+
 **Important:** The palette catalog is now generated, but the game's
 native character-select X/Y input handler and per-fighter palette
 application have **not** been connected yet. Save All prepares the
