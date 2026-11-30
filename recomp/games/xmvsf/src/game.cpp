@@ -40,6 +40,10 @@ void RegisterMusic(); // music.cpp
 void RegisterModes(); // modes.cpp
 void ModesState(Archive &ar);
 void RegisterTraining(); // training.cpp
+void CustomTrainingBefore(Machine&,uint16_t);
+void CustomTrainingAfter(Machine&);
+void CustomTrainingFinish(Machine&);
+void CustomTrainingState(Archive&);
 void RegisterChoosing(); // choosing.cpp
 void RegisterColours(); // colours.cpp
 void RegisterBattle(); // battle.cpp
@@ -109,7 +113,9 @@ void RegisterGame() {
         ChoosingBeforeFrame(machine);
         xmvsf_f10::Capture::Get().BeforeRouting(machine);
         marvel::WidescreenBeforeFrame(machine);
+        const uint16_t physicalP1=machine.players[0];
         session::BeforeFrame(machine);
+        CustomTrainingBefore(machine,physicalP1);
         ChoosingLayoutBeforeCpu(machine); // after ownership handoff, before native CPU selection
         xmvsf_f10::Capture::Get().AfterRouting(machine);
         modes::BeforeFrame(machine);
@@ -150,12 +156,14 @@ void RegisterGame() {
         xmvsf_f10::Capture::Get().AfterFrame(machine);
         ChoosingLayoutAfterFrame(machine); // ROM has written cursor; restore source-grid preview
         session::Frame(machine);
+        CustomTrainingAfter(machine);
         modes::Frame(machine);
         BattleFrame(machine);
         marvel::ModelFrame(machine);
         TitleFrame(machine);
         CoinsFrame(machine);
         tag::Frame(machine);
+        CustomTrainingFinish(machine);
     };
     // (what the sources keep between frames, with save states and run-ahead's frames taken back)
     TheGame().state = [](Archive &ar) {
@@ -165,6 +173,7 @@ void RegisterGame() {
         ar.Pod(xmvsf_dizzy::resistance);
         ar.Pod(xmvsf_dizzy::popExit);
         ar.Pod(cyclopsRelease); // rollback-safe per-throw controller and frame clock
+        CustomTrainingState(ar);
         ar.Pod(dashStartup); // rollback-safe native dash-entry tracking
         session::State(ar);
         modes::State(ar);
