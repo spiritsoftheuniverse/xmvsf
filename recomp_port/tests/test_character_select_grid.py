@@ -234,7 +234,17 @@ def main():
     assert "AddHook(HookAt(0x0787E0)" not in chooser
 
     assert "const bool choosing = machine.video.hudShock &&" in chooser
-    assert "session::BeforeFrame(machine);\n        ChoosingLayoutBeforeCpu(machine);" in game
+    # Ownership routing must precede the custom grid, even when the live
+    # Training-only shortcuts are inserted between those operations.
+    route = game.index("session::BeforeFrame(machine);")
+    training = game.index("CustomTrainingBefore(machine,physicalP1);", route)
+    grid = game.index("ChoosingLayoutBeforeCpu(machine);", training)
+    assert route < training < grid
+    assert game.index("const uint16_t physicalP1=machine.players[0];") < route
+    assert grid < game.index("xmvsf_f10::Capture::Get().AfterRouting(machine);", grid)
+    training_src = (ROOT / "recomp/games/xmvsf/src/training.cpp").read_text()
+    assert "session::InSession()&&xmvsf_training::Live(m.ram.data())" in training_src
+    assert "if(live&&FeatureOn(\"xmvsf_training_player2\"))" in training_src
     assert "SetRam16(record + kCursor" in chooser
     assert "void ChoosingLayoutAfterFrame(Machine &machine)" in chooser
     assert "ChoosingLayoutAfterFrame(machine);" in game
