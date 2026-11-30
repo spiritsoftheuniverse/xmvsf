@@ -742,6 +742,32 @@ class ProfileTests(unittest.TestCase):
         self.assertIsNone(slots[2])
         self.assertRegex(slots[0]["swatch"], r"^#[0-9A-F]{6}$")
 
+    def test_native_profile_files_export_all_characters_and_preserve_custom_slots(self):
+        original = copy.deepcopy(studio.SOURCE["originals"])
+        result = studio.save_all_profiles({
+            "source_sha256": "test-source-sha", "profiles": [],
+            "original_swatches": [{"character": 9, "bank": 1, "swatch": "#123456"}]})
+        self.assertEqual(result["native_profiles_exported"], 38)
+        catalog = json.loads(studio.GAME_CATALOG.read_text(encoding="utf-8"))
+        for entry in catalog["characters"]:
+            who = entry["character"]
+            for bank, ident in ((0, "original-p"), (1, "original-k")):
+                for folder in (studio.PROFILES / studio.slug(who),
+                               studio.GAME_CATALOG.parent / "native_profiles" / studio.slug(who)):
+                    doc = json.loads((folder / (ident + ".json")).read_text(encoding="utf-8"))
+                    self.assertEqual(doc["bank"], bank)
+                    self.assertEqual(doc["slot"], bank)
+                    self.assertEqual(doc["kind"], "original")
+                    self.assertTrue(doc["read_only"])
+                    self.assertEqual(doc["swatch"], entry["slots"][bank]["swatch"])
+                    self.assertEqual(doc["colours"], original[who])
+                self.assertEqual(studio.profile_list(who), [])
+        self.assertEqual(studio.SOURCE["originals"], original)
+        self.assertEqual(catalog["characters"][9]["slots"][1]["swatch"], "#123456")
+        studio.save_all_profiles({"source_sha256": "test-source-sha", "profiles": []})
+        target = studio.GAME_CATALOG.parent / "native_profiles" / studio.slug(9) / "original-k.json"
+        self.assertEqual(json.loads(target.read_text(encoding="utf-8"))["swatch"], "#123456")
+
     def test_one_save_all_button_and_cross_character_draft_staging(self):
         html = (HERE / "palette_studio.html").read_text(encoding="utf-8")
         server = (HERE / "palette_studio_server.py").read_text(encoding="utf-8")
