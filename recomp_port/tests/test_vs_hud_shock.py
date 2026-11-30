@@ -62,7 +62,7 @@ def main():
     assert "versusAudio.Start(sequence)" in front
     assert "xmvsf_vs::PreviewShockAt(" not in front
     assert "if (!wasRecording && f10.Active()" not in front
-    assert "f10.Toggle(*port.machine" in front
+    assert "f10.Start(*port.machine" in front
     f10 = get("recomp/port/xmvsf_m68k_capture.h")
     assert "HUD_CALIBRATION f10_press_frame=" in f10
     assert "song_elapsed_at_press=" in f10
