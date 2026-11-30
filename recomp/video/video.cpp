@@ -560,7 +560,9 @@ void Video::DrawObjects(int rasterLine, uint16_t *pens, uint8_t *priority, const
         const bool liveHp = hudSource && level == 7u &&
             XM87392::verifiedTransitionHud(level, attr & 0x1Fu, code,
                 sourceX, sourceY, static_cast<unsigned>(across), static_cast<unsigned>(down));
-        const bool shockTile = hudSource && hudStep < XM87392::RevealFrames;
+        // The authored overlay alone performs the reveal; native HUD ink is
+        // removed at source for the entire replacement-HUD session.
+        const bool shockTile = !customCombatHud && hudSource && hudStep < XM87392::RevealFrames;
         const uint32_t mask = masks[level] | 0x80000000u;
         // (what its pixels are marked as, where it is the front object: the panel's, or in front of the fighters)
         const uint8_t mark = !marks ? 0 : static_cast<uint8_t>((panelObject && panelObject(code, attr) ? kPanelPixel : 0) |
