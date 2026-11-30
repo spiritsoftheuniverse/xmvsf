@@ -1611,7 +1611,7 @@ int RunWindowed(Port &port) {
                 drawn = true;
             }
         }
-        if (!drawn && !trainingMenu.Active() && !graphicsInspector.Active() && port.gpuWanted &&
+        if (!drawn && !trainingMenu.Active() && !(trainingLive()&&FeatureOn("xmvsf_training_display")) && !graphicsInspector.Active() && port.gpuWanted &&
             !(stunBar.Active() && port.ShownWidth()==384) &&
             presenter.UsesGpu() && !presenter.Shaded() &&
             !turned && !port.FramedColumns()) {
@@ -1668,6 +1668,10 @@ int RunWindowed(Port &port) {
                 const int w=zoomed.columns?zoomed.width:port.ShownWidth();
                 const int h=zoomed.columns?zoomed.height:Video::kHeight;
                 trainingMenu.Draw(shown,w,h);
+            }else if(trainingLive()){
+                const int w=zoomed.columns?zoomed.width:port.ShownWidth();
+                const int h=zoomed.columns?zoomed.height:Video::kHeight;
+                trainingMenu.DrawData(shown,w,h,port.machine->ram.data());
             }
             if (zoomed.columns) {
                 presenter.Show(shown.data(), zoomed.width, zoomed.height, where, nullptr); // (framed: Port::Framed)
