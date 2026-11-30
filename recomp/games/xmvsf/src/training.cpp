@@ -150,6 +150,7 @@ void RegisterTraining() {
     d.wideEnds = marvel::WideEnds;
     d.stageChoices = modes::StageChoices({"The game's choice"});
     d.hud = Hud;
+    d.ownFramePresentation = true;
     d.mayRefill = [](int){return false;}; // original 120-frame neutral regeneration owns HP
     d.ownAids = {"gauge_refill"};
     d.dummy.downAfter = 34;
