@@ -58,8 +58,8 @@ def main():
     screen = (SRC / "xmvsf_character_select_screen.h").read_text()
     assert "stageVisible = false" in screen
     assert 'Layer("controlpalette.png")' in screen
-    assert "Controls(0,p1,showP1&&cursorP1,nativeFrames)" in screen
-    assert "Controls(1,p2,showP2&&cursorP2,nativeFrames)" in screen
+    assert "Controls(0,p1,showP1&&cursorP1&&controlsP1,nativeFrames)" in screen
+    assert "Controls(1,p2,showP2&&cursorP2&&controlsP2,nativeFrames)" in screen
     assert "controlsSince_[side]=frame" in screen
     assert 'Cursor(p1Cursor_, 9, a)' in screen
     assert 'Cursor(p2Cursor_, 8, b)' in screen
@@ -294,7 +294,9 @@ def main():
     assert "if (ink && showP2 && cursorP2" not in screen
     assert "const bool p2CursorActive = ram[0x51A3u] < 2u;" in frontend
     assert "p1CursorActive, p2CursorActive," in frontend
-    assert "cps2recomp::ChoosingVisualCommittedId(1u, 0u)))" in frontend
+    assert "cps2recomp::ChoosingVisualCommittedId(1u, 0u)," in frontend
+    assert "(ram[0x5101u]&1u)!=0u&&ram[0x5180u]>=1u" in frontend
+    assert "(ram[0x5101u]&2u)!=0u&&ram[0x51A0u]>=1u" in frontend
     gpp = shutil.which("g++")
     assert gpp, "UCRT64 g++ required for selection grid smoke"
     with tempfile.TemporaryDirectory(prefix="xmvsf_cs_layout_") as d:
@@ -303,6 +305,12 @@ def main():
                         str(ROOT / "recomp_port/tests/test_character_select_grid.cpp"),
                         "-o", str(binary)], check=True)
         subprocess.run([str(binary)], check=True)
+        palette_binary = pathlib.Path(d) / "select_palette.exe"
+        subprocess.run([gpp, "-std=c++20", "-Wall", "-Wextra", "-Werror",
+                        str(ROOT / "recomp_port/tests/test_selection_palette.cpp"),
+                        "-o", str(palette_binary)], check=True)
+        subprocess.run([str(palette_binary),
+                        str(ROOT / "recomp/work/xmvsf/palettes/selection_slots.json")], check=True)
     print("XMVSF 87.525 A-only immediate confirm, no deferred dummy auto-pick, duplicate skip PASS")
 
 if __name__ == "__main__":
