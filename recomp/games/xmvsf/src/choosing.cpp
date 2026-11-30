@@ -32,6 +32,7 @@ namespace {
     // injection. The game's own FF2648 sound queue is rewritten at the
     // byte/word bus write. Voice code comes from kSlots[...].nameVoice.
     uint8_t g_soundAccepted[2] = {0, 0};
+    bool g_firstConfirmHeard[2]={false,false};
     unsigned g_soundTailFrames = 0u;
     // 87.509: beginning-of-frame native ring pointer and custom grid.
     // Used only to fill missing ROM 0x84 ticks on *actual* grid movement.
@@ -73,6 +74,7 @@ namespace {
             return;
         }
         const unsigned undone = count - 1u;
+        if(undone==0u)g_firstConfirmHeard[n]=false;
         const std::uint16_t old = g_committed[n][undone];
         const int at = port::xmvsf_select::Find(old);
         if (at >= 0) g_layout.index[n] = at;
@@ -307,6 +309,7 @@ void ChoosingLayoutBeforeCpu(Machine &machine) {
         g_committed[1][0] = g_committed[1][1] = 0xFFFFu;
         g_commitPending = false;
         g_soundAccepted[0] = g_soundAccepted[1] = 0u;
+        g_firstConfirmHeard[0]=g_firstConfirmHeard[1]=false;
         for (unsigned n = 0u; n < 2u; ++n) {
             g_aHeld[n] = g_bHeld[n] = g_confirmQueued[n] = false;
             g_earlySecond[n] = 0xFFFFu;
@@ -344,6 +347,12 @@ void ChoosingLayoutBeforeCpu(Machine &machine) {
         // routing to the ROM/session respectively.
         if(phase==2u&&count==1u&&g_accepted[n]==1u&&
            g_soundAccepted[n]==1u&&g_committed[n][0]!=0xFFFFu){
+            // Native phase 02 would normally finish the confirm SFX.
+            // Keep the instant handoff, adding only a missing ring request.
+            if(!RunningAhead()&&!g_firstConfirmHeard[n]){
+                g_firstConfirmHeard[n]=port::xmvsf_select::AppendFirstPickConfirm(machine.ram.data(),machine.ram.size(),n);
+                if(g_firstConfirmHeard[n])std::fprintf(stderr,"XMVSF SELECT FIRST_CONFIRM_RESTORED P%d code=%02X frame=%llu\n",n+1,port::xmvsf_select::FirstPickConfirmCode(n),static_cast<unsigned long long>(machine.frame));
+            }
             SetRam8(record+5u,4u);
             SetRam8(record,3u);
             phase=3u;
@@ -495,6 +504,7 @@ void ChoosingLayoutAfterFrame(Machine &machine) {
             // The second character defaults to the next cell across,
             // as native Cyclops->Wolverine / Ryu->Ken did.
             if (prior == 0u && accepted == 1u) {
+                g_firstConfirmHeard[n]=port::xmvsf_select::ObservedPickConfirm(machine.ram.data(),machine.ram.size(),g_cursorSoundBegin,Ram16(kSoundQueueEnd),n);
                 g_layout.index[n] = port::xmvsf_select::NextTeamIndex(g_layout.index[n]);
             }
         }
