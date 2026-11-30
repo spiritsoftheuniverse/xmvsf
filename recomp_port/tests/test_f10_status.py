@@ -19,28 +19,28 @@ def main():
     assert "uint64_t FramesSeen() const { return framesSeen_; }" in cap
     assert "void SetF10Status(bool active, const std::string &message)" in present_h
     assert "void Presenter::DrawF10Status()" in present_cpp
-    assert present_cpp.count("DrawF10Status();") == 3
+    assert present_cpp.count("DrawF10Status();") == 4
     # The external frame-data pane is drawn between the ordinary overlay
     # and F10 status. Keep F10 last, before each actual SDL presentation.
     ordered = re.findall(
         r"overlay\(\);\s*if\(m_sidePane\)m_sidePane\(m_renderer\);\s*"
         r"DrawF10Status\(\);\s*SDL_RenderPresent\(m_renderer\);",
         present_cpp)
-    assert len(ordered) == 3
+    assert len(ordered) == 4
     assert "void SetSidePane(" in present_h
     assert "SDL_RenderDebugText(m_renderer," in present_cpp
     assert "SDL_RenderFillRect(m_renderer, &panel);" in present_cpp
     assert "SDL_GetRenderScale(m_renderer, &beforeX, &beforeY);" in present_cpp
     assert "SDL_SetRenderScale(m_renderer, beforeX, beforeY);" in present_cpp
-    assert 'f10Notice = "F10 SAVED";' in front
-    assert 'f10Notice = "F10 FAILED";' in front
+    assert 'f10Notice = "F9 SAVED";' in front
+    assert 'f10Notice = "F9 FAILED";' in front
     assert "f10PreviousActive && !f10Recording" in front
-    assert 'std::to_string(xmvsf_f10::Capture::Get().FramesSeen()) + " FRAMES"' in front
+    assert 'std::to_string(xmvsf_replay::Current().Frames()) + " FRAMES"' in front
     assert 'presenter.SetF10Status(f10Recording, f10Label);' in front
     assert 'SDL_SetWindowTitle(window, f10Title.c_str());' in front
-    assert "ev.key.scancode == SDL_SCANCODE_F10" in front
+    assert "ev.key.scancode == SDL_SCANCODE_F9" in front
     assert "auto &f10 = xmvsf_f10::Capture::Get();" in front
-    assert "f10.Toggle(*port.machine," in front
+    assert "f10.Start(*port.machine," in front
     assert "session::CompletingP1Selection()" not in front
     assert "if (session::EnteringTraining()) {" in front
     assert "selectReveal.Frame(SDL_GetTicks())" in front
