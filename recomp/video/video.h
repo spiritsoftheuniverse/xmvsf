@@ -131,6 +131,7 @@ public:
     bool hideP2Selector = false;
     // 87.482: native XMVSF upper-HUD shock, controlled only by its SDL3 front end.
     bool hudShock = false;
+    bool customCombatHud = false; // keep native HUD hidden when authored art is ready
     unsigned hudShockFrame = 0;
     int hudShockPhase = -1;
     unsigned hudShockGameStep = 0; // native FF5104, separate from FF5000 status
@@ -210,6 +211,7 @@ public:
         o.hideObject = hideObject;
         o.hideP2Selector = hideP2Selector;
         o.hudShock = hudShock;
+        o.customCombatHud = customCombatHud;
         o.hudShockFrame = hudShockFrame;
         o.hudShockPhase = hudShockPhase;
         o.hudShockGameStep = hudShockGameStep;
