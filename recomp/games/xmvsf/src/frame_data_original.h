@@ -153,6 +153,8 @@ struct XM30Event {
     bool noBox=false; // No supported offensive collision box observed
     bool contactOnly=false; // Native action plus HP loss, box unavailable
     unsigned long long hitboxLastFrame=0; // real last active-box/native-super sample
+    unsigned long long activeBits[64]={}; // exact native ticks, bounded like wall history
+    bool activeOverflow=false;
     // Synchronized projectile-travel and separate fighter-recovery tracks.
     unsigned projectileBase=0;
     // One native 2E super can own multiple successive linked objects.
@@ -187,6 +189,20 @@ struct XM30Event {
     unsigned attackExitPending=0; // unresolved native controller during impact
 
 };
+static inline bool xm30ActiveAt(const XM30Event& e,unsigned long long at){
+    if(e.noBox||at<e.inputFrame)return false;
+    const auto n=at-e.inputFrame;
+    return n<4096u && (e.activeBits[n/64]&(1ull<<(n%64)))!=0;
+}
+static inline void xm30MarkActive(XM30Event& e,unsigned long long at){
+    if(at<e.inputFrame)return;
+    const auto n=at-e.inputFrame;
+    if(n>=4096u){e.activeOverflow=true;return;}
+    auto& word=e.activeBits[n/64];
+    const auto bit=1ull<<(n%64);
+    if(!(word&bit)){word|=bit;++e.active;}
+    e.hitboxLastFrame=at;
+}
 struct XM30Float {
     bool visible=false;
     int player=0, startup=0, x=0, y=0, age=0;
@@ -1338,14 +1354,13 @@ struct XM30FrameData {
                             if(e.noBox){
                                 e.noBox=false;e.contactOnly=false;
                                 e.firstFrame=frame;
-                                e.startup=(int)(frame-e.inputFrame);e.active=1;
-                            }else ++e.active;
-                            e.hitboxLastFrame=frame;
+                                e.startup=(int)(frame-e.inputFrame);
+                             }
+                             xm30MarkActive(e,frame);
                         }else if(e.attackFamily==0x2Eu && !e.noBox &&
                                  (superPhaseActive ||
                                   (e.nativeSuperPhase && superStageActive))){
-                            e.nativeSuperPhase=true;++e.active;
-                            e.hitboxLastFrame=frame;
+                            e.nativeSuperPhase=true;xm30MarkActive(e,frame);
                         }else if(ownedLive || (e.attackFamily==0x2Eu &&
                                  (landed[p] || contactExitGrace[p]>0))){
                             // Do not close a super projectile on the hitstop
@@ -1362,16 +1377,15 @@ struct XM30FrameData {
                             if(e.noBox){
                                 e.noBox=false;e.contactOnly=false;
                                 e.firstFrame=frame;
-                                e.startup=(int)(frame-e.inputFrame);e.active=1;
-                            }else ++e.active;
-                            e.hitboxLastFrame=frame;
+                                e.startup=(int)(frame-e.inputFrame);
+                             }
+                             xm30MarkActive(e,frame);
                             if(superPhaseActive || superStageActive)
                                 e.nativeSuperPhase=true;
                         }else if(e.attackFamily==0x2Eu && !e.noBox &&
                                  (superPhaseActive ||
                                   (e.nativeSuperPhase && superStageActive))){
-                            e.nativeSuperPhase=true;++e.active;
-                            e.hitboxLastFrame=frame;
+                            e.nativeSuperPhase=true;xm30MarkActive(e,frame);
                         }else if(ownedLive || (e.attackFamily==0x2Eu &&
                                  (landed[p] || contactExitGrace[p]>0))){
                             // Missing damage box during impact is not the end
@@ -1457,7 +1471,7 @@ struct XM30FrameData {
                         // A stale RAM melee box can remain asserted after
                         // the native action ended. It cannot extend that
                         // move's ACTIVE count or paint green after exit.
-                        e.closed=true;e.endFrame=e.attackLastFrame;
+                        e.closed=true;e.endFrame=e.hitboxLastFrame?e.hitboxLastFrame:e.attackLastFrame;
                         meleeIndex=-1;
                     }else if(nativeComboEdge &&
                        (e.attackFamily!=t.pendingAttackFamily ||
@@ -1468,12 +1482,12 @@ struct XM30FrameData {
                         meleeIndex=-1;
                     }else if(hits[0].active || nativeSuperOffense){
                         if(nativeSuperOffense)e.nativeSuperPhase=true;
-                        ++e.active;
-                        e.hitboxLastFrame=frame;
-                    }else if(e.attackFamily==0x2Eu &&
-                             (landed[p] || contactExitGrace[p]>0)){
-                        // No attack frames are invented for a blank box, but
-                        // the hit freeze must not retire the original row.
+                        xm30MarkActive(e,frame);
+                    }else if(!e.attackEnded &&
+                             (xm30SameNativeAttack(actors[p],e.attackFamily,e.attackAction,e.attackMode) ||
+                              landed[p] || contactExitGrace[p]>0)){
+                        // Keep ownership through genuine inactive gaps.
+                        // Do not count or paint them active without evidence.
                     }else{
                         e.closed=true;e.endFrame=frame-1;
                         meleeIndex=-1;
@@ -1573,7 +1587,7 @@ struct XM30FrameData {
                     XM30Event& e=history[idx];e=XM30Event{};
                     e.player=p;e.actorBase=actors[p].sourceBase;e.startup=(int)age;
                     const bool boxMissing=contactWithoutBox || objectOnlySuper;
-                    e.active=boxMissing?0:1;
+                    e.active=0;
                     e.noBox=boxMissing;
                     e.contactOnly=contactWithoutBox;
                     e.hitboxLastFrame=boxMissing?0u:frame;
@@ -1597,6 +1611,7 @@ struct XM30FrameData {
                        chosen.sourceBase==t.pendingSpawnBase)
                         e.spawnFrame=t.pendingSpawnFrame;
                     e.code=t.code;e.x=chosen.x;e.y=chosen.y;e.firstFrame=frame;
+                     if(!boxMissing)xm30MarkActive(e,frame);
                     if(contactWithoutBox && t.pendingAttackFamily!=0x2Eu){
                         e.closed=true;e.endFrame=frame;
                     }
