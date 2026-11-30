@@ -4,7 +4,7 @@ from pathlib import Path
 import sys
 root = Path(__file__).resolve().parents[2]
 exe = root / "recomp/build/xmvsf/xmvsf.exe"
-marker = b"XMVSF F9_REPLAY_EXCLUSIVE_V3 READY"
+marker = b"XMVSF F9_REPLAY_ONLY_V4 READY"
 if not exe.is_file():
     sys.exit("F9 replay: executable missing; build first.")
 with exe.open("rb") as f:
