@@ -544,12 +544,9 @@ void Video::DrawObjects(int rasterLine, uint16_t *pens, uint8_t *priority, const
             static_cast<unsigned>(attr), level,
             static_cast<unsigned>(across), static_cast<unsigned>(down)});
         const bool hudSource = hudShock && !wallSource &&
-            (customCombatHud
-                ? xmvsf_vs::ReplacedHudSource(nativeHudPhase, level, attr & 0x1Fu, code,
-                    sourceX, sourceY, static_cast<unsigned>(across), static_cast<unsigned>(down))
-                : XM87392::objectForPhase(nativeHudPhase, level, attr & 0x1Fu, code,
-                    sourceX, sourceY, static_cast<unsigned>(across),
-                    static_cast<unsigned>(down), false, false));
+            XM87392::objectForPhase(nativeHudPhase, level, attr & 0x1Fu, code,
+                sourceX, sourceY, static_cast<unsigned>(across),
+                static_cast<unsigned>(down), false, false);
         if (hudSource && XM87392::verifiedTransitionHud(level, attr & 0x1Fu,
                  code, sourceX, sourceY, static_cast<unsigned>(across),
                  static_cast<unsigned>(down))) {
