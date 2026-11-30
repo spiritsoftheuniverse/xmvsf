@@ -9,6 +9,7 @@
 #include <vector>
 #include <cctype>
 #include <algorithm>
+#include <utility>
 namespace port::xmvsf_select_palette {
 struct Slot {
     bool valid=false;
