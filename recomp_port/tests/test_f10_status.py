@@ -44,15 +44,17 @@ def main():
     assert "replay.Start(root)" in handler and "replay.Stop(" in handler
     assert "presenter.SetF10Status(replay.Active(),immediate)" in handler
     assert "SDL_SetWindowTitle(window,f10LastTitle.c_str())" in handler
-    assert "graphicsInspector.Toggle(" not in handler
+    # The obsolete viewer must have no live renderer or hotkey ownership.
+    assert "graphicsInspector" not in front
+    assert "xmvsf_graphics_inspector.h" not in front
+    assert "EnableInkInspection(" not in front
     assert "quickState(" not in handler
-    assert "ev.key.scancode == SDL_SCANCODE_F8) {" in front
     assert "port.Windowed(underlying" not in front
     assert 'key==SDL_SCANCODE_F9)continue;' in front
     assert 'replayKeyEvidence("F9 BEFORE")' in handler
     assert 'replayKeyEvidence("F9 AFTER")' in handler
     assert 'XMVSF_REPLAY_AUTO_SELECT' in front
-    assert "F9_REPLAY_EXCLUSIVE_V3 READY" in front
+    assert "F9_REPLAY_ONLY_V4 READY" in front
     assert "SDL_SetRenderClipRect(m_renderer,nullptr);" in present_cpp
     assert "auto &f10 = xmvsf_f10::Capture::Get();" in front
     assert "f10.Start(*port.machine," in front
