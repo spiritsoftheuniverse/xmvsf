@@ -258,7 +258,7 @@ inline constexpr bool VersusRasterPublished(unsigned transition,unsigned substep
     unsigned scrollY,unsigned scrollX,unsigned shadowY,unsigned shadowX){
     return transition==3u && substep>=2u &&
            scrollY!=0u && scrollX!=0u &&
-           scrollY==shadowY && scrollX==shadowX;
+           shadowY!=0u && scrollX==shadowX; // Y advances in RAM one raster ahead
 }
 struct SelectionPresentation {
     bool released=false;
