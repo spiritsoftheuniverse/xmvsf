@@ -214,17 +214,47 @@ inline bool ObservedPickConfirm(const std::uint8_t* ram,std::size_t size,
     }
     return false;
 }
-inline bool AppendFirstPickConfirm(std::uint8_t* ram,std::size_t size,unsigned side){
-    if(!ram||size<0x10000u||side>1u)return false;
+inline bool AppendSelectionRingSound(std::uint8_t* ram,std::size_t size,unsigned code){
+    if(!ram||size<0x10000u||code>0xffu)return false;
     const unsigned at=(unsigned(ram[0x2642u])<<8)|ram[0x2643u];
     if(at>0x3f0u||(at&15u))return false;
     const unsigned next=(at+16u)&0x3f0u;
     auto* p=ram+0x2648u+at;
     for(unsigned i=0;i<16u;++i)p[i]=0;
-    p[3]=static_cast<std::uint8_t>(FirstPickConfirmCode(side));p[6]=0x10u;
+    p[3]=static_cast<std::uint8_t>(code);p[6]=0x10u;
     ram[0x2642u]=static_cast<std::uint8_t>(next>>8);
     ram[0x2643u]=static_cast<std::uint8_t>(next);
     return true;
+}
+
+inline bool AppendFirstPickConfirm(std::uint8_t* ram,std::size_t size,unsigned side){
+    return side<2u&&AppendSelectionRingSound(ram,size,FirstPickConfirmCode(side));
+}
+inline unsigned SelectionNameSource(unsigned code){
+    return code>=0xa0u&&code<=0xb3u?0u:code>=0xc0u&&code<=0xd3u?1u:2u;
+}
+struct SelectionAudioEvidence {
+    bool name[2]{},confirm[2]{};
+    void Observe(const std::uint8_t* ram,std::size_t size,uint16_t before,uint16_t after){
+        if(!ram||size<0x10000u||before>0x3f0u||after>0x3f0u||(before&15u)||(after&15u))return;
+        const unsigned distance=(after+0x400u-before)&0x3f0u;
+        if(distance>0x80u)return;
+        for(unsigned i=0;i<distance;i+=16u){
+            const auto* p=ram+0x2648u+((before+i)&0x3f0u);
+            if(!SelectionSoundEnvelope(p,0x10u)||p[2])continue;
+            const unsigned side=SelectionNameSource(p[3]);
+            if(side<2u)name[side]=true;
+            if(p[3]==0x82u||p[3]==0x83u)confirm[p[3]-0x82u]=true;
+        }
+    }
+};
+// Only the active human selectors own the custom grid. Release its visual
+// ownership as soon as their character picks are complete, even if the
+// native game remains at step 04 for mode/speed or the VS setup.
+inline constexpr bool ShowCharacterGrid(unsigned step,unsigned joined,
+                                         unsigned p1Count,unsigned p2Count){
+    if(step!=4u)return false;
+    return ((joined&1u)&&p1Count<2u)||((joined&2u)&&p2Count<2u);
 }
 
 } // namespace port::xmvsf_select
