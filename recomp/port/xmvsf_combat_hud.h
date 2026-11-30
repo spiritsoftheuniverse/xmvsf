@@ -216,12 +216,16 @@ class Hud {
     }
 public:
     bool Configure(bool enabled){
-        if(!enabled)return false;
+        if(!enabled){
+            std::fprintf(stderr,"XMVSF COMBAT_HUD DISABLED by frontend or environment\n");
+            return false;
+        }
         bars_=xmvsf_home::LoadPng("combathud/Bars.png");braces_=xmvsf_home::LoadPng("combathud/Braces.png");
         timerBox_=xmvsf_home::LoadPng("combathud/TimerBox.png");examples_=xmvsf_home::LoadPng("combathud/Text.png");
         timer_=xmvsf_home::LoadPng("sf2timer.png");tiny_=xmvsf_home::LoadPng("tinyfont.png");
         points_.Load("sf2fontsmall.png",8);
-        ready_=canvas(bars_)&&canvas(braces_)&&canvas(timerBox_)&&canvas(examples_)&&
+        // Text.png is an authoring reference, not a required runtime layer.
+        ready_=canvas(bars_)&&canvas(braces_)&&canvas(timerBox_)&&
             timer_.Valid()&&timer_.width==96&&timer_.height==12&&tiny_.Valid()&&tiny_.width==56&&tiny_.height==84&&points_.sheet.Valid();
         if(ready_){
             // Timer sheet is proportional 1..9,0. Detect transparent gutters
@@ -245,6 +249,12 @@ public:
             }
         }
         std::fprintf(stderr,"XMVSF COMBAT_HUD %s source-art 384x224\n",ready_?"READY":"REFUSED");
+        if(!ready_){
+            std::fprintf(stderr,"XMVSF COMBAT_HUD assets Bars=%dx%d Braces=%dx%d TimerBox=%dx%d Text=%dx%d timer=%dx%d tiny=%dx%d points=%dx%d\n",
+                bars_.width,bars_.height,braces_.width,braces_.height,timerBox_.width,timerBox_.height,
+                examples_.width,examples_.height,timer_.width,timer_.height,tiny_.width,tiny_.height,
+                points_.sheet.width,points_.sheet.height);
+        }
         return ready_;
     }
     bool Ready()const{return ready_;}
