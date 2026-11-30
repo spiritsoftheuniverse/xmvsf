@@ -68,6 +68,9 @@ public:
     // 87.488: F6 read-only provenance: dump the actual native scroll-map
     // records and latched OAM sources, never pixels/tile-colour filtering.
     bool ExportGraphicsSources(const char *path, std::uint64_t frame) const;
+    // Draw the ROM's own currently latched recovery effect at authored HUD
+    // centers indexed by side and native team pick, in ABGR overlay pixels.
+    void PaintRecoverySparkles(uint32_t *dst, const int (&centers)[2][2][2]) const;
     // 87.489 F9: the actual source records for ON-SCREEN labels.
     // Kind 0 = latched OAM object, 1-3 = CPS scroll map sources.
     // These are source candidates, not claims about occluded pixel ink.
