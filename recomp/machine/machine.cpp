@@ -195,7 +195,7 @@ void Machine::RunFrame() {
     // Fail closed for skipped lines. Either primary CPU rasterizer
     // may publish the actual visible foreground object stencil.
     if (captureStunDepth && m_pictureWidth==stun_depth::Width)
-        m_stunDepth.assign(stun_depth::Size,1u);
+        m_stunDepth.assign(stun_depth::CaptureSize,1u);
     else m_stunDepth.clear();
     // F9 evidence is sampled during THIS emulated frame, in whichever
     // rasterizer actually draws it. No replay or extra draw pass.
@@ -308,9 +308,9 @@ void Machine::RunLine() {
             // Both CPU rasterizers must publish the same primary-picture
             // occlusion; never take it from the panel-free second pass.
             uint8_t *depth=nullptr;
-            if (to==out && m_stunDepth.size()==stun_depth::Size &&
-                row>=int(stun_depth::First) && row<=int(stun_depth::Last))
-                depth=m_stunDepth.data()+(row-stun_depth::First)*stun_depth::Width;
+            if (to==out && m_stunDepth.size()==stun_depth::CaptureSize &&
+                row>=int(stun_depth::CaptureFirst) && row<=int(stun_depth::CaptureLast))
+                depth=m_stunDepth.data()+(row-stun_depth::CaptureFirst)*stun_depth::Width;
             if (!(nativeVideo.drawsPicture && !video.layerProbe && nativeVideo.DrawLine(row, to, video.Options(), depth))) {
                 auto *previous = video.captureStunOcclusion;
                 video.captureStunOcclusion=depth;
