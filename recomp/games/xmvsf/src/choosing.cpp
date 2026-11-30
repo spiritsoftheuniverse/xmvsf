@@ -8,6 +8,7 @@
 #include "xmvsf.h"
 #include "session.h"
 #include "alternative.h"
+#include "../../../port/xmvsf_replay.h"
 #include "../../../port/xmvsf_m68k_capture.h" // native accept-hook event, not inferred selection
 #include "../../../port/xmvsf_character_select_layout.h" // fixed 18-slot visual/ROM map
 #include "../../../port/xmvsf_character_select_rewrite.h" // in-frame native bus selection writes
@@ -101,9 +102,10 @@ namespace {
                          n + 1u, count);
     }
 
-    bool SelectTrace(){return !RunningAhead()&&std::getenv("XMVSF_SELECT_TRACE");}
+    bool SelectTrace(){return !RunningAhead()&&(xmvsf_replay::Current().Active()||std::getenv("XMVSF_SELECT_TRACE"));}
     void TraceSound(Machine& m,const char* kind,const uint8_t* bytes,unsigned offset,bool allowed){
         if(!SelectTrace()||!bytes)return;
+        xmvsf_replay::Current().Audio(m.frame,kind,bytes,offset,allowed);
         std::fprintf(stderr,"XMVSF SELECT_TRACE %s frame=%llu cycles=%llu offset=%04X allowed=%u phase=%02X/%02X count=%u/%u progress=%02X/%02X picks=%04X/%04X/%04X/%04X bytes=",
             kind,static_cast<unsigned long long>(m.frame),static_cast<unsigned long long>(m.cpu.cycles),offset,unsigned(allowed),
             Ram8(kChoosing),Ram8(kChoosing+kChoosingSize),Ram8(kChoosing+3),Ram8(kChoosing+kChoosingSize+3),
