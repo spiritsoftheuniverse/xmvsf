@@ -249,8 +249,6 @@ static inline void xm41DrawFrameCard(SDL_Renderer* r,const SDL_Rect& card,
         const SDL_Rect bar={x,y,1,h};
         Fill(r,&bar);
     };
-    const unsigned long long activeEnd=(e.closed||e.noBox)?
-        e.endFrame:e.hitboxLastFrame;
     const unsigned long long actionEnd=e.attackEnded?
         e.attackEndFrame:e.attackLastFrame;
     const unsigned rows=t.rows();
@@ -282,13 +280,12 @@ static inline void xm41DrawFrameCard(SDL_Renderer* r,const SDL_Rect& card,
                 xm32ColoredText(r,label,labelX,y,1,159,181,204);
             }
             Uint8 red=113,green=133,blue=160;
-            if(held){red=43;green=48;blue=57;}
-            else if(!e.noBox && native>=e.firstFrame && native<=activeEnd){
+            if(xm30ActiveAt(e,native)){
                 red=93;green=224;blue=135;
             }else if(e.source==1 && e.spawnFrame &&
                      native>=e.spawnFrame &&
                      (!e.despawnFrame || native<e.despawnFrame)){
-                if(!e.noBox && native>activeEnd){
+                if(!e.noBox && native>e.hitboxLastFrame){
                     red=86;green=157;blue=204;
                 }else{red=253;green=204;blue=96;}
             }
@@ -300,7 +297,7 @@ static inline void xm41DrawFrameCard(SDL_Renderer* r,const SDL_Rect& card,
                     tick(x+1,y+HIT_Y+BAR_H,1,86,193,243);
             }
             for(int w=0;w<STEP-1;++w){
-                if(held)tick(x+w,y+MOVE_Y,BAR_H,43,48,57);
+                if(held)tick(x+w,y+MOVE_Y,BAR_H,109,116,128);
                 else if(e.attackObserved && native>=e.attackStartFrame &&
                         native<=actionEnd)
                     tick(x+w,y+MOVE_Y,BAR_H,236,150,99);
@@ -319,8 +316,7 @@ static inline void xm41DrawFrameCard(SDL_Renderer* r,const SDL_Rect& card,
         const int x=x0+(int)t.column(at)*STEP;
         const int y=card.y+HEAD+(int)row*ROW;
         tick(x+1,y+HIT_Y-3,3,249,57,66);
-        tick(x,y+HIT_Y,2,255,126,126);
-        tick(x+1,y+HIT_Y,2,249,57,66);
+        // Red is a separate marker; never overwrite the collision lane.
     }
 }
 
