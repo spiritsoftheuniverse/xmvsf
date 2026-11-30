@@ -457,7 +457,7 @@ public:
 
     std::string GameLabel(int row) const {
         if (row == 0) return cps2recomp::FeatureOn("xmvsf_version4")
-            ? "VERSION 4 (X-MEN VS. STREET FIGHTER II)" : "VERSION 3 (X-MEN VS. STREET FIGHTER)";
+            ? "VERSION 4 (X-MEN VS. STREET FIGHTER II)" : "VERSION 2 (X-MEN VS. STREET FIGHTER)";
         if (row == 1) return std::string("TOURNAMENT : ") +
                              (cps2recomp::FeatureOn("xmvsf_tournament") ? "ON" : "OFF");
         if (row == 2) return "DOUBLE FEATURE : NOT PORTED";

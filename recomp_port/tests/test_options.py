@@ -118,6 +118,9 @@ def main():
     actions = BIND.read_text(encoding="utf-8")
     require_matching_versions(HOME.read_text(encoding="utf-8"), art, minimum=(87, 442))
     assert '"VERSION 4 (X-MEN VS. STREET FIGHTER II)"' in src
+    assert '"VERSION 2 (X-MEN VS. STREET FIGHTER)"' in src
+    assert '"VERSION 3 (X-MEN VS. STREET FIGHTER)"' not in src
+    assert '142 + i * 45, 2.0f, brightness' in art
     assert 'SetFeature("xmvsf_version4"' in src
     assert 'GameAvailable(int row)' in src and 'NextGameRow(gameRow_,dy)' in src
     assert 'OptionsPanel::GameAvailable(i)' in art

@@ -2,7 +2,7 @@
 
 Game options now share a single row-availability rule: version, tournament,
 stun, free play, difficulty, speed selectable; Double Feature skipped.
-Version 3 is the default (preserves current sound); Version 4 enables only
+Version 2 is the default (preserves current sound); Version 4 enables only
 the first restored V4-specific patch, the old Storm voice filter. Tournament
 and stun remain independent. This is not yet full FBNeo V4 parity.
 
@@ -23,3 +23,7 @@ and mute decision. The upstream ladder movie reaches the partner fight
 but is not a verified Storm attack replay. No actual final-fight execution
 or local Windows build is claimed. The new serialized filter history may
 invalidate older saves. No ROM modifications or Stable changes.
+
+87.529: Correct the baseline label to Version 2 and use an exact integer 2x
+small-font source scale for Game rows, retaining original atlas colors and
+nearest-neighbor sampling. Window-level noninteger scaling remains possible.

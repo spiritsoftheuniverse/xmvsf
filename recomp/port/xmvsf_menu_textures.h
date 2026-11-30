@@ -390,7 +390,9 @@ public:
                 const std::string label = options.GameLabel(i);
                 const bool unavailable = !OptionsPanel::GameAvailable(i);
                 const int brightness = unavailable ? 64 : i == options.GameRow() ? 255 : 138;
-                center(label.c_str(), 480, 142 + i * 45, i == 0 ? 1.50f : 1.85f, brightness);
+                // Exact 2x source pixels: no per-glyph fractional resampling.
+                // Even the longest version label fits the 960px menu canvas.
+                center(label.c_str(), 480, 142 + i * 45, 2.0f, brightness);
             }
             center("BOARD SETTINGS TAKE EFFECT ON RESTART", 480, 480, 1.35f, 131);
         } else if (options.Tab() == 1) {
@@ -435,7 +437,7 @@ public:
             center(notice, 480, 462, 1.45f, options.Capturing() ? 255 : 173);
         }
         center("A SELECT   B / ESC BACK", 480, 511, 1.5f, 176);
-        left("TEST 87.528", 834, 523, 1.05f, 160);
+        left("TEST 87.529", 834, 523, 1.05f, 160);
         if (present) SDL_RenderPresent(renderer);
         return true;
     }
@@ -485,7 +487,7 @@ public:
         GlyphText(renderer, menu_.small_, captionFont,
                   "ESC TO RETURN", 18, 522, 1.08f, 185, 0);
         GlyphText(renderer, menu_.small_, captionFont,
-                  "TEST 87.528", 942, 522, 1.08f, 185, 2);
+                  "TEST 87.529", 942, 522, 1.08f, 185, 2);
         if (present) SDL_RenderPresent(renderer);
         return true;
     }
