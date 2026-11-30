@@ -372,7 +372,7 @@ void Raster::DrawObjects(int rasterLine, const Layers &layers, const PictureOpti
                     continue;
                 if (shown) {
                     pens[px] = static_cast<uint16_t>(t.colour + pen);
-                    if (stunOcclusion) stunOcclusion[px]=stun_depth::Object(t.level);
+                    if (stunOcclusion) stunOcclusion[px]=stun_depth::Object(t.level,options.customCombatHud);
                     // 87.492: report only an OAM pixel that actually
                     // survived alpha, priority, native HUD concealment.
                     // OAM entry identity survives 16px tile expansion.
