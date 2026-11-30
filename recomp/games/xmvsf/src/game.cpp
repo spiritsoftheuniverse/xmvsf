@@ -118,10 +118,11 @@ void RegisterGame() {
         machine.video.hudShockFrame = static_cast<unsigned>(machine.frame);
         machine.video.hudShockPhase = Ram8(xmvsf::kFight);
         machine.video.hudShockGameStep = Ram16(xmvsf::kGameStep);
+        // Record actual host panel words before any optional tag/owner routing.
+        xmvsf_f10::Capture::Get().BeforeRouting(machine);
         tag::BeforeFrame(machine);
         BoardBeforeFrame(machine);
         ChoosingBeforeFrame(machine);
-        xmvsf_f10::Capture::Get().BeforeRouting(machine);
         marvel::WidescreenBeforeFrame(machine);
         const uint16_t physicalP1=machine.players[0];
         session::BeforeFrame(machine);
