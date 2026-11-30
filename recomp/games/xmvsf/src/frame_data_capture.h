@@ -17,13 +17,23 @@ inline unsigned w(const M68K& c,unsigned a){return (b(c,a)<<8)|b(c,a+1);}
 inline unsigned d(const M68K& c,unsigned a){return (w(c,a)<<16)|w(c,a+2);}
 inline int s(M68K& c,unsigned a){return int16_t(w(c,a));}
 inline bool live(Machine& m){return session::InSession()&&m.ram[0x5000]==8&&
-    d(m.cpu,0xffa014)==0xff4000u;}
+    w(m.cpu,xmvsf::kGameStep)==xmvsf::kGameMatch&&b(m.cpu,xmvsf::kPlaying)!=0;}
 inline bool enabled(){return FeatureOn("xmvsf_training_frame_data");}
 inline void Before(Machine& m){
     if(RunningAhead())return;
-    const bool on=enabled()&&live(m);
+    const bool setting=enabled(), combat=live(m);
+    const bool on=setting&&combat;
+    static int lastGate=-1;
+    const int gate=(setting?1:0)|(combat?2:0);
+    if(gate!=lastGate){
+        lastGate=gate;
+        if(setting||data.enabled)std::fprintf(stderr,"XMVSF FRAME GATE setting=%u combat=%u phase=%02X game=%04X playing=%u profile=%08X frame=%llu\n",unsigned(setting),unsigned(combat),m.ram[0x5000],w(m.cpu,xmvsf::kGameStep),b(m.cpu,xmvsf::kPlaying),d(m.cpu,0xffa014),static_cast<unsigned long long>(m.frame));
+    }
     if(!on){if(data.enabled||data.inCombat)Reset(false);return;}
-    if(!data.enabled||(lastFrame!=~uint64_t(0)&&m.frame<lastFrame))Reset(true);
+    if(!data.enabled||(lastFrame!=~uint64_t(0)&&m.frame<lastFrame)){
+        Reset(true);
+        std::fprintf(stderr,"XMVSF FRAME COLLECTOR READY frame=%llu\n",static_cast<unsigned long long>(m.frame));
+    }
     data.beginCombat();
     for(int p=0;p<2;++p){
         const uint16_t now=m.players[p];
@@ -101,6 +111,8 @@ inline void After(Machine& m){
     }
     const auto before=data.eventsCreated;
     data.onFrame(samples[0],samples[1],actors[0],actors[1]);
+    if(std::getenv("XMVSF_FRAME_DATA_TRACE")&&(data.wallFrame[0]<=1u||data.wallFrame[0]%300u==0u))
+        std::fprintf(stderr,"XMVSF FRAME SAMPLE frame=%llu clocks=%llu/%llu wall=%llu/%llu cards=%d P1=%04X/%04X P2=%04X/%04X\n",static_cast<unsigned long long>(m.frame),data.playerFrame[0],data.playerFrame[1],data.wallFrame[0],data.wallFrame[1],data.count,actors[0].nativeAction,actors[0].mode,actors[1].nativeAction,actors[1].mode);
     if(std::getenv("XMVSF_FRAME_DATA_TRACE")&&before!=data.eventsCreated&&data.count){
         const auto& e=data.history[data.count-1];
         std::fprintf(stderr,"XMVSF FRAME CARD frame=%llu P%d startup=%d family=%02X source=%d native=%llu wall=%llu\n",
