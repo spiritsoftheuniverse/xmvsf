@@ -39,6 +39,17 @@ def main():
     assert 'presenter.SetF10Status(f10Recording, f10Label);' in front
     assert 'SDL_SetWindowTitle(window, f10Title.c_str());' in front
     assert "ev.key.scancode == SDL_SCANCODE_F9" in front
+    # Plain and modified F9 events share one exclusive capture route.
+    handler = front.split("ev.key.scancode == SDL_SCANCODE_F9 && homeEnabled)", 1)[1].split("continue;", 1)[0]
+    assert "replay.Start(root)" in handler and "replay.Stop(" in handler
+    assert "presenter.SetF10Status(replay.Active(),immediate)" in handler
+    assert "SDL_SetWindowTitle(window,f10LastTitle.c_str())" in handler
+    assert "graphicsInspector.Toggle(" not in handler
+    assert "quickState(" not in handler
+    assert "ev.key.scancode == SDL_SCANCODE_F8) {" in front
+    assert "port.Windowed(underlying" not in front
+    assert "F9_REPLAY_EXCLUSIVE_V2 READY" in front
+    assert "SDL_SetRenderClipRect(m_renderer,nullptr);" in present_cpp
     assert "auto &f10 = xmvsf_f10::Capture::Get();" in front
     assert "f10.Start(*port.machine," in front
     assert "session::CompletingP1Selection()" not in front
