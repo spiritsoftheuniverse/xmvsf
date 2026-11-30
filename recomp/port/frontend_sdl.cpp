@@ -463,6 +463,9 @@ int RunWindowed(Port &port) {
     const XM8733::BarArt stunBase{reinterpret_cast<const unsigned char*>(stunArt.pixels.data()),
         stunArt.width,stunArt.height,stunArt.width*4};
     xmvsf_combat::Hud combatHud;
+    // Local Versus starts through native Start pulses, never training routing.
+    bool versusJoining=false;
+    unsigned versusJoinFrames=0;
     combatHud.Configure(homeEnabled && !(std::getenv("XMVSF_COMBAT_HUD") &&
         std::strcmp(std::getenv("XMVSF_COMBAT_HUD"),"0")==0));
     xmvsf_stun::Meter stunBar;
@@ -1114,6 +1117,7 @@ int RunWindowed(Port &port) {
                         if (!trainingWaitingFight && !port.menu.muted && !audioLog)
                             homeAudio.Select(); // missing WAV/device: retain button feedback
                         combatHud.SetMode(xmvsf_combat::Mode::Training);
+                        versusJoining=false;
                         session::StartSession(*port.machine);
                         stagePicker.Close();
                         home.Hide();
@@ -1126,6 +1130,7 @@ int RunWindowed(Port &port) {
                 switch (choice) {
                 case xmvsf_home::Action::Arcade:
                     combatHud.SetMode(xmvsf_combat::Mode::Arcade);
+                    versusJoining=false;
                     if (stageBeforeTraining >= 0) {
                         SetFeatureForNow(session::kStageFeature, stageBeforeTraining);
                         stageBeforeTraining = -1;
@@ -1154,8 +1159,9 @@ int RunWindowed(Port &port) {
                         port.opt.soundtrack.clear();
                         trainingSelectSongOverride = false;
                     }
-                    // First slice: original two-player local arcade with free play;
-                    // both players press Start. Full selection lifecycle comes next.
+                    // Join both native sides with Start, no training input takeover.
+                    versusJoining=true;
+                    versusJoinFrames=0;
                     EndSessionFeatures();
                     SetFeature("free_play", true);
                     ensureSelectMusic();
@@ -1211,6 +1217,18 @@ int RunWindowed(Port &port) {
                 home.Open();
             }
             heldAtClose &= previousPad;
+            // Character selection uses physical A/B independently of combat
+            // remapping. Leave Training's established owner path untouched.
+            if(homeEnabled&&!session::InSession()&&!home.Visible()&&!options.Active()&&
+               !port.menu.IsOpen()&&port.machine->ram[0x5104]==0&&port.machine->ram[0x5105]==4){
+                for(int p=0;p<2;++p){
+                    if(auto* gp=owners.Gamepad(p)){
+                        pads[p]&=static_cast<uint16_t>(~(kKick1|kKick2));
+                        if(SDL_GetGamepadButton(gp,SDL_GAMEPAD_BUTTON_SOUTH))pads[p]|=kKick1;
+                        if(SDL_GetGamepadButton(gp,SDL_GAMEPAD_BUTTON_EAST))pads[p]|=kKick2;
+                    }
+                }
+            }
             for (int player = 0; player < Machine::kMaxPlayers; player++) {
                 port.pad[player] = pads[player] & ~heldAtClose;
             }
@@ -1307,7 +1325,7 @@ int RunWindowed(Port &port) {
         }
 
         homeAudio.Step(home.Visible() || options.Active()); // XMVSF_RECOMP_OPTIONS_87_442
-        if (home.Visible()) { versusAudio.Stop(); stunBar.Reset(); combatHud.Reset(); }
+        if (home.Visible()) { versusAudio.Stop(); stunBar.Reset(); combatHud.Reset(); versusJoining=false; }
         if (options.Active()) { // XMVSF_RECOMP_OPTIONS_87_442: three native tabs
             if (presenter.Renderer()) {
                 presenter.UseClassicMenuCanvas(true);
@@ -1421,6 +1439,25 @@ int RunWindowed(Port &port) {
                 const std::string root=f6Folder&&*f6Folder?f6Folder:"../screenshots/";
                 if(xmvsf_replay::Current().Start(root))xmvsf_f10::Capture::Get().Start(*port.machine,root);
                 replayKeyEvidence("AUTO SELECT START");
+            }
+        }
+        if(versusJoining){
+            const auto& r=port.machine->ram;
+            const unsigned joined=r[0x5101]&3u;
+            const bool selection=r[0x5104]==0&&r[0x5105]==4;
+            if(joined==3u&&selection){
+                versusJoining=false;
+                std::fprintf(stderr,"XMVSF VERSUS both native players joined\n");
+            }else if(++versusJoinFrames>4000u){
+                versusJoining=false;
+                std::fprintf(stderr,"XMVSF VERSUS native join timed out; manual Start remains available\n");
+            }else{
+                // Same pulse cadence as native Training boot, but no
+                // training flags, dummy, fast-forward, or artificial picks.
+                if(versusJoinFrames%16u<6u){
+                    if(!(joined&1u))port.pad[0]|=kStart;
+                    else if(!(joined&2u))port.pad[1]|=kStart;
+                }
             }
         }
         const bool ran = port.Tick();
