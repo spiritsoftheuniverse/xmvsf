@@ -110,6 +110,7 @@ public:
     // `height` pixels, red in the low byte, each colour already multiplied by its alpha; stretched to the window.
     // None (nullptr) draws nothing over it. Not through a shader preset.
     void SetOverlay(const uint32_t *pixels, int width, int height);
+    void SetSidePane(std::function<void(SDL_Renderer*)> draw){m_sidePane=std::move(draw);}
     // XMVSF 87.474: persistent on-screen F10 recording status. Applied
     // AFTER the native video and its existing touch/transition overlay.
     void SetF10Status(bool active, const std::string &message) {
@@ -154,6 +155,7 @@ private:
     bool m_f10Active = false;
     std::string m_f10Message;
     // SDL's renderer
+    std::function<void(SDL_Renderer*)> m_sidePane;
     SDL_Renderer *m_renderer = nullptr;
     bool m_classicPixels = false, m_classicLogicalMenu = false;
     SDL_Texture *m_texture = nullptr, *m_enlarged = nullptr;
