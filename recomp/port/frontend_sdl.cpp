@@ -6,6 +6,7 @@
 
 #include "bindings.h"
 #include "xmvsf_training_menu.h"
+#include "xmvsf_frame_pane.h"
 #include "xmvsf_home.h" // XMVSF_RECOMP_HOME_87_435
 #include "xmvsf_menu_audio.h" // XMVSF_RECOMP_HOME_87_437
 #include "xmvsf_versus_audio.h" // 87.482: FBNeo native VS timing and one-shot song
@@ -442,6 +443,7 @@ int RunWindowed(Port &port) {
     xmvsf_home::Menu home(homeEnabled);
     xmvsf_home::TrainingMenu trainingMenu;
     bool trainingCoinHeld=false;
+    bool framePaneSized=false;
     unsigned previousTrainingButtons=0;
     auto trainingLive=[&](){return homeEnabled&&port.machine&&session::InSession()&&
         port.machine->ram.size()>=0x10000u&&port.machine->ram[0x5000]==8u;};
@@ -1245,6 +1247,10 @@ int RunWindowed(Port &port) {
             f10LastTitle = f10Title;
         }
 
+        // Original Stage31: reserve a 240/540 gutter beside, never over, the fight.
+        const bool framePaneWanted=trainingLive()&&!home.Visible()&&!options.Active()&&
+            !port.menu.IsOpen()&&FeatureOn("xmvsf_training_frame_data")&&presenter.Renderer();
+        const bool paneTransition=framePaneWanted!=framePaneSized;
         // The window takes the picture's shape again when that changes (widescreen, or the Display page's
         // shape), and its size when the Display page's size does: a window only, not full screen or maximized
         {
@@ -1261,13 +1267,19 @@ int RunWindowed(Port &port) {
                     if (size != shownSize || Turned() != shownTurned) {
                         windowHeight = windowTall(size);
                     }
-                    SDL_SetWindowSize(window, static_cast<int>(std::lround(windowHeight * windowShape(now))), windowHeight);
+                    const int gutter=framePaneWanted?(windowHeight*240+270)/540:0;
+                    SDL_SetWindowSize(window, static_cast<int>(std::lround(windowHeight * windowShape(now)))+gutter, windowHeight);
                 }
                 shownColumns = now;
                 shownShape = DisplayShape();
                 shownSize = size;
                 shownTurned = Turned();
+            } else if(paneTransition&&!(SDL_GetWindowFlags(window)&(SDL_WINDOW_FULLSCREEN|SDL_WINDOW_MAXIMIZED))){
+                int w=0,h=0;SDL_GetWindowSize(window,&w,&h);
+                const int gutter=(h*240+270)/540;
+                SDL_SetWindowSize(window,std::max(1,w+(framePaneWanted?gutter:-gutter)),h);
             }
+            framePaneSized=framePaneWanted;
         }
         followShader();
         presenter.SetVsync(xmvsfClassic ? true : FeatureOn("display_vsync")); // 87.440 SDL2-style VSync
@@ -1283,8 +1295,15 @@ int RunWindowed(Port &port) {
         const bool turned = Turned();
         // (a framed picture, Port::Framed: in the shape of its columns)
         const int shapeColumns = port.FramedColumns() ? port.FramedColumns() : port.ShownWidth();
+        const bool framePane=framePaneWanted&&presenter.Renderer()&&!turned;
+        const int gutter=framePane?std::min(width/3,(height*240+270)/540):0;
         const SDL_FRect where = turned ? FitPicture(width, height, Video::kHeight, port.ShownWidth(), DisplayShape(), DisplayScaling())
-                                       : FitPicture(width, height, shapeColumns, Video::kHeight, DisplayShape(), DisplayScaling());
+                                       : FitPicture(std::max(1,width-gutter), height, shapeColumns, Video::kHeight, DisplayShape(), DisplayScaling());
+        if(framePane){
+            const SDL_FRect pane{where.x+where.w,where.y,
+                std::min(float(gutter),where.h*240.f/540.f),where.h};
+            presenter.SetSidePane([pane](SDL_Renderer* r){xmvsf_home::frame_pane::Draw(r,pane);});
+        }else presenter.SetSidePane({});
         const SDL_FRect menuWhere = turned ? FitPicture(width, height, port.ShownWidth(), Video::kHeight, DisplayShape(), DisplayScaling()) : where;
         touch.Layout(width, height, where);
         int touchWidth = 0, touchHeight = 0;
@@ -1631,7 +1650,7 @@ int RunWindowed(Port &port) {
                 drawn = true;
             }
         }
-        if (!drawn && !trainingMenu.Active() && !(trainingLive()&&FeatureOn("xmvsf_training_display")) && !graphicsInspector.Active() && port.gpuWanted &&
+        if (!drawn && !framePane && !trainingMenu.Active() && !(trainingLive()&&FeatureOn("xmvsf_training_display")) && !graphicsInspector.Active() && port.gpuWanted &&
             !(stunBar.Active() && port.ShownWidth()==384) &&
             presenter.UsesGpu() && !presenter.Shaded() &&
             !turned && !port.FramedColumns()) {
@@ -1684,6 +1703,8 @@ int RunWindowed(Port &port) {
             if (graphicsInspector.Active() && homeEnabled)
                 graphicsInspector.Paint(shown, port.ShownWidth(), Video::kHeight,
                                         graphicsSnapshot, port.machine->frame);
+            if(framePane&&!trainingMenu.Active()&&!graphicsInspector.Active()&&!isZoomed&&!zoomed.columns&&FeatureOn("xmvsf_version4"))
+                xmvsf_home::frame_pane::Float(shown,port.ShownWidth(),Video::kHeight);
             if(trainingMenu.Active()){
                 const int w=zoomed.columns?zoomed.width:port.ShownWidth();
                 const int h=zoomed.columns?zoomed.height:Video::kHeight;
