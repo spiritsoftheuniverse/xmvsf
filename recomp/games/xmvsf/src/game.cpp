@@ -14,6 +14,7 @@
 #include "storm_voice.h"
 #include "dizzy_native.h"
 #include "cyclops_release.h"
+#include "dash_startup.h"
 #include "../../../runtime/state.h"
 #include <cstdlib>
 #include "../../../port/xmvsf_m68k_capture.h" // 87.472 native-frame F10 diagnostics
@@ -24,6 +25,7 @@ namespace cps2recomp {
 static xmvsf_tournament::Rules tournamentRules;
 static xmvsf_voice::Filter stormVoice;
 static xmvsf_cyclops::Tracker cyclopsRelease;
+static xmvsf_dash::Controller dashStartup;
 
 void DescribeEngine(); // engine.cpp
 void RegisterCoins(); // coins.cpp
@@ -132,6 +134,10 @@ void RegisterGame() {
             FeatureOn("xmvsf_version4") && !marvel::ModelViewer() &&
             !modes::StageViewer() && !modes::AttractMode() &&
             Ram16(xmvsf::kGameStep)==xmvsf::kGameMatch && Ram8(xmvsf::kPlaying)!=0);
+        dashStartup.frame(static_cast<unsigned>(machine.frame), machine.ram.data(),
+            FeatureOn("xmvsf_version4") && !marvel::ModelViewer() &&
+            !modes::StageViewer() && !modes::AttractMode() &&
+            Ram16(xmvsf::kGameStep)==xmvsf::kGameMatch && Ram8(xmvsf::kPlaying)!=0);
         // Native CPU has finished the hit. Sample the real routed buttons
         // (bits 4..9, LP MP HP LK MK HK) before training/mode processing.
         tournamentRules.Frame(machine.ram.data(),
@@ -159,6 +165,7 @@ void RegisterGame() {
         ar.Pod(xmvsf_dizzy::resistance);
         ar.Pod(xmvsf_dizzy::popExit);
         ar.Pod(cyclopsRelease); // rollback-safe per-throw controller and frame clock
+        ar.Pod(dashStartup); // rollback-safe native dash-entry tracking
         session::State(ar);
         modes::State(ar);
         ModesState(ar);
