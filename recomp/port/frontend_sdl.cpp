@@ -497,6 +497,7 @@ int RunWindowed(Port &port) {
     bool trainingWaitingFight = false; // 87.469: stage image holds until the voice finishes
     // F10 feedback is visual and independent of the diagnostic's file I/O.
     bool f10PreviousActive = false;
+    if(homeEnabled)std::fprintf(stderr,"XMVSF F9_REPLAY_EXCLUSIVE_V2 READY (F9 record; Ctrl+F8 inspector; Shift+F5 load)\n");
     std::string f10Notice;
     uint64_t f10NoticeUntil = 0;
     std::string f10LastTitle = title;
@@ -630,7 +631,7 @@ int RunWindowed(Port &port) {
             // 87.472: F10 toggles a native M68K/OAM capture. This is independent
             // of SDL presentation, so fast-forward/hidden selection is included.
             if (ev.type == SDL_EVENT_KEY_DOWN &&
-                ev.key.scancode == SDL_SCANCODE_F9 && !(ev.key.mod & (SDL_KMOD_SHIFT|SDL_KMOD_CTRL)) && homeEnabled) {
+                ev.key.scancode == SDL_SCANCODE_F9 && homeEnabled) {
                 if (!ev.key.repeat && homeEnabled && port.machine) {
                     auto &f10 = xmvsf_f10::Capture::Get();
                     auto& replay=xmvsf_replay::Current();
@@ -638,6 +639,7 @@ int RunWindowed(Port &port) {
                     const std::string root=f6Folder&&*f6Folder?f6Folder:"../screenshots/";
                     if(wasRecording){replay.Stop("F9 stop");f10.Stop("F9 stop");}
                     else if(replay.Start(root))f10.Start(*port.machine,root);
+                    std::fprintf(stderr,"XMVSF F9 KEY frame=%llu mod=%04X recording=%u inspector=%u\n",static_cast<unsigned long long>(port.machine->frame),unsigned(ev.key.mod),unsigned(replay.Active()),unsigned(graphicsInspector.Active()));
                     f10PreviousActive=replay.Active();
                     if (wasRecording) {
                         f10Notice = "F9 SAVED";
@@ -648,6 +650,10 @@ int RunWindowed(Port &port) {
                     } else {
                         f10Notice.clear();
                     }
+                    const std::string immediate=replay.Active()?"F9 REC  0 FRAMES":f10Notice;
+                    presenter.SetF10Status(replay.Active(),immediate);
+                    f10LastTitle=std::string(title)+" ["+immediate+"]";
+                    SDL_SetWindowTitle(window,f10LastTitle.c_str());
                 }
                 continue;
             }
@@ -660,7 +666,7 @@ int RunWindowed(Port &port) {
                 !options.Active() && !port.menu.IsOpen();
             if (ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat &&
                 inspectInput && (ev.key.mod & SDL_KMOD_CTRL) && !(ev.key.mod & SDL_KMOD_SHIFT) &&
-                ev.key.scancode == SDL_SCANCODE_F9) {
+                ev.key.scancode == SDL_SCANCODE_F8) {
                 // F9 selects the object family implicated by the
                 // native capture if those wall sources are present now.
                 // This is an inspector VIEW choice, not a renderer filter.
@@ -799,12 +805,11 @@ int RunWindowed(Port &port) {
                 } else if (multi && !port.menu.IsOpen() && ev.key.scancode == SDL_SCANCODE_N && !ev.key.repeat) {
                     port.Key('n');
                 } else if (ev.key.scancode == SDL_SCANCODE_F5 || ev.key.scancode == SDL_SCANCODE_F9) {
-                    // F5 saves; Shift+F9 restores in XMVSF when F9 owns
-                    // the read-only source inspector. Other games retain F9.
-                    if (!port.menu.IsOpen() &&
-                        (ev.key.scancode == SDL_SCANCODE_F5 ||
-                         !homeEnabled || (ev.key.mod & SDL_KMOD_SHIFT))) {
-                        quickState(ev.key.scancode == SDL_SCANCODE_F5);
+                    // XMVSF F9 is exclusively recording. Shift+F5 loads.
+                    // Non-XMVSF games retain their original F5/F9 binding.
+                    if (!port.menu.IsOpen() && (!homeEnabled || ev.key.scancode==SDL_SCANCODE_F5)) {
+                        quickState(ev.key.scancode == SDL_SCANCODE_F5 &&
+                            (!homeEnabled || !(ev.key.mod & SDL_KMOD_SHIFT)));
                     }
                 } else if (ev.key.scancode == SDL_SCANCODE_F7) {
                     // F6 is reserved for native screenshots. Shift+F7 keeps
@@ -1686,9 +1691,10 @@ int RunWindowed(Port &port) {
                     cps2recomp::ChoosingVisualCommittedId(1u, 0u))) {
                 presenter.UseClassicMenuCanvas(false);
                 if(xmvsf_replay::Current().Active()){
-                    std::vector<uint32_t> underlying;Zoomed rawZoom;
-                    port.Windowed(underlying,rawZoom);
-                    xmvsf_replay::Current().Picture(port.machine->frame,xmvsf_replay::NativePicture,underlying.data(),port.ShownWidth(),Video::kHeight);
+                    // Read the completed machine framebuffer directly. Windowed()
+                    // mutates camera/zoom/readout state and must never be run
+                    // a second time merely to observe the native picture.
+                    xmvsf_replay::Current().Picture(port.machine->frame,xmvsf_replay::NativePicture,port.machine->Picture(),port.machine->PictureWidth(),Video::kHeight);
                     xmvsf_replay::Current().Picture(port.machine->frame,xmvsf_replay::ShownPicture,image->pixels.data(),image->width,image->height);
                 }
                 presenter.Show(image->pixels.data(), image->width,
@@ -1696,7 +1702,7 @@ int RunWindowed(Port &port) {
                 drawn = true;
             }
         }
-        if (!drawn && !xmvsf_replay::Current().Active() && !framePane && !trainingMenu.Active() && !(trainingLive()&&FeatureOn("xmvsf_training_display")) && !graphicsInspector.Active() && port.gpuWanted &&
+        if (!drawn && !framePane && !trainingMenu.Active() && !(trainingLive()&&FeatureOn("xmvsf_training_display")) && !graphicsInspector.Active() && port.gpuWanted &&
             !(stunBar.Active() && port.ShownWidth()==384) &&
             presenter.UsesGpu() && !presenter.Shaded() &&
             !turned && !port.FramedColumns()) {
@@ -1728,6 +1734,8 @@ int RunWindowed(Port &port) {
                     port.ShownWidth(), Video::kHeight, where, isZoomed ? &zoomed : nullptr);
             }
         }
+        if(drawn&&!customChoosing&&xmvsf_replay::Current().Active())
+            xmvsf_replay::Current().Picture(port.machine->frame,xmvsf_replay::NativePicture,port.machine->Picture(),port.machine->PictureWidth(),Video::kHeight);
         if (!drawn && turned) {
             // (the camera's zoom is a fighting game's: not with the picture turned)
             static std::vector<uint32_t> upright;
