@@ -68,7 +68,7 @@ public:
         if(frames_>=MaxFrames){Stop("frame limit");return;}
         if(lastState_!=~uint64_t(0)&&m.frame<lastState_){Stop("native clock reset");return;}
         if(m.ram.size()<0x10000u||m.objectRam.size()<0x4000u)return;
-        raw_.clear();raw_.reserve(0x16080u);
+        raw_.clear();raw_.reserve(0x48080u);
         for(unsigned i=0;i<8;++i)Push(raw_,m.cpu.d[i]);
         for(unsigned i=0;i<8;++i)Push(raw_,m.cpu.a[i]);
         Push(raw_,m.cpu.pc);Push(raw_,uint32_t(m.cpu.cycles));Push(raw_,uint32_t(m.cpu.cycles>>32));
@@ -79,6 +79,12 @@ public:
         for(auto n:m.cpsA)Push(raw_,n);
         for(auto n:m.cpsB)Push(raw_,n);
         for(auto n:m.objectRegs)Push(raw_,n);
+        Push(raw_,unsigned(m.cpu.flagC)|(unsigned(m.cpu.flagV)<<1)|(unsigned(m.cpu.flagZ)<<2)|(unsigned(m.cpu.flagN)<<3)|(unsigned(m.cpu.flagX)<<4));
+        raw_.insert(raw_.end(),m.soundRam2,m.soundRam2+0x1000);
+        Push(raw_,static_cast<uint32_t>(m.videoRam.size()));
+        raw_.insert(raw_.end(),m.videoRam.begin(),m.videoRam.end());
+        Push(raw_,static_cast<uint32_t>(m.extraRam.size()));
+        raw_.insert(raw_.end(),m.extraRam.begin(),m.extraRam.end());
         if(Write(NativeState,m.frame,0,0,raw_.data(),raw_.size())){
             lastState_=m.frame;++frames_;
             if(frames_%60u==0)std::fflush(file_);
@@ -97,8 +103,8 @@ public:
         Put(data,offset);Put(data+4,unsigned(allowed));
         std::memcpy(data+8,bytes,16);
         std::snprintf(reinterpret_cast<char*>(data+24),40,"%s",tag);
-        // Sound writes occur BEFORE Machine::frame increments.
-        Write(Sound,frame+1,0,0,data,sizeof(data));
+        // Callers supply the completed-frame ID explicitly.
+        Write(Sound,frame,0,0,data,sizeof(data));
     }
 };
 inline Recorder& Current(){static Recorder recorder;return recorder;}
