@@ -88,6 +88,7 @@ struct Description {
     // meter's top (parts of the picture, and its line)
     float inputY = 0.30f, inputSpacing = 0.062f, framesY = 0.72f;
     int framesTop = 193;
+    bool ownFramePresentation = false; // game supplies its own frame-data UI
     // The dummy: what the game adds to what it is told of the fight (none: nothing), what the game does after the dummy
     // has worked the controls, and whether it acts only once a round's aids have started afresh
     void (*dummyView)(Machine &machine, fight::DummyView &view) = nullptr;
