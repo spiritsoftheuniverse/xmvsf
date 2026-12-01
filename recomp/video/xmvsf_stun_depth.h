@@ -21,9 +21,11 @@ inline bool Scenery(unsigned priority,unsigned tile,unsigned palette,bool wall) 
 inline constexpr bool Object(unsigned priority) {return priority>=Threshold;}
 inline constexpr bool ActorObject(unsigned priority,unsigned palette,bool scenery) {
     if(scenery)return false;
-    // Retain fighter ink even at lower scroll priorities. Other
-    // foreground combat/effect ink follows the original HUD layer gate.
-    return (palette>=0x0cu && palette<=0x17u) || priority>=Threshold;
+    // The authored HUD is behind visible combat/effect objects, regardless
+    // of their priority against scroll. Stage-owned objects were excluded
+    // above. Palette 09..0B and 18..19 may contain low-priority effects.
+    (void)priority;(void)palette;
+    return true;
 }
 static_assert(!Object(0) && !Object(4) && Object(5) && Object(7));
 static_assert(ActorObject(0,0x0c,false) && ActorObject(7,0x18,false));
