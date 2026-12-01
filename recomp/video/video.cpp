@@ -502,7 +502,7 @@ void Video::DrawScroll(int which, int rasterLine, uint16_t *pens, uint8_t *prior
 // kept apart, so (as MAME does) they are drawn front to back and a pixel once claimed stays claimed.
 template <bool kWide>
 void Video::DrawObjects(int rasterLine, uint16_t *pens, uint8_t *priority, const uint32_t *masks,
-                        uint8_t *marks, uint8_t *hudInk) {
+                        uint8_t *marks, uint8_t *hudInk, bool customStage) {
     const int xOffset = 64 - m_src.objectRegs[kObjXOffset];
     const int yOffset = 16 - m_src.objectRegs[kObjYOffset];
     const int width = kWide ? Width() : +kWidth;
@@ -540,6 +540,7 @@ void Video::DrawObjects(int rasterLine, uint16_t *pens, uint8_t *priority, const
             static_cast<unsigned>(attr), level,
             static_cast<unsigned>(across), static_cast<unsigned>(down)});
         const bool scenerySource = stun_depth::Scenery(level,code,attr & 0x1Fu,wallSource);
+        if(customStage && scenerySource)continue;
         const bool hudSource = hudShock && !wallSource &&
             (customCombatHud
                 ? xmvsf_vs::AuthoredHudSource(nativeHudPhase,level,attr & 0x1Fu,code,
@@ -903,6 +904,8 @@ void Video::RenderLineAs(int line, uint32_t *out) {
         default: return false;
         }
     };
+    const uint32_t* stage = width==384 && customStageLine && !layerProbe
+        ? customStageLine(customStageUser,line) : nullptr;
     const unsigned order[3] = {l0, l1, l2};
     if (layerProbe) {
         for (int which = 0; which < 3; which++) {
@@ -910,7 +913,7 @@ void Video::RenderLineAs(int line, uint32_t *out) {
         }
     }
     for (int n = 0; n < 3; n++) {
-        if (order[n] && enabled(order[n])) {
+        if (!stage && order[n] && enabled(order[n])) {
             DrawScroll<kWide>(static_cast<int>(order[n]) - 1, rasterLine, pens, priority, static_cast<uint8_t>(1u << n));
         }
     }
@@ -947,11 +950,12 @@ void Video::RenderLineAs(int line, uint32_t *out) {
         memset(captureStunOcclusion,0,width);
     if (layerMask & 1) {
         DrawObjects<kWide>(rasterLine, pens, priority, masks,
-                           marking ? marks : nullptr, hudInk);
+                           marking ? marks : nullptr, hudInk, stage!=nullptr);
     }
     for (int x = 0; x < width; x++) {
         if (captureObjectPens) captureObjectPens[x] = priority[x] == 31 ? pens[x] : 0xFFFFu;
-        out[x] = m_palette[pens[x]];
+        out[x] = stage && (control & layerMask & 0x0eu) && pens[x]==0xbffu
+            ? stage[x]&0xffffffu : m_palette[pens[x]];
         if (hudInk[x]) {
             // FBNeo's shineRGB uses 00RRGGBB; recomp's output is
             // 00BBGGRR. Swap endpoints, run the IDENTICAL color math,
