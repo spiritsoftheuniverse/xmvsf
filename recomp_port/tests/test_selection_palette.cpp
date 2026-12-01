@@ -27,6 +27,15 @@ int main(int argc,char** argv){
     assert(ProjectPixel(0xff111111,base,changed)==0xff443322);
     assert(ProjectPixel(0x00111111,base,changed)==0x00111111);
     assert(ProjectPortraitWord(0xb111,base,changed)==0xb234);
+    // Exact profile colors, ambiguous duplicate ink and transparent pixels.
+    const auto& cyclops=*c.Get(2,0);const auto& alternate=*c.Get(2,1);
+    assert(ProjectProfileRGB(2,0x2222dd,cyclops,alternate)==0x552200);
+    assert(ProjectProfileRGB(2,0x111111,cyclops,alternate)==0x111111);
+    assert(ProjectProfilePixel(2,0x00112233,cyclops,alternate)==0x00112233);
+    assert(ProjectProfileRGB(2,0x334455,cyclops,cyclops)==0x334455);
+    const auto& ryu=*c.Get(0x12,0);const auto& ryuK=*c.Get(0x12,1);
+    assert(ProjectProfileRGB(0x12,0xffffff,ryu,ryuK)==0xffffff);
+    assert((ProjectProfileWord(2,0xa22d,cyclops,alternate)&0xf000u)==0xa000u);
     uint16_t row[16];for(auto& v:row)v=0xe111;
     assert(MatchesRow(row,base,0));ReplaceRow(row,changed,0);
     assert(row[0]==0xe234&&row[14]==0xe234&&row[15]==0xe111);
