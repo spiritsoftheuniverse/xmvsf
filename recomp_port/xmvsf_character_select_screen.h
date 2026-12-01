@@ -161,7 +161,7 @@ class CharacterSelectScreen {
         auto& result=coloredPortraits_[cell][choice];
         if(!result.Valid()){
             result=portraits_[cell];
-            for(auto& c:result.pixels)c=xmvsf_select_palette::ProjectPixel(c,*base,*selected);
+            for(auto& c:result.pixels)c=xmvsf_select_palette::ProjectProfilePixel(id,c,*base,*selected);
         }
         return result;
     }
@@ -178,7 +178,7 @@ class CharacterSelectScreen {
                 result.width=xmvsf_select::kStepX;result.height=xmvsf_select::kStepY;
                 result.pixels.resize(size_t(result.width)*result.height);
                 for(int j=0;j<result.height;++j)for(int i=0;i<result.width;++i)
-                    result.pixels[size_t(j)*result.width+i]=xmvsf_select_palette::ProjectPixel(
+                    result.pixels[size_t(j)*result.width+i]=xmvsf_select_palette::ProjectProfilePixel(id,
                         characters_.pixels[size_t(y+j)*384+x+i],*base,*selected);
             }
             // Replace the source cell, not overlay it twice (alpha edges).
