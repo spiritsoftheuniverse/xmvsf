@@ -5,6 +5,7 @@
 // them). Made-up play needs them to go up the ladder to its end ('make explore', game.cfg's explore features).
 #include "session.h"
 #include "xmvsf.h"
+#include "frame_data_original.h"
 #include <algorithm>
 
 namespace cps2recomp {
@@ -35,6 +36,8 @@ namespace {
         // Native D5 is the hypothetical damage before the no-KO, health,
         // or other cheat clamps. Keep scoring even at the dummy's HP floor.
         const int potentialDamage=static_cast<int16_t>(c.d[5]&0xffffu);
+        if(!RunningAhead()&&session::InSession()&&Ram8(kFight)==kFighting&&potentialDamage>0)
+            xmvsf_frames::data.damageTick(1-side,unsigned(potentialDamage));
         if(side==1 && session::InSession() && !RunningAhead() &&
            Ram8(kFight)==kFighting && potentialDamage>0){
             trainingPoints=std::min(99999999u,trainingPoints+100u*unsigned(potentialDamage));
