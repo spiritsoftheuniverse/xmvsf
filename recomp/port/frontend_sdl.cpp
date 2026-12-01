@@ -553,6 +553,27 @@ int RunWindowed(Port &port) {
     const char *f6Folder = std::getenv("XMVSF_SCREENSHOT_DIR");
     xmvsf_home::NativeCapture nativeCapture(
         f6Folder && *f6Folder ? f6Folder : "../screenshots/");
+    const char* f6Screen="gameplay";
+    bool f6Audit=false;
+    const auto captureVisible=[&](SDL_Renderer* renderer){
+        if(!nativeCapture.Pending())return;
+        if(!nativeCapture.SaveVisible(renderer,f6Screen))return;
+        // Native graphics inventory remains separate, paired with this
+        // displayed frame. It is not the screenshot's pixel source.
+        if(f6Audit&&homeEnabled&&port.machine&&!nativeCapture.LastPath().empty()){
+            auto sources=std::filesystem::u8path(nativeCapture.LastPath());
+            sources.replace_extension(".graphics.tsv");
+            if(!port.machine->video.ExportGraphicsSources(sources.string().c_str(),
+                    static_cast<uint64_t>(port.machine->frame)))
+                std::fprintf(stderr,"F6 graphics sources unavailable; visible PNG remains saved\n");
+        }
+    };
+    const auto finishF6=[&](){
+        if(nativeCapture.Pending()){
+            nativeCapture.Consume();
+            std::fprintf(stderr,"F6 visible readback unavailable on this presentation backend; no hidden native PNG written\n");
+        }
+    };
     // Separate persistent key-edge evidence, even when GUI stdout/stderr
     // is unavailable. No render/CPU state changes on this path.
     const auto replayKeyEvidence=[&](const char* event){
@@ -833,7 +854,7 @@ int RunWindowed(Port &port) {
                             (!homeEnabled || !(ev.key.mod & SDL_KMOD_SHIFT)));
                     }
                 } else if (ev.key.scancode == SDL_SCANCODE_F7) {
-                    // F6 is reserved for native screenshots. Shift+F7 keeps
+                    // F6 is reserved for visible screenshots. Shift+F7 keeps
                     // the previous save-state slot shortcut available.
                     port.menu.SetSlot(port.menu.Slot() + ((ev.key.mod & SDL_KMOD_SHIFT) ? -1 : 1));
                 } else if (!port.menu.IsOpen() && ev.key.scancode == SDL_SCANCODE_P && !ev.key.repeat) {
@@ -1460,9 +1481,16 @@ int RunWindowed(Port &port) {
             where.x=std::max(0.f,std::floor((width-where.w-paneWidth)/2.f));
             where.y=std::floor((height-where.h)/2.f);
         }
-        if(framePane){
+        f6Screen="gameplay";f6Audit=true;
+        if(framePane||nativeCapture.Pending()){
             const SDL_FRect pane{where.x+where.w,where.y,paneWidth,where.h};
-            presenter.SetSidePane([pane](SDL_Renderer* r){xmvsf_home::frame_pane::Draw(r,pane);});
+            // Presenter calls this after the actual image, zoom and
+            // transition/touch overlay, immediately before SDL present.
+            // Reuse the existing hook: no alternate render or game Tick.
+            presenter.SetSidePane([&,pane,framePane](SDL_Renderer* r){
+                if(framePane)xmvsf_home::frame_pane::Draw(r,pane);
+                captureVisible(r);
+            });
         }else presenter.SetSidePane({});
         const SDL_FRect menuWhere = turned ? FitPicture(width, height, port.ShownWidth(), Video::kHeight, DisplayShape(), DisplayScaling()) : where;
         touch.Layout(width, height, where);
@@ -1477,15 +1505,11 @@ int RunWindowed(Port &port) {
             if (presenter.Renderer()) {
                 presenter.UseClassicMenuCanvas(true);
                 const uint64_t menuTick = SDL_GetTicks();
-                if (nativeCapture.Pending()) {
-                    nativeCapture.SaveMenu(presenter.Renderer(), "options", [&]() {
-                        return homeTextures.RenderOptions(
-                            presenter.Renderer(), menuTick,
-                            options, g_bindings, Table(), owners, false);
-                    });
-                }
-                homeTextures.RenderOptions(presenter.Renderer(), menuTick,
-                                           options, g_bindings, Table(), owners);
+                f6Screen="options";f6Audit=false;
+                const bool painted=homeTextures.RenderOptions(presenter.Renderer(), menuTick,
+                                           options, g_bindings, Table(), owners,false);
+                if(painted){captureVisible(presenter.Renderer());SDL_RenderPresent(presenter.Renderer());}
+                finishF6();
             } else if (nativeCapture.Pending()) {
                 nativeCapture.Consume();
                 std::fprintf(stderr, "F6 native capture: Options renderer unavailable\n");
@@ -1498,13 +1522,11 @@ int RunWindowed(Port &port) {
             if (presenter.Renderer()) {
                 presenter.UseClassicMenuCanvas(true);
                 const uint64_t menuTick = SDL_GetTicks();
-                if (nativeCapture.Pending()) {
-                    nativeCapture.SaveMenu(presenter.Renderer(), "stages", [&]() {
-                        return homeTextures.RenderStagePicker(
-                            presenter.Renderer(), menuTick, stagePicker, false);
-                    });
+                f6Screen="stages";f6Audit=false;
+                if(homeTextures.RenderStagePicker(presenter.Renderer(),menuTick,stagePicker,false)){
+                    captureVisible(presenter.Renderer());SDL_RenderPresent(presenter.Renderer());
                 }
-                homeTextures.RenderStagePicker(presenter.Renderer(), menuTick, stagePicker);
+                finishF6();
             } else if (nativeCapture.Pending()) {
                 nativeCapture.Consume();
                 std::fprintf(stderr, "F6 native capture: stage picker renderer unavailable\n");
@@ -1519,15 +1541,12 @@ int RunWindowed(Port &port) {
             if (homeTextures.Renderable(presenter.Renderer(), xmvsfClassic)) {
                 presenter.UseClassicMenuCanvas(true);
                 const uint64_t menuTick = SDL_GetTicks();
-                if (nativeCapture.Pending()) {
-                    nativeCapture.SaveMenu(presenter.Renderer(), "home", [&]() {
-                        return homeTextures.Render(presenter.Renderer(), menuTick, false);
-                    });
-                }
-                if (!homeTextures.Render(presenter.Renderer(), menuTick)) {
+                f6Screen="home";f6Audit=false;
+                if(homeTextures.Render(presenter.Renderer(),menuTick,false)){
+                    captureVisible(presenter.Renderer());SDL_RenderPresent(presenter.Renderer());
+                }else {
                     home.Draw(homePicture, SDL_GetTicks());
-                    if (nativeCapture.Pending())
-                        nativeCapture.SavePixels("home-fallback", homePicture.data(), 960, 540);
+                    f6Screen="home-fallback";f6Audit=false;
                     const float fallbackScale = std::max(0.001f, std::min(
                         float(width) / 960.0f, float(height) / 540.0f));
                     const SDL_FRect fallbackRect{
@@ -1538,8 +1557,7 @@ int RunWindowed(Port &port) {
                 }
             } else {
                 home.Draw(homePicture, SDL_GetTicks());
-                if (nativeCapture.Pending())
-                    nativeCapture.SavePixels("home-fallback", homePicture.data(), 960, 540);
+                f6Screen="home-fallback";f6Audit=false;
                 const float fallbackScale = std::max(0.001f, std::min(
                     float(width) / 960.0f, float(height) / 540.0f));
                 const SDL_FRect fallbackRect{
@@ -1548,6 +1566,7 @@ int RunWindowed(Port &port) {
                     960.0f * fallbackScale, 540.0f * fallbackScale};
                 presenter.Show(homePicture.data(), 960, 540, fallbackRect, nullptr, false);
             }
+            finishF6();
             SDL_Delay(8);
             nextFrame = SDL_GetTicksNS();
             continue;
@@ -1559,11 +1578,10 @@ int RunWindowed(Port &port) {
                 menuPicture = menuBase;
                 port.menu.Draw(menuPicture.data(), static_cast<int>(menuWidth), static_cast<int>(menuHeight));
             }
-            if (nativeCapture.Pending())
-                nativeCapture.SavePixels("ingame-menu", menuPicture.data(),
-                                         static_cast<int>(menuWidth), static_cast<int>(menuHeight));
+            f6Screen="ingame-menu";f6Audit=false;
             // (not through a shader: the menu is drawn three times the board's size, and is not the game's picture)
             presenter.Show(menuPicture.data(), static_cast<int>(menuWidth), static_cast<int>(menuHeight), menuWhere, nullptr, false);
+            finishF6();
             SDL_Delay(8);
             nextFrame = SDL_GetTicksNS();
             continue;
@@ -1718,36 +1736,6 @@ int RunWindowed(Port &port) {
                                      touchWidth, touchHeight);
             }
         }
-        if (nativeCapture.Pending()) {
-            // One native game-frame screenshot, at its actual source pixel
-            // width and 224 rows. F12 continues to use Port::Screenshot().
-            std::vector<uint32_t> nativeGamePixels;
-            port.Shown(nativeGamePixels);
-            if (!combatHud.HasStunArt() && port.machine->StunDepth())
-                stunBar.Paint(nativeGamePixels.data(),nativeGamePixels.size(),port.ShownWidth(),
-                              Video::kHeight,stunShockStep(),port.machine->StunDepth());
-            combatHud.Paint(nativeGamePixels.data(),nativeGamePixels.size(),port.ShownWidth(),Video::kHeight,stunShockStep(),port.machine->video,stunBar,port.machine->CombatHudDepth());
-            const bool f6Saved = nativeCapture.SavePixels("gameplay", nativeGamePixels.data(),
-                                     port.ShownWidth(), Video::kHeight);
-            // 87.488: pair this exact F6 gameplay PNG with a read-only
-            // native OAM + CPS scroll-map inventory from the same frame.
-            // Never suppress pixels or infer sprite identities from colour.
-            if (f6Saved && homeEnabled && !nativeCapture.LastPath().empty()) {
-                std::filesystem::path sources =
-                    std::filesystem::u8path(nativeCapture.LastPath());
-                sources.replace_extension(".graphics.tsv");
-                if (port.machine->video.ExportGraphicsSources(
-                        sources.string().c_str(),
-                        static_cast<std::uint64_t>(port.machine->frame))) {
-                    std::fprintf(stderr,
-                        "F6 NATIVE GRAPHICS SOURCES SAVED: %s\n",
-                        sources.string().c_str());
-                } else {
-                    std::fprintf(stderr,
-                        "F6 graphics sources unavailable; PNG remains saved\n");
-                }
-            }
-        }
 
         if (audio && silent != (port.menu.muted || audioLog)) {
             silent = port.menu.muted || audioLog;
@@ -1866,6 +1854,7 @@ int RunWindowed(Port &port) {
                     xmvsf_replay::Current().Picture(port.machine->frame,xmvsf_replay::NativePicture,port.machine->Picture(),port.machine->PictureWidth(),Video::kHeight);
                     xmvsf_replay::Current().Picture(port.machine->frame,xmvsf_replay::ShownPicture,image->pixels.data(),image->width,image->height);
                 }
+                f6Screen="character-select";
                 presenter.Show(image->pixels.data(), image->width,
                                image->height, where, nullptr);
                 drawn = true;
@@ -1941,6 +1930,8 @@ int RunWindowed(Port &port) {
                 presenter.Show(shown.data(), port.ShownWidth(), Video::kHeight, where, isZoomed ? &zoomed : nullptr);
             }
         }
+
+        finishF6();
 
         if (!port.opt.unthrottled && !FastForward()) {
             nextFrame += static_cast<uint64_t>(kFrameNs);
