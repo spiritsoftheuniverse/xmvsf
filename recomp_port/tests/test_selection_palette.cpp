@@ -51,6 +51,12 @@ int main(int argc,char** argv){
     ApplyAnimationRow(row,partial,custom);
     assert(row[0]==(0xe000|custom.pens[0]));
     assert(row[10]==0xe123&&row[11]==0xe456&&row[12]==0xe789);
+    // Jacket-style reordered costume colors, with unrelated pens intact.
+    for(auto& v:row)v=0xeabc;
+    for(unsigned pen=0;pen<5;++pen)row[6+pen]=uint16_t(0xe000|p.pens[pen]);
+    assert(RecolorCostumeRamp(row,p,k,custom));
+    for(unsigned pen=0;pen<5;++pen)assert(row[6+pen]==(0xe000|custom.pens[pen]));
+    assert(row[0]==0xeabc&&row[15]==0xeabc);
     for(auto& v:row)v=0xffff;
     assert(!AnimationRowRecognized(MatchAnimationRow(row,p,k,0)));
     return 0;
