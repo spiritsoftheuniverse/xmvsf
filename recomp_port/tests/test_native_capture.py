@@ -27,21 +27,19 @@ def main() -> None:
     installer = (CANONICAL / "apply_textured_menu.py").read_text(encoding="utf-8")
     run = (ROOT / "RECOMP_RUN.bat").read_text(encoding="utf-8")
 
-    # Real menu pixels are captured offscreen *before* presenting; both
-    # target switch and readback must exist. No OS/desktop screenshots.
+    # Read back the already composed window, not a hidden game frame
+    # or a second offscreen menu draw.
     for line in (
-        "SDL_TEXTUREACCESS_TARGET, kWidth, kHeight",
-        "SDL_SetRenderTarget(renderer, target)",
+        "bool SaveVisible(SDL_Renderer *renderer, const char *screen)",
         "SDL_RenderReadPixels(renderer, nullptr)",
-        "SDL_SetRenderTarget(renderer, previous)",
         "SDL_ConvertSurface(raw, SDL_PIXELFORMAT_ABGR8888)",
-        "constexpr int kWidth = 960, kHeight = 540",
-        "if (!requested_) return true;",
         "WritePng(path.c_str(), pixels, uint32_t(width), uint32_t(height))",
         "SDL_CreateDirectory(folder_.c_str())",
         'folder_ + name + ".png"',
     ):
-        assert line in capture, f"missing native capture requirement: {line}"
+        assert line in capture, f"missing visible capture requirement: {line}"
+    assert "SDL_CreateTexture(" not in capture
+    assert "SaveMenu(" not in capture
 
     # Offscreen copies render the *same* menu/Options compositor, but never
     # present their capture targets to the visible window.
@@ -64,14 +62,15 @@ def main() -> None:
     assert f6_handler.index("if (!ev.key.repeat)") < f6_handler.index("nativeCapture.Request();")
     assert "ev.key.scancode == SDL_SCANCODE_F7" in front
     assert "ev.key.mod & SDL_KMOD_SHIFT" in front
-    assert "nativeCapture.SaveMenu(presenter.Renderer(), \"home\"" in front
-    assert "nativeCapture.SaveMenu(presenter.Renderer(), \"options\"" in front
-    assert 'nativeCapture.SaveMenu(presenter.Renderer(), "stages"' in front
-    assert 'nativeCapture.SavePixels("home-fallback", homePicture.data(), 960, 540)' in front
-    assert 'nativeCapture.SavePixels("ingame-menu", menuPicture.data(),' in front
-    assert "port.Shown(nativeGamePixels);" in front
-    assert 'nativeCapture.SavePixels("gameplay", nativeGamePixels.data(),' in front
-    assert "port.ShownWidth(), Video::kHeight);" in front
+    assert "nativeCapture.SaveVisible(renderer,f6Screen)" in front
+    assert "captureVisible(r);" in front
+    assert "if(framePane||nativeCapture.Pending())" in front
+    for screen in ("home", "options", "stages", "home-fallback", "ingame-menu", "character-select", "gameplay"):
+        assert f'f6Screen="{screen}"' in front
+    assert "port.Shown(nativeGamePixels)" not in front
+    assert "nativeCapture.SaveMenu(" not in front
+    assert "nativeCapture.SavePixels(" not in front
+    assert "no hidden native PNG written" in front
     assert 'port.PlayerFolder() + "screenshots/"' not in front
     assert 'std::getenv("XMVSF_SCREENSHOT_DIR")' in front
     assert 'f6Folder && *f6Folder ? f6Folder : "../screenshots/"' in front
