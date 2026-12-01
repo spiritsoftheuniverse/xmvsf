@@ -238,7 +238,13 @@ static inline void xm41DrawFrameCard(SDL_Renderer* r,const SDL_Rect& card,
     const int STEP=XM41FrameCardLayout::PIXELS_PER_FRAME;
     static const int HIT_Y=13,MOVE_Y=19,BAR_H=3;
     char title[128];xm41InputTitle(e,title,sizeof(title));
+    // Keep the integer right-aligned in the existing card header.
+    char damage[24];std::snprintf(damage,sizeof(damage),"%u",e.damage);
+    const int damageX=right-int(std::strlen(damage))*6;
+    const int titleChars=std::max(0,(damageX-left-8)/6);
+    if(titleChars<int(sizeof(title)))title[titleChars]='\0';
     xm32ColoredText(r,title,left,card.y+5,1,183,218,253);
+    xm32ColoredText(r,damage,damageX,card.y+5,1,255,207,153);
     SDL_SetRenderDrawColor(r,53,78,110,255);
     Line(r,left,card.y+17,right,card.y+17);
     auto nativeWall=[&](unsigned long long native)->unsigned long long{
