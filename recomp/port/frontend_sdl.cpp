@@ -19,6 +19,7 @@
 #include "xmvsf_window.h"
 #include "xmvsf_menu_textures.h" // XMVSF_RECOMP_MENU_TEXTURES_87_441
 #include "xmvsf_stage_picker.h" // XMVSF_RECOMP_STAGES_87_455
+#include "xmvsf_custom_stages.h"
 #include "xmvsf_select_reveal.h" // XMVSF_RECOMP_SELECT_REVEAL_87_468
 #include "xmvsf_native_capture.h" // XMVSF_NATIVE_CAPTURE_87_458
 #include "xmvsf_m68k_capture.h" // XMVSF_NATIVE_M68K_F10_87_472
@@ -517,6 +518,9 @@ int RunWindowed(Port &port) {
     port.machine->video.customCombatHud = combatHud.Ready();
     xmvsf_home::TexturedMenu homeTextures(home);
     xmvsf_home::StagePicker stagePicker; // XMVSF_RECOMP_STAGES_87_455
+    xmvsf_home::CustomStage customStage;
+    bool selectTailPending=false;
+    uint64_t selectTailStart=~uint64_t(0);
     xmvsf_home::SelectReveal selectReveal;
     bool characterSelectWasActive = false;
     xmvsf_select::SelectionPresentation selectionPresentation;
@@ -1154,6 +1158,7 @@ int RunWindowed(Port &port) {
                     EndSessionFeatures();
                     if(stageBeforeTraining>=0){SetFeatureForNow(session::kStageFeature,stageBeforeTraining);stageBeforeTraining=-1;}
                     if(trainingSelectSongOverride){SetFeatureForNow("custom_soundtrack",0);port.opt.soundtrack.clear();trainingSelectSongOverride=false;}
+                    customStage.Clear();selectTailPending=false;selectTailStart=~uint64_t(0);
                     versusAudio.Stop();port.machine->Reset();home.Open();
                 }
                 latchMenuInput();
@@ -1169,7 +1174,18 @@ int RunWindowed(Port &port) {
                         // No INI write. Do not let training's stage leak into later modes.
                         if (stageBeforeTraining < 0)
                             stageBeforeTraining = FeatureSetting(session::kStageFeature);
-                        SetFeatureForNow(session::kStageFeature, stagePicker.Selected() + 1);
+                        if(stagePicker.Original()){
+                            customStage.Clear();
+                            SetFeatureForNow(session::kStageFeature, stagePicker.Selected() + 1);
+                        }else{
+                            if(!customStage.Select(unsigned(stagePicker.Selected()-xmvsf_home::StagePicker::kOriginals+1))){
+                                homeAudio.Move();
+                                continue;
+                            }
+                            SetFeatureForNow(session::kStageFeature,6); // native stage 05, original collision/camera
+                        }
+                        selectTailPending=true;selectTailStart=~uint64_t(0);
+                        if(audio)SDL_ClearAudioStream(audio);
                         // Capture this exact last visible stage-picker frame
                         // before resetting the ROM. The film and pixel box remain.
                         if (presenter.Renderer()) {
@@ -1205,6 +1221,7 @@ int RunWindowed(Port &port) {
                 if (choice != xmvsf_home::Action::None) homeAudio.Select();
                 switch (choice) {
                 case xmvsf_home::Action::Arcade:
+                    customStage.Clear();selectTailPending=false;selectTailStart=~uint64_t(0);
                     combatHud.SetMode(xmvsf_combat::Mode::Arcade);
                     CancelLocalVersusBoot();
                     localVersus=false;
@@ -1226,6 +1243,8 @@ int RunWindowed(Port &port) {
                     stagePicker.Open(); // select before training resets the machine
                     break;
                 case xmvsf_home::Action::Versus:
+                    customStage.Clear();selectTailPending=true;selectTailStart=~uint64_t(0);
+                    if(audio)SDL_ClearAudioStream(audio);
                     combatHud.SetMode(xmvsf_combat::Mode::Versus);
                     if (stageBeforeTraining >= 0) {
                         SetFeatureForNow(session::kStageFeature, stageBeforeTraining);
@@ -1598,6 +1617,9 @@ int RunWindowed(Port &port) {
             port.machine->video.hudShock= combatHud.Ready();
             port.machine->video.customCombatHud= combatHud.Ready();
             port.machine->captureStunDepth=stunVisible || combatHud.Ready();
+            customStage.Prepare(port.machine->ram.data(),port.machine->ram.size(),uint64_t(port.machine->frame));
+            port.machine->video.customStageUser=customStage.Id()?&customStage:nullptr;
+            port.machine->video.customStageLine=customStage.Id()?&xmvsf_home::CustomStage::Scanline:nullptr;
         }
         // Optional one-shot automatic diagnostic: begin before the next
         // native selection tick. Never use a keyboard event to arm it.
@@ -1742,6 +1764,21 @@ int RunWindowed(Port &port) {
             SDL_SetAudioStreamGain(audio, silent ? 0.0f : 1.0f);
         }
         std::vector<int16_t> &made = port.machine->audio;
+        // Quiet the native QSound Fight! tail on the first visible selection
+        // frame. Do not touch the separate custom song or intentional WAV cue.
+        if(customChoosing && selectTailPending){
+            selectTailPending=false;selectTailStart=uint64_t(port.machine->frame);
+            if(audio)SDL_ClearAudioStream(audio);
+        }
+        if(customChoosing && selectTailStart!=~uint64_t(0)){
+            const uint64_t now=uint64_t(port.machine->frame);
+            const uint64_t age=now>=selectTailStart?now-selectTailStart:0;
+            // First 24 frames silent; then restore native SFX over 18 frames.
+            if(age<42u){
+                const int gain=age<24u?0:int((age-24u)*100u/18u);
+                for(auto& sample:made)sample=int16_t(int(sample)*gain/100);
+            }else selectTailStart=~uint64_t(0);
+        }else if(!customChoosing)selectTailStart=~uint64_t(0);
         if (audio && ran && !made.empty()) {
             // The game makes sound at its own pace and the sound device takes it at its own, and the two
             // clocks never quite agree. So the sound is played a touch faster when it is piling up and a
@@ -1860,7 +1897,7 @@ int RunWindowed(Port &port) {
                 drawn = true;
             }
         }
-        if (!drawn && !framePane && !trainingMenu.Active() && port.gpuWanted &&
+        if (!drawn && !customStage.Id() && !framePane && !trainingMenu.Active() && port.gpuWanted &&
             !(stunBar.Active() && port.ShownWidth()==384) &&
             !(combatHud.Ready() && (combatHud.Active() || (step>=5u && step<=8u))) &&
             presenter.UsesGpu() && !presenter.Shaded() &&
