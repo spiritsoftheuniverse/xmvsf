@@ -110,6 +110,20 @@ def is_complete_f6_options_pair(text: str) -> bool:
     )
 
 
+def is_complete_visible_options(text: str) -> bool:
+    """Recognize the single actual window draw, readback, and present."""
+    import re
+    return (text.count("homeTextures.RenderOptions(") == 1
+        and 'f6Screen="options";f6Audit=false;' in text
+        and re.search(
+            r"const bool painted\s*=\s*homeTextures\.RenderOptions\(\s*"
+            r"presenter\.Renderer\(\)\s*,\s*menuTick\s*,\s*options\s*,\s*"
+            r"g_bindings\s*,\s*Table\(\)\s*,\s*owners\s*,\s*false\s*\);"
+            r"\s*if\s*\(painted\)\s*\{\s*captureVisible\(presenter\.Renderer\(\)\);"
+            r"\s*SDL_RenderPresent\(presenter\.Renderer\(\)\);\s*\}", text) is not None
+        and OPTIONS_DRAW_BLOCK not in text)
+
+
 def recover_repeated_options(text: str) -> str:
     """Collapse known duplicate generated code; preserve unknown source.
 
@@ -119,9 +133,12 @@ def recover_repeated_options(text: str) -> str:
     """
     draw_count = text.count(OPTIONS_DRAW_BLOCK)
     total_calls = text.count("homeTextures.RenderOptions(")
+    if 'f6Screen="options"' in text:
+        if not is_complete_visible_options(text):
+            raise RuntimeError("Incomplete visible Options render/capture/present; source untouched")
+        return text
     if is_complete_f6_options_pair(text):
-        # The source is newer than the legacy 87.442 generated block.
-        # Two calls are required; no deduplication should run here.
+        # Historical two-draw capture; keep legacy fixture support.
         return text
     if total_calls > 1 and total_calls != draw_count:
         raise RuntimeError(
