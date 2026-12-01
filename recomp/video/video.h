@@ -135,6 +135,8 @@ public:
     // 87.482: native XMVSF upper-HUD shock, controlled only by its SDL3 front end.
     bool hudShock = false;
     bool customCombatHud = false; // keep native HUD hidden when authored art is ready
+    void* customStageUser = nullptr;
+    const uint32_t* (*customStageLine)(void*,int) = nullptr;
     unsigned hudShockFrame = 0;
     int hudShockPhase = -1;
     unsigned hudShockGameStep = 0; // native FF5104, separate from FF5000 status
@@ -215,6 +217,8 @@ public:
         o.hideP2Selector = hideP2Selector;
         o.hudShock = hudShock;
         o.customCombatHud = customCombatHud;
+        o.customStageUser = customStageUser;
+        o.customStageLine = customStageLine;
         o.hudShockFrame = hudShockFrame;
         o.hudShockPhase = hudShockPhase;
         o.hudShockGameStep = hudShockGameStep;
@@ -261,7 +265,7 @@ private:
     void RenderLineCps1(int line, uint32_t *out);
     void DrawObjectsCps1(int rasterLine, uint16_t *pens, const uint8_t *high, uint16_t *drawn = nullptr);
     template <bool kWide> void DrawObjects(int rasterLine, uint16_t *pens, uint8_t *priority, const uint32_t *masks,
-                                           uint8_t *marks = nullptr, uint8_t *hudInk = nullptr);
+                                           uint8_t *marks = nullptr, uint8_t *hudInk = nullptr, bool customStage = false);
 };
 
 } // namespace cps2recomp
