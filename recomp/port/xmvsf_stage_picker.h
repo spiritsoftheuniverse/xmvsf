@@ -1,7 +1,7 @@
 // XMVSF 87.487: bounded 18-stage picker, no 4-panel horizontal wrap.
 // XMVSF_RECOMP_STAGES_87_455: shared runtime/source installer marker.
-// Original stage IDs are 0..10 at FF5113. XMVSF2 previews are deliberately
-// not passed to the native/guest stage selector until their renderers are ported.
+// Original stage IDs are 0..10 at FF5113. Custom stages use the original
+// stage-05 donor and the source-backed CustomStage compositor.
 #pragma once
 #include "xmvsf_home.h"
 #include "xmvsf_stage_nav.h"
@@ -186,7 +186,7 @@ public:
         }
         if (direction) return Action::None; // edge doesn't wrap or confirm
         if (input & recomp::kMenuConfirm)
-            return Original() ? Action::Confirm : Action::Unavailable;
+            return entries_[size_t(selected_)].image.Valid() ? Action::Confirm : Action::Unavailable;
         return Action::None;
     }
 
@@ -205,10 +205,7 @@ public:
             const SDL_FRect rect{float(x), float(y), float(kCell), float(kCell)};
             if (e.texture) {
                 SDL_RenderTexture(r, e.texture, nullptr, &rect);
-                if (start + slot >= kOriginals) {
-                    SDL_SetRenderDrawColor(r, 4, 8, 16, 100);
-                    SDL_RenderFillRect(r, &rect);
-                }
+
             } else {
                 SDL_SetRenderDrawColor(r, 18, 24, 35, 240);
                 SDL_RenderFillRect(r, &rect);
@@ -219,10 +216,7 @@ public:
         std::string title = entries_[size_t(selected_)].name;
         if (title.size() > 38) title.resize(38);
         Text(r, title, 480, 457, 1.6f, 255);
-        if (Original())
-            Text(r, "A / ENTER TRAIN    B / ESC BACK", 480, 484, 1.5f, 175);
-        else
-            Text(r, "XMVSF2 STAGE NOT PORTED TO RECOMP", 480, 484, 1.45f, 155);
+        Text(r, "A / ENTER TRAIN    B / ESC BACK", 480, 484, 1.5f, 175);
         Text(r, "LB / Q PREV       RB / E NEXT", 480, 506, 1.6f, 185);
         Text(r, std::string("PAGE ") + std::to_string(page + 1) + " / 2",
              480, 525, 1.2f, 130);
