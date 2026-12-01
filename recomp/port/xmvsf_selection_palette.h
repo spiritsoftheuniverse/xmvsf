@@ -214,5 +214,46 @@ inline bool MatchesRow(const uint16_t* row,const Slot& palette,unsigned line){
 inline void ReplaceRow(uint16_t* row,const Slot& palette,unsigned line){
     for(unsigned pen=0;pen<15;++pen)row[pen]=uint16_t((row[pen]&0xf000u)|palette.pens[line*16+pen]);
 }
+// An animation can upload a different body/effect line into the same
+// fighter bank, or change only selected pens. Match all six original
+// lines by actual contents, not the destination bank's line number.
+struct AnimationRowMatch {
+    const Slot* original=nullptr;
+    unsigned line=0, matches=0, distinct=0;
+};
+inline AnimationRowMatch MatchAnimationRow(const uint16_t* row,const Slot& p,
+                                           const Slot& k,unsigned expected){
+    AnimationRowMatch best;
+    for(unsigned line=0;line<3;++line)for(const Slot* src:{&p,&k}){
+        unsigned matches=0,distinct=0;
+        std::array<uint16_t,15> seen{};
+        for(unsigned pen=0;pen<15;++pen){
+            const uint16_t value=row[pen]&0xfffu;
+            if(value!=src->pens[line*16+pen])continue;
+            ++matches;
+            bool unique=true;
+            for(unsigned j=0;j<distinct;++j)if(seen[j]==value)unique=false;
+            if(unique)seen[distinct++]=value;
+        }
+        if(matches>best.matches||(matches==best.matches&&
+           (distinct>best.distinct||(distinct==best.distinct&&line==expected&&best.line!=expected))))
+            best={src,line,matches,distinct};
+    }
+    return best;
+}
+inline bool AnimationRowRecognized(const AnimationRowMatch& m,bool exactOnly=false){
+    return m.original&&(m.matches==15u||( !exactOnly&&m.matches>=8u&&m.distinct>=4u));
+}
+inline void ApplyAnimationRow(uint16_t* row,const AnimationRowMatch& m,const Slot& wanted){
+    if(!AnimationRowRecognized(m))return;
+    // Full match: exact pen-for-pen replacement, including shared colors.
+    // A modified animation row: retain the animation's changed pens and
+    // replace the surviving native costume colors by their original index.
+    for(unsigned pen=0;pen<15;++pen){
+        const unsigned at=m.line*16+pen;
+        if((row[pen]&0xfffu)==m.original->pens[at])
+            row[pen]=uint16_t((row[pen]&0xf000u)|wanted.pens[at]);
+    }
+}
 inline Catalog& Current(){static Catalog value;return value;}
 }
