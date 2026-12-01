@@ -334,9 +334,12 @@ void Raster::DrawObjects(int rasterLine, const Layers &layers, const PictureOpti
             t.entry, t.entryTile, t.attributes, t.level, across, down});
         const bool scenerySource = stun_depth::Scenery(t.level,t.entryTile,t.attributes & 0x1Fu,wallSource);
         const bool hudSource = options.hudShock && !wallSource &&
-            XM87392::objectForPhase(nativeHudPhase, t.level,
-                t.attributes & 0x1Fu, t.entryTile, sourceX, sourceY,
-                across, down, false, scenerySource);
+            (options.customCombatHud
+                ? xmvsf_vs::AuthoredHudSource(nativeHudPhase,t.level,t.attributes & 0x1Fu,
+                    t.entryTile,sourceX,sourceY,across,down,scenerySource)
+                : XM87392::objectForPhase(nativeHudPhase, t.level,
+                    t.attributes & 0x1Fu, t.entryTile, sourceX, sourceY,
+                    across, down, false, scenerySource));
         if (hudSource && XM87392::verifiedTransitionHud(t.level,
                 t.attributes & 0x1Fu, t.entryTile, sourceX, sourceY,
                 across, down)) {
