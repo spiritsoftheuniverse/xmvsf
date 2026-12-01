@@ -207,6 +207,123 @@ inline uint16_t ProjectPortraitWord(uint16_t word,const Slot& original,const Slo
     return uint16_t((word&0xf000u)|((((c>>16)&255u)+8u)/17u<<8)|
         ((((c>>8)&255u)+8u)/17u<<4)|((c&255u)+8u)/17u);
 }
+// Character-specific native body material ramps, keyed by ROM ID / 2.
+// Group 0 = isolated ink. A ramp never crosses a costume/skin/trim boundary.
+// These groups are derived from Original P palette rows, not from a
+// nearest-color guess against whichever custom profile happens to be active.
+inline constexpr unsigned PortraitRamps[19][15]={
+    {0,0,1,1,1,1,0,2,2,2,2,3,3,3,3}, // Wolverine
+    {1,1,1,1,1,2,2,2,2,2,3,3,3,0,0}, // Cyclops
+    {0,1,1,1,1,1,1,1,0,2,2,2,2,2,2}, // Storm
+    {0,1,1,1,1,1,2,2,2,1,1,3,3,3,4}, // Rogue
+    {1,1,2,2,2,2,2,3,3,4,4,4,4,4,0}, // Gambit
+    {1,1,1,2,2,3,3,3,3,3,3,4,4,4,0}, // Sabretooth
+    {0,0,1,1,1,1,2,2,2,2,2,3,3,3,3}, // Juggernaut
+    {0,0,1,1,1,1,2,2,2,2,3,3,3,3,3}, // Magneto
+    {1,1,1,1,1,1,1,1,1,1,2,2,2,2,2}, // Apocalypse
+    {0,1,1,1,1,1,0,0,2,2,2,2,2,3,3}, // Ryu
+    {0,1,1,1,1,1,0,0,2,2,2,2,2,3,3}, // Ken
+    {0,1,1,1,1,1,1,2,2,2,2,2,2,0,0}, // Chun-Li
+    {0,1,1,1,1,1,0,2,2,2,2,2,3,3,3}, // Dhalsim
+    {0,1,1,1,1,1,1,2,2,2,2,0,0,3,3}, // Zangief
+    {0,1,1,1,1,1,2,2,2,2,2,3,3,3,3}, // Bison
+    {0,1,1,1,1,1,2,2,3,3,3,3,3,1,1}, // Akuma
+    {0,1,1,1,1,1,2,2,2,2,3,3,3,3,3}, // Charlie
+    {0,1,1,1,1,1,1,2,2,2,2,2,0,3,3}, // Cammy
+    {0,1,1,1,1,1,2,2,2,2,2,2,2,3,3}  // Alpha Chun-Li
+};
+struct PortraitMatch {
+    unsigned a=0,b=0,weight=0; // interpolation, 0..256
+    bool valid=false;
+};
+inline int PortraitChannel(unsigned word,unsigned shift){
+    return int((word>>shift)&15u)*17;
+}
+inline unsigned PortraitDistance(int r,int g,int b){
+    return unsigned(3*r*r+4*g*g+3*b*b);
+}
+// Derive a source-color -> native-pen map using only the ORIGINAL palette.
+// A shade between two adjacent material pens receives their interpolated
+// delta, not a discontinuous jump to the nearest unrelated material.
+inline PortraitMatch MapPortraitColor(unsigned rom,unsigned rgb,const Slot& original){
+    if(!Catalog::ValidId(rom))return {};
+    const auto& ramps=PortraitRamps[rom/2];
+    const int c[3]={int((rgb>>16)&255u),int((rgb>>8)&255u),int(rgb&255u)};
+    const unsigned shifts[3]={8,4,0};
+    // Near-black authored line ink is not a costume shadow.
+    if(std::max({c[0],c[1],c[2]})<=24)return {};
+    unsigned best=0xffffffffu,other=0xffffffffu;
+    PortraitMatch result{};
+    unsigned bestGroup=0,otherGroup=0;
+    bool duplicate=false;
+    const auto consider=[&](unsigned a,unsigned b,unsigned weight,unsigned distance){
+        const unsigned group=ramps[a]?ramps[a]:16u+a;
+        if(distance<best){
+            if(result.valid&&bestGroup!=group){other=best;otherGroup=bestGroup;}
+            best=distance;bestGroup=group;result={a,b,weight,true};duplicate=false;
+            if(otherGroup==group)other=0xffffffffu;
+        }else if(group!=bestGroup){
+            if(distance<other){other=distance;otherGroup=group;}
+        }
+    };
+    for(unsigned a=0;a<15;++a){
+        int d[3];
+        for(unsigned k=0;k<3;++k)d[k]=c[k]-PortraitChannel(original.pens[a],shifts[k]);
+        consider(a,a,0,PortraitDistance(d[0],d[1],d[2]));
+        if(!ramps[a])continue;
+        // Only adjacent pens within a contiguous material ramp.
+        const unsigned b=a+1;
+        if(b>=15||ramps[b]!=ramps[a])continue;
+        int v[3];
+        for(unsigned k=0;k<3;++k)
+            v[k]=PortraitChannel(original.pens[b],shifts[k])-PortraitChannel(original.pens[a],shifts[k]);
+        const int denominator=3*v[0]*v[0]+4*v[1]*v[1]+3*v[2]*v[2];
+        if(!denominator)continue;
+        const int dot=3*d[0]*v[0]+4*d[1]*v[1]+3*d[2]*v[2];
+        if(dot<=0||dot>=denominator)continue;
+        const unsigned t=unsigned((dot*256+denominator/2)/denominator);
+        int e[3];
+        for(unsigned k=0;k<3;++k)e[k]=d[k]-(v[k]*int(t)/256);
+        consider(a,b,t,PortraitDistance(e[0],e[1],e[2]));
+    }
+    if(!result.valid)return {};
+    // Exact duplicate original colors can belong to different materials
+    // (Ryu's eye whites and gi, for example). Never invent ownership.
+    if(best==0){
+        for(unsigned a=0;a<15;++a)
+            if(a!=result.a&&original.pens[a]==original.pens[result.a])duplicate=true;
+        if(duplicate&&result.a==result.b)return {};
+    }
+    // Reject unrelated art colors, and ambiguous near-equal material
+    // matches. A stable unmodified detail is preferable to a wrong tint.
+    if(best>10000u||(best!=0&&other!=0xffffffffu&&other<best+1600u))return {};
+    return result;
+}
+inline unsigned ProjectProfileRGB(unsigned rom,unsigned rgb,const Slot& original,const Slot& wanted){
+    const auto m=MapPortraitColor(rom,rgb,original);
+    if(!m.valid)return rgb;
+    unsigned result=0;
+    for(unsigned shift:{8u,4u,0u}){
+        const int deltaA=PortraitChannel(wanted.pens[m.a],shift)-PortraitChannel(original.pens[m.a],shift);
+        const int deltaB=PortraitChannel(wanted.pens[m.b],shift)-PortraitChannel(original.pens[m.b],shift);
+        const int delta=(deltaA*int(256-m.weight)+deltaB*int(m.weight))/256;
+        const int source=int((rgb>>(shift*2u))&255u);
+        result|=unsigned(std::clamp(source+delta,0,255))<<(shift*2u);
+    }
+    return result;
+}
+inline uint32_t ProjectProfilePixel(unsigned rom,uint32_t pixel,const Slot& original,const Slot& wanted){
+    if(!(pixel>>24))return pixel;
+    const unsigned rgb=((pixel&255u)<<16)|(pixel&0xff00u)|((pixel>>16)&255u);
+    const unsigned out=ProjectProfileRGB(rom,rgb,original,wanted);
+    return (pixel&0xff000000u)|((out&255u)<<16)|(out&0xff00u)|((out>>16)&255u);
+}
+inline uint16_t ProjectProfileWord(unsigned rom,uint16_t word,const Slot& original,const Slot& wanted){
+    const unsigned rgb=(((word>>8)&15u)*17u<<16)|(((word>>4)&15u)*17u<<8)|((word&15u)*17u);
+    const unsigned c=ProjectProfileRGB(rom,rgb,original,wanted);
+    return uint16_t((word&0xf000u)|((((c>>16)&255u)+8u)/17u<<8)|
+        ((((c>>8)&255u)+8u)/17u<<4)|((c&255u)+8u)/17u);
+}
 inline bool MatchesRow(const uint16_t* row,const Slot& palette,unsigned line){
     for(unsigned pen=0;pen<15;++pen)if((row[pen]&0xfffu)!=palette.pens[line*16+pen])return false;
     return true;
