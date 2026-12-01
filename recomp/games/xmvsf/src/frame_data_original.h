@@ -175,6 +175,7 @@ struct XM30Event {
     unsigned long long contactFrames[CONTACTS]={};
     unsigned long long contactWallFrames[CONTACTS]={};
     int contactCount=0;
+    unsigned damage=0; // sum of native pre-clamp damage ticks
     unsigned long long motionBits[16]={}; // exact movement-edge frames, up to 1024f
     bool motionOverflow=false;
     bool positionKnown=false;
@@ -453,6 +454,13 @@ struct XM30FrameData {
     unsigned long long deferredSuperContactWalls[2][XM30Event::CONTACTS]={};
     unsigned deferredSuperContactCount[2]={0,0};
     unsigned deferredSuperAction[2]={0,0};
+    unsigned damageTicks[2]={0,0};
+    unsigned deferredSuperDamage[2]={0,0};
+    static unsigned addDamage(unsigned a,unsigned b){return a+std::min(b,999999u-a);}
+    void damageTick(int attacker,unsigned amount){
+        if(enabled&&inCombat&&attacker>=0&&attacker<2)
+            damageTicks[attacker]=addDamage(damageTicks[attacker],amount);
+    }
     unsigned long long superFreezeFrames=0; // callbacks with neither player advancing
     // Unlike the FF5009 round clock, ROM hit-stop counters count down to
     // zero. They cannot permanently stall the meter when the round timer is
@@ -495,6 +503,7 @@ struct XM30FrameData {
         superFreezeFrames=0; count=0; floatNext=0; inCombat=false;
         deferredSuperContactCount[0]=deferredSuperContactCount[1]=0;
         deferredSuperAction[0]=deferredSuperAction[1]=0;
+        damageTicks[0]=damageTicks[1]=deferredSuperDamage[0]=deferredSuperDamage[1]=0;
         hitStopSeeded=false;previousHitStop[0]=previousHitStop[1]=0;
         healthSeeded[0]=healthSeeded[1]=false;
         previousHealth[0]=previousHealth[1]=0;
@@ -614,6 +623,9 @@ struct XM30FrameData {
             }
         }
         for(int victim=0;victim<2;++victim){
+            const int attacker=1-victim;
+            const unsigned damage=damageTicks[attacker];
+            damageTicks[attacker]=0;
             if(!actors[victim].valid){
                 healthSeeded[victim]=false;pendingContact[1-victim]=false;
                 continue;
@@ -622,7 +634,6 @@ struct XM30FrameData {
             const bool damaged=healthSeeded[victim] &&
                                health<previousHealth[victim];
             previousHealth[victim]=health;healthSeeded[victim]=true;
-            const int attacker=1-victim;
             const unsigned family=xm30NativeAttackFamily(actors[attacker]);
             const XM30Track& t=track[attacker];
             const unsigned long long at=playerFrame[attacker];
@@ -670,7 +681,7 @@ struct XM30FrameData {
             // HP changes still have priority. A combo increment or a
             // defender's actual +85 reload proves an impact at HP=1.
             // Rising +85 during a boxless cinematic is NOT a hit.
-            if(!damaged && !comboProof && !reloadProof)continue;
+            if(!damage && !damaged && !comboProof && !reloadProof)continue;
             if(damaged)++hpContactProofs[attacker];
             else if(comboProof)++comboContactProofs[attacker];
             else ++reloadContactProofs[attacker];
@@ -713,6 +724,7 @@ struct XM30FrameData {
                 XM30Event& e=history[selected];
                 if(e.noBox)e.contactOnly=true;
                 xm30AddContact(e,at,wallFrame[attacker]);
+                e.damage=addDamage(e.damage,damage);
             }else if(family==0x2Eu && t.pendingAttackFamily==0x2Eu){
                 unsigned& n=deferredSuperContactCount[attacker];
                 bool freshLinked=false;
@@ -723,7 +735,8 @@ struct XM30FrameData {
                 if(samples[attacker].projectileCount>0 && !freshLinked)
                     continue;
                 const unsigned root=t.pendingAttackAction;
-                if(n && deferredSuperAction[attacker]!=root)n=0;
+                if(n && deferredSuperAction[attacker]!=root){n=0;deferredSuperDamage[attacker]=0;}
+                deferredSuperDamage[attacker]=addDamage(deferredSuperDamage[attacker],damage);
                 deferredSuperAction[attacker]=root;
                 if((!n || deferredSuperContactWalls[attacker][n-1]!=
                         wallFrame[attacker]) && n<XM30Event::CONTACTS){
@@ -1096,7 +1109,9 @@ struct XM30FrameData {
                         xm30AddContact(e,deferredSuperContacts[p][j],
                                          deferredSuperContactWalls[p][j]);
                     if(e.contactCount)e.contactOnly=true;
+                    e.damage=addDamage(e.damage,deferredSuperDamage[p]);
                 }
+                deferredSuperDamage[p]=0;
                 deferredSuperContactCount[p]=0;
                 // Latch even on a frozen host tick so a stopped 28/2C
                 // action cannot allocate the same card repeatedly.
@@ -1204,7 +1219,7 @@ struct XM30FrameData {
             // Record native action tenure without consulting current direction,
             // held buttons, Y-position, jumping, or the later idle stance.
             const unsigned family=xm30NativeAttackFamily(actors[p]);
-            if(family!=0x2Eu)deferredSuperContactCount[p]=0;
+            if(family!=0x2Eu){deferredSuperContactCount[p]=0;deferredSuperDamage[p]=0;}
             // ROM attack flag is authoritative; 2E's post-startup script
             // stage is a fallback once the move has a proven hitbox.
             // 0x40 recovery explicitly cancels both active indicators.
@@ -1527,8 +1542,9 @@ struct XM30FrameData {
                 // a real hit even when the one-frame box is not sampled.
                 // Make a contact-only card, with UNKNOWN hitbox timings,
                 // rather than silently dropping this combo hit.
-                const bool hpFellNow=actors[1-p].valid && healthSeeded[1-p] &&
-                    actors[1-p].health<previousHealth[1-p];
+                const bool hpFellNow=damageTicks[p]!=0u ||
+                    (actors[1-p].valid && healthSeeded[1-p] &&
+                    actors[1-p].health<previousHealth[1-p]);
                 // A linked beam object can damage without an observable
                 // kind-5 box at the exact HP-loss sample. Its genuinely new
                 // linked identity is acceptable evidence, whereas an old
@@ -1651,6 +1667,8 @@ struct XM30FrameData {
                         for(unsigned j=0;j<deferredSuperContactCount[p];++j)
                             xm30AddContact(e,deferredSuperContacts[p][j],
                                                deferredSuperContactWalls[p][j]);
+                        e.damage=addDamage(e.damage,deferredSuperDamage[p]);
+                        deferredSuperDamage[p]=0;
                         deferredSuperContactCount[p]=0;
                         if(e.noBox && e.contactCount)e.contactOnly=true;
                     }
