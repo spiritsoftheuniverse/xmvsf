@@ -1,0 +1,243 @@
+// XMVSF II custom stages: original FBNeo artwork, native donor camera,
+// CPU background at CPS2 pixel resolution. No changes to the collision map.
+#pragma once
+#include "xmvsf_home.h"
+#include <array>
+#include <cmath>
+#include <map>
+#include <sstream>
+#include <stdexcept>
+#include <limits>
+
+namespace port::xmvsf_home {
+class CustomStage {
+    static constexpr int W=384,H=224,WorldW=768,WorldH=471;
+    struct Layer { Image image; std::string role,group; int x=0,y=0; };
+    struct Cell { int x=0,y=0,w=16,h=16,state=-1; };
+    struct Atlas { Image base,sheet; int x=0,y=0,columns=1; std::vector<Cell> cells; };
+    struct WilyLayer { double xs=1,ys=1,xoff=0,yoff=0; std::array<Atlas,3> atlas; };
+    std::vector<Layer> layers_;
+    std::array<WilyLayer,3> wily_{};
+    Layer skyFill_,natural_;
+    std::array<uint32_t,W*H> canvas_{};
+    std::vector<uint32_t> pixels_;
+    unsigned id_=0;
+    const uint8_t* ram_=nullptr;
+    size_t ramSize_=0;
+    uint64_t frame_=0,painted_=~uint64_t(0),entered_=~uint64_t(0);
+    int groundX_=-81,groundY_=0,groundW_=1106,groundH_=471,cropStart_=205;
+    static std::vector<std::string> Fields(const std::string& s,char sep='\t'){
+        std::vector<std::string> fields;std::istringstream in(s);std::string f;
+        while(std::getline(in,f,sep))fields.push_back(f);
+        return fields;
+    }
+    static Image Png(const std::string& path){
+        Image a=LoadPng(path.c_str());if(!a.Valid())throw std::runtime_error("missing stage PNG: "+path);return a;
+    }
+    static Image Xrga(const std::string& path){
+        const auto bytes=ReadBytes(FindAsset(path.c_str()));
+        if(bytes.size()<12||std::memcmp(bytes.data(),"XRGA",4)!=0)throw std::runtime_error("invalid XRGA: "+path);
+        const auto u32=[&](size_t i){return uint32_t(bytes[i])|(uint32_t(bytes[i+1])<<8)|(uint32_t(bytes[i+2])<<16)|(uint32_t(bytes[i+3])<<24);};
+        const auto w=u32(4),h=u32(8);
+        if(!w||!h||w>16384||h>16384||uint64_t(w)*h*4u+12u!=bytes.size())
+            throw std::runtime_error("bad XRGA dimensions: "+path);
+        Image result;result.width=int(w);result.height=int(h);result.pixels.resize(size_t(w)*h);
+        for(size_t i=0;i<result.pixels.size();++i)result.pixels[i]=Pixel(bytes.data()+12+4*i);
+        return result;
+    }
+    void Add(const std::string& file,const std::string& role,int x=0,int y=0,const std::string& group={}){
+        layers_.push_back({Png(file),role,group,x,y});
+    }
+    void Manifest(const std::string& root,bool guile){
+        std::ifstream in(FindAsset((root+"manifest.tsv").c_str()));
+        if(!in)throw std::runtime_error("stage manifest missing: "+root);
+        std::string line;while(std::getline(in,line)){
+            auto f=Fields(line);if(f.empty())continue;
+            if(guile&&f[0]=="GROUND"&&f.size()>=5){
+                groundX_=std::stoi(f[1]);groundY_=std::stoi(f[2]);groundW_=std::stoi(f[3]);groundH_=std::stoi(f[4]);
+            }else if(guile&&f[0]=="VIEW"&&f.size()>=4)cropStart_=std::stoi(f[3]);
+            else if(f[0]=="LAYER"){
+                if(guile&&f.size()>=9)Add(root+f[8],f[1],std::stoi(f[4]),std::stoi(f[5]),f[2]);
+                if(!guile&&f.size()>=8)Add(root+f[7],f[1],std::stoi(f[3]),std::stoi(f[4]));
+            }
+        }
+        if(layers_.empty())throw std::runtime_error("empty stage manifest");
+    }
+    void LoadWily(){
+        const std::string root="../runtime/stable/assets/xmvsf/wily75/";
+        std::ifstream in(FindAsset((root+"manifest.tsv").c_str()));
+        if(!in)throw std::runtime_error("Wily manifest missing");
+        auto kind=[](const std::string& s){return s=="upper"?0:s=="left"?1:2;};
+        std::string line;while(std::getline(in,line)){
+            auto f=Fields(line);if(f.empty()||f[0][0]=='#')continue;
+            if(f[0]=="PARALLAX"&&f.size()==6){
+                auto& l=wily_.at(size_t(std::stoi(f[1])-1));l.xs=std::stod(f[2]);l.ys=std::stod(f[3]);l.xoff=std::stod(f[4]);l.yoff=std::stod(f[5]);
+            }else if(f[0]=="ATLAS"&&f.size()==8){
+                auto& a=wily_.at(size_t(std::stoi(f[1])-1)).atlas.at(size_t(kind(f[2])));
+                a.x=std::stoi(f[3]);a.y=std::stoi(f[4]);a.base=Xrga(root+f[5]);a.sheet=Xrga(root+f[6]);a.columns=std::max(1,std::stoi(f[7]));
+            }else if(f[0]=="CELL_BASE"&&f.size()==7){
+                auto& a=wily_.at(size_t(std::stoi(f[1])-1)).atlas[2];
+                auto states=Fields(f[6],',');int state=-1;
+                if(!states.empty())state=std::stoi(states.front());
+                a.cells.push_back({std::stoi(f[2]),std::stoi(f[3]),std::stoi(f[4]),std::stoi(f[5]),state});
+            }else if(f[0]=="CELL_KEYS"&&f.size()==6){
+                auto& a=wily_.at(size_t(std::stoi(f[1])-1)).atlas.at(size_t(kind(f[2])));
+                auto states=Fields(f[5],',');int state=-1;
+                if(!states.empty()){auto pair=Fields(states.front(),':');if(pair.size()==2)state=std::stoi(pair[1]);}
+                a.cells.push_back({std::stoi(f[3]),std::stoi(f[4]),16,16,state});
+            }else if(f[0]=="SKY_BACKFILL"&&f.size()==6){
+                skyFill_={Xrga(root+f[1]),"", "",std::stoi(f[2]),std::stoi(f[3])};
+            }else if(f[0]=="NATURAL_PATCH"&&f.size()==4){
+                natural_={Xrga(root+f[3]),"", "",std::stoi(f[1]),std::stoi(f[2])};
+            }
+        }
+        for(const auto& l:wily_)for(const auto& a:l.atlas)
+            if(!a.base.Valid())throw std::runtime_error("incomplete Wily atlas");
+    }
+    void Draw(const Image& a,int x,int y,int w=0,int h=0,int opacity=255){
+        if(!a.Valid())return;
+        Blit(pixels_,W,H,a,{0,0,a.width,a.height},{x,y,w?w:a.width,h?h:a.height},opacity);
+    }
+    static int Mod(int a,int n){return ((a%n)+n)%n;}
+    void Tile(const Image& a,int x,int y,bool vertical=false,int w=0,int h=0,int opacity=255){
+        if(!a.Valid())return;
+        w=w?w:a.width;h=h?h:a.height;if(w<=0||h<=0)return;
+        const int top=vertical?Mod(y,h)-h:y;
+        for(int yy=top;yy<H;yy+=h){
+            for(int xx=Mod(x,w)-w;xx<W;xx+=w)Draw(a,xx,yy,w,h,opacity);
+            if(!vertical)break;
+        }
+    }
+    const Layer* Find(const std::string& role)const{
+        for(const auto& l:layers_)if(l.role==role)return &l;return nullptr;
+    }
+    void DrawWily(int x,int y){
+        x=std::clamp(x,-64,317);y=std::clamp(y,-14,256);
+        for(size_t i=0;i<wily_.size();++i){
+            const auto& l=wily_[i];
+            const int sx=int(std::lround(l.xs*(i==0?std::min(x,222):x)+l.xoff));
+            const int sy=int(std::lround(l.ys*y+l.yoff));
+            if(i==0){
+                Draw(skyFill_.image,l.atlas[0].x+skyFill_.x-sx,l.atlas[0].y+skyFill_.y-sy);
+                Draw(natural_.image,natural_.x-sx,natural_.y-sy);
+            }
+            for(const auto& a:l.atlas){
+                Draw(a.base,a.x-sx,a.y-sy);
+                for(const auto& c:a.cells){
+                    if(c.state<0||!a.sheet.Valid())continue;
+                    const int tx=(c.state%a.columns)*16,ty=(c.state/a.columns)*16;
+                    if(tx<0||ty<0||tx+c.w>a.sheet.width||ty+c.h>a.sheet.height)continue;
+                    Blit(pixels_,W,H,a.sheet,{tx,ty,c.w,c.h},{a.x+c.x-sx,a.y+c.y-sy,c.w,c.h});
+                }
+            }
+            if(i==0&&y<=180)Draw(l.atlas[0].base,l.atlas[0].x-sx,l.atlas[0].y-sy);
+        }
+    }
+    void Paint(int cameraX,int cameraY){
+        const int x=std::clamp(cameraX,0,WorldW-W),y=std::clamp(cameraY,-14,256);
+        const int top=H-WorldH+256-y;
+        const unsigned elapsed=unsigned(frame_-entered_);
+        pixels_.assign(W*H,id_==2?0xff170b09u:0xff1b1109u);
+        if(id_==1)DrawWily(cameraX,y);
+        else if(id_==2||id_==4){
+            if(id_==2){
+                // Deterministic three-depth star field behind the original platform.
+                unsigned rng=0x52c213u;
+                for(unsigned i=0;i<260;++i){
+                    rng=rng*1664525u+1013904223u;const int px=Mod(int(rng%1152u)-x*int(i%3+1)/4-int(elapsed/5),1152);
+                    rng=rng*1664525u+1013904223u;const int py=Mod(int(rng%224u)-(y-256)*int(i%3+1)/16,H);
+                    if(px<W)pixels_[size_t(py)*W+px]=i%3==0?0xffb977e3u:i%3==1?0xffe0b888u:0xff594566u;
+                }
+            }
+            const auto& a=layers_.front().image;const int h=(a.height*WorldW+a.width/2)/a.width;
+            Draw(a,-x,H-h+256-y,WorldW,h);
+        }else if(id_==3){
+            const int center=cropStart_+(WorldW-W)/2;
+            const int crop=std::clamp(center+cameraX-296,0,std::max(0,groundW_-W));
+            for(const char* role:{"sky","bg","ground"}){
+                const auto* l=Find(role);if(!l)continue;
+                const int px=l->x-groundX_-(l->role=="sky"?center+(crop-center)/5:l->role=="bg"?center+(crop-center)*45/100:crop);
+                const int py=l->y-groundY_+H-groundH_+256-y;
+                if(l->role=="sky")Tile(l->image,px-int(elapsed/18),py);
+                else Draw(l->image,px,py);
+            }
+            std::map<std::string,std::vector<const Layer*>> actors;
+            for(const auto& l:layers_)if(l.role=="actor")actors[l.group].push_back(&l);
+            for(const auto& [name,frames]:actors){
+                (void)name;const auto& l=*frames[(elapsed/10)%frames.size()];
+                Draw(l.image,l.x-groundX_-crop,l.y-groundY_+H-groundH_+256-y);
+            }
+        }else if(id_==5){
+            const unsigned blend=std::min(255u,elapsed>300u?(elapsed-300u)*255u/180u:0u);
+            for(int i=2;i>=0;--i){
+                for(unsigned bank=0;bank<2;++bank){
+                    const auto& a=layers_[size_t(i)+bank*3].image;
+                    const int rate=i==2?30:i==1?55:100;
+                    const int w=a.width,h=a.height;
+                    if(i==2){
+                        const int tw=std::max(1,(w+1)/2),th=std::max(1,(h+1)/2);
+                        Tile(a,(WorldW-tw)/2-x*rate/100+int(elapsed/10),top+(WorldH-th)/2+WorldH*30/100,false,tw,th,bank?int(blend):255);
+                    }else Draw(a,(WorldW-w)/2-x*rate/100+(i==1?240:0),H-h+256-y,0,0,bank?int(blend):255);
+                }
+            }
+        }else if(id_==6){
+            for(const char* role:{"skytop","skybottom","roof3","roof2","roof","ground"}){
+                const auto* l=Find(role);if(!l)continue;
+                int rate=l->role=="roof"?45:l->role=="roof2"?27:l->role=="roof3"?13:l->role=="skytop"?20:l->role=="skybottom"?28:100;
+                int px=l->x-192-(x-192)*rate/100;
+                if(l->role=="ground")px=-x;
+                if(l->role=="skytop"||l->role=="skybottom")Tile(l->image,px+(l->role=="skytop"?-1:1)*int(elapsed/15),top+l->y);
+                else Draw(l->image,px,top+l->y);
+            }
+        }else if(id_==7){
+            const auto& a=layers_[0].image;const auto& b=layers_[1].image;const auto& c=layers_[2].image;
+            Tile(c,(WorldW-c.width)/2-x*30/100,top+WorldH-c.height+int(elapsed/5),true);
+            Tile(b,(WorldW-b.width)/2-x,top+WorldH-b.height+int(elapsed/2),true);
+            Draw(a,(WorldW-a.width)/2-x,top+WorldH-a.height);
+        }
+        std::copy(pixels_.begin(),pixels_.end(),canvas_.begin());
+    }
+    int Word(size_t at)const{
+        const unsigned word=unsigned(ram_[at])*256u+ram_[at+1];
+        return word&0x8000u?int(word)-65536:int(word);
+    }
+    const uint32_t* Line(int line){
+        if(!id_||!ram_||ramSize_<=0x5251u||line<0||line>=H)return nullptr;
+        const unsigned phase=ram_[0x5000],step=unsigned(ram_[0x5104])*256u+ram_[0x5105];
+        // Same stage-05 camera and lifecycle as the original SDL2 scenes.
+        if(ram_[0x5113]!=5u||phase<2u||phase>12u||step<5u||step>8u){entered_=~uint64_t(0);return nullptr;}
+        if(entered_==~uint64_t(0)||frame_<entered_)entered_=frame_;
+        if(painted_!=frame_){Paint(Word(0x524c)+64,Word(0x5250));painted_=frame_;}
+        return canvas_.data()+size_t(line)*W;
+    }
+public:
+    unsigned Id()const{return id_;}
+    void Clear(){id_=0;layers_.clear();wily_={};skyFill_={};natural_={};ram_=nullptr;painted_=entered_=~uint64_t(0);}
+    bool Select(unsigned id){
+        Clear();if(!id)return true;
+        try{
+            switch(id){
+            case 1:LoadWily();break;
+            case 2:Add("finaldestination.png","platform");break;
+            case 3:Manifest("guilestage/extracted/",true);break;
+            case 4:Add("sigmastage/sigmastage.png","base");break;
+            case 5:
+                for(const char* name:{"sf3akuma1_a1.png","sf3akuma1_a2.png","sf3akuma1_a3.png",
+                                      "sf3akuma1_b.png","sf3akuma1_b2.png","sf3akuma1_b3.png"})
+                    Add(std::string("sf3akuma/")+name,"layer");
+                break;
+            case 6:Manifest("ryustage/extracted/",false);Add("ryustage/ryustage.png","ground");break;
+            case 7:for(const char* name:{"a.png","b.png","c.png"})Add(std::string("boomerkuwanger/")+name,"layer");break;
+            default:return false;
+            }
+            id_=id;std::fprintf(stderr,"XMVSF custom stage %u loaded (native donor 05)\n",id_);return true;
+        }catch(const std::exception& e){
+            std::fprintf(stderr,"XMVSF custom stage %u unavailable: %s\n",id,e.what());Clear();return false;
+        }
+    }
+    void Prepare(const uint8_t* ram,size_t size,uint64_t frame){
+        ram_=ram;ramSize_=size;frame_=frame;
+    }
+    static const uint32_t* Scanline(void* self,int line){return self?static_cast<CustomStage*>(self)->Line(line):nullptr;}
+};
+}
