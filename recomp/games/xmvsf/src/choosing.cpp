@@ -748,34 +748,73 @@ static void TransformSelectionPalette(native_video::PaletteUpload& upload){
         return;
     }
     if(step!=kGameMatch)return;
-    // No FF5000/Fight gate: replay frame 980 already has all four
-    // original palette sets at phase 02. Banks 0C/0F/12/15 identify the
-    // owning team even when its outgoing fighter record is inactive.
-    for(unsigned bank=0x0c;bank<=0x15;bank+=3){
-        const unsigned side=((bank-0x0c)/3)&1u;
+    // No fight-phase gate: entrances, taunts, tags and victory reuse
+    // these banks. The record's palette pointer identifies the owner;
+    // inactive records remain eligible for outgoing animations.
+    struct Candidate {
+        AnimationRowMatch match{};
+        const Slot* wanted=nullptr;
+        unsigned id=0xffffu,side=0,choice=0;
+        bool owner=false,ambiguous=false;
+    };
+    for(unsigned bank=0x0c;bank<=0x19;++bank){
+        const bool auxiliary=bank>=0x18u;
+        const unsigned group=auxiliary?0u:(bank-0x0c)/3;
+        const unsigned side=group&1u;
+        const unsigned expected=auxiliary?0u:(bank-0x0c)%3u;
         unsigned preferred=0xffffu;
-        for(unsigned slot=0;slot<2;++slot){
-            const unsigned record=Player(side)+slot*kPartners;
-            if(Ram32(record+kPalette)==kPaletteBuffer+bank*32u)
-                preferred=Ram16(record+kCharacter);
+        if(!auxiliary){
+            for(unsigned slot=0;slot<2;++slot){
+                const unsigned record=Player(side)+slot*kPartners;
+                if(Ram32(record+kPalette)==kPaletteBuffer+(0x0cu+group*3u)*32u)
+                    preferred=Ram16(record+kCharacter);
+            }
         }
-        for(unsigned line=0;line<3;++line){
-            auto* row=colors+(bank+line)*16;
-            // Match the actual native row for either member of this team.
-            // Prefer the record's identity if both characters share a row.
-            for(unsigned attempt=0;attempt<2;++attempt){
-                bool replaced=false;
-                for(unsigned pick=0;pick<2;++pick){
-                    const unsigned id=g_paletteTeam[side][pick];
-                    if(!Catalog::ValidId(id)||((id==preferred)!=(attempt==0)))continue;
-                    const auto* p=catalog.Get(id,0);const auto* k=catalog.Get(id,1);
-                    const auto* wanted=catalog.Get(id,g_palettePick[side][pick]);
-                    if(!p||!k||!wanted)continue;
-                    if(MatchesRow(row,*p,line)||MatchesRow(row,*k,line)){
-                        ReplaceRow(row,*wanted,line);replaced=true;break;
-                    }
+        auto* row=colors+bank*16;
+        Candidate best;
+        for(unsigned team=0;team<2;++team){
+            if(!auxiliary&&team!=side)continue;
+            for(unsigned pick=0;pick<2;++pick){
+                const unsigned id=g_paletteTeam[team][pick],choice=g_palettePick[team][pick];
+                if(!Catalog::ValidId(id))continue;
+                const auto* p=catalog.Get(id,0);const auto* k=catalog.Get(id,1);
+                const auto* wanted=catalog.Get(id,choice);
+                if(!p||!k||!wanted)continue;
+                const bool owner=!auxiliary&&preferred==id;
+                const auto match=MatchAnimationRow(row,*p,*k,expected);
+                // Do not use a partial color match to infer ownership of
+                // another fighter or a shared/auxiliary palette bank.
+                if(!AnimationRowRecognized(match,!owner))continue;
+                if(auxiliary&&match.distinct<4u)continue;
+                const unsigned score=match.matches*2u+unsigned(owner);
+                const unsigned prior=best.match.matches*2u+unsigned(best.owner);
+                if(!best.wanted||score>prior){
+                    best={match,wanted,id,team,choice,owner,false};
+                }else if(score==prior&&(best.id!=id||best.side!=team)&&
+                         best.wanted->pens!=wanted->pens)best.ambiguous=true;
+            }
+        }
+        if(best.wanted&&!best.ambiguous){
+            ApplyAnimationRow(row,best.match,*best.wanted);
+        }else if(!auxiliary&&preferred!=0xffffu){
+            // Bounded, opt-in evidence for animation-specific palettes not
+            // present in the catalog. Log the real upload, not guessed RGB.
+            static const bool trace=std::getenv("XMVSF_PALETTE_TRACE")!=nullptr;
+            if(trace){
+                static std::array<uint64_t,256> seen{};
+                static unsigned count=0;
+                uint64_t key=1469598103934665603ull;
+                for(unsigned pen=0;pen<15;++pen)key=(key^(row[pen]&0xfffu))*1099511628211ull;
+                key=(key^preferred^uint64_t(bank<<8))*1099511628211ull;
+                bool known=false;
+                for(unsigned i=0;i<count;++i)if(seen[i]==key)known=true;
+                if(!known&&count<seen.size()){
+                    seen[count++]=key;
+                    std::fprintf(stderr,"XMVSF ANIMATION_PALETTE_UNMATCHED phase=%02X P%u id=%04X bank=%02X source=%06X pens=",
+                        unsigned(Ram8(kFight)),side+1,preferred,bank,unsigned(upload.source));
+                    for(unsigned pen=0;pen<16;++pen)std::fprintf(stderr," %03X",unsigned(row[pen]&0xfffu));
+                    std::fprintf(stderr,"\n");
                 }
-                if(replaced)break;
             }
         }
     }
