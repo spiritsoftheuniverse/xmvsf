@@ -3,6 +3,7 @@
 // All assets are loaded from the original repository; no copies committed.
 #pragma once
 #include <SDL3/SDL.h>
+#include "decoders.h"
 #include "xmvsf_intro_timeline.h"
 #include <algorithm>
 #include <array>
@@ -41,6 +42,43 @@ struct SoundClip {
     std::vector<int16_t> samples; // interleaved stereo, S16, 48,000Hz
     size_t Frames() const { return samples.size() / 2; }
     bool Empty() const { return samples.empty(); }
+
+    // Reuse the game's existing Ogg decoder; keep menu mixer S16 stereo
+    // at 48 kHz. Bound decoded storage and avoid a duplicate WAV asset.
+    void LoadOgg(const char *filename) {
+        const auto path=SoundPath(filename);
+        if(path.empty()){std::fprintf(stderr,"XMVSF menu audio: missing %s\n",filename);return;}
+        auto decoder=OpenDecoder(path);
+        if(!decoder||decoder->rate<=0||decoder->rate>192000||
+           decoder->channels<1||decoder->channels>8)return;
+        constexpr size_t chunk=4096,maxFloats=64u*1024u*1024u;
+        std::array<float,chunk*8> input{};
+        std::vector<float> stereo;
+        if(decoder->length&&decoder->length<=maxFloats/2u)
+            stereo.reserve(size_t(decoder->length)*2u);
+        for(;;){
+            const size_t n=decoder->Read(input.data(),chunk);
+            if(!n)break;
+            if(n>chunk||stereo.size()+n*2u>maxFloats)return;
+            for(size_t i=0;i<n;++i){
+                stereo.push_back(input[i*size_t(decoder->channels)]);
+                stereo.push_back(input[i*size_t(decoder->channels)+(decoder->channels>1?1u:0u)]);
+            }
+        }
+        if(stereo.empty())return;
+        const SDL_AudioSpec source{SDL_AUDIO_F32,2,decoder->rate};
+        const SDL_AudioSpec wanted{SDL_AUDIO_S16,2,48000};
+        Uint8* converted=nullptr;int length=0;
+        const bool okay=SDL_ConvertAudioSamples(&source,
+            reinterpret_cast<const Uint8*>(stereo.data()),int(stereo.size()*sizeof(float)),
+            &wanted,&converted,&length);
+        if(okay&&converted&&length>=4&&length%4==0){
+            samples.resize(size_t(length)/sizeof(int16_t));
+            std::memcpy(samples.data(),converted,size_t(length));
+            std::fprintf(stderr,"XMVSF menu audio: %s ready (%zu frames)\n",filename,Frames());
+        }
+        SDL_free(converted);
+    }
 
     void Load(const char *filename) {
         const std::string path = SoundPath(filename);
@@ -134,7 +172,8 @@ class MenuAudio {
 public:
     explicit MenuAudio(bool enabled) {
         if (!enabled) return;
-        music_.Load("xmvsfMenu.wav");
+        music_.LoadOgg("music/guilestage.ogg");
+        if(music_.Empty())music_.Load("xmvsfMenu.wav"); // missing/invalid Ogg fallback
         movement_.Load("menu_movement1.wav");
         selection_.Load("menu_selection1.wav");
         // Original v87.235 simultaneous boot crash + "X-Men vs Street Fighter II" voice.
