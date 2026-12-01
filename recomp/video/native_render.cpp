@@ -282,7 +282,7 @@ void Raster::Overrides(int line, const Layers &layers, const uint8_t *videoRam, 
 // The objects' tiles, front to back: a pixel once an object's stays the front one's; whether it shows over the scroll
 // screens' pens there is by its level (masks)
 void Raster::DrawObjects(int rasterLine, const Layers &layers, const PictureOptions &options, int width, uint16_t *pens, uint8_t *priority,
-                         const uint32_t *masks, uint8_t *marks, uint8_t *hudInk, uint8_t *stunOcclusion) const {
+                         const uint32_t *masks, uint8_t *marks, uint8_t *hudInk, uint8_t *stunOcclusion, bool customStage) const {
     const int xOffset = 64 - layers.xOffset, yOffset = 16 - layers.yOffset;
     for (const ObjectTile &t : m_tiles) {
         if (t.hidden || (options.hideObject && options.hideObject(t.entryTile, t.attributes))) {
@@ -333,6 +333,7 @@ void Raster::DrawObjects(int rasterLine, const Layers &layers, const PictureOpti
         const bool wallSource = xmvsf_sources::IsWallBlock({
             t.entry, t.entryTile, t.attributes, t.level, across, down});
         const bool scenerySource = stun_depth::Scenery(t.level,t.entryTile,t.attributes & 0x1Fu,wallSource);
+        if(customStage && scenerySource)continue;
         const bool hudSource = options.hudShock && !wallSource &&
             (options.customCombatHud
                 ? xmvsf_vs::AuthoredHudSource(nativeHudPhase,t.level,t.attributes & 0x1Fu,
@@ -588,9 +589,11 @@ void Raster::Line(int line, const Layers &layers, const uint8_t *videoRam, const
         default: return false;
         }
     };
+    const uint32_t* stage = width==384 && options.customStageLine
+        ? options.customStageLine(options.customStageUser,line) : nullptr;
     const unsigned order[3] = {l0, l1, l2};
     for (int n = 0; n < 3; n++) {
-        if (order[n] && on(order[n])) {
+        if (!stage && order[n] && on(order[n])) {
             DrawScroll(static_cast<int>(order[n]) - 1, rasterLine, layers, videoRam, options, width, pens, priority,
                        static_cast<uint8_t>(1u << n), scrollExtra);
         }
@@ -609,10 +612,11 @@ void Raster::Line(int line, const Layers &layers, const uint8_t *videoRam, const
     if (stunOcclusion) memset(stunOcclusion,0,width);
     if (options.layerMask & 1) {
         DrawObjects(rasterLine, layers, options, width, pens, priority, masks,
-                    marking ? marks : nullptr, hudInk, stunOcclusion);
+                    marking ? marks : nullptr, hudInk, stunOcclusion, stage!=nullptr);
     }
     for (int x = 0; x < width; x++) {
-        out[x] = m_colours[pens[x]];
+        out[x] = stage && (control & options.layerMask & 0x0eu) && pens[x]==kBackdrop
+            ? stage[x]&0xffffffu : m_colours[pens[x]];
         if (hudInk[x]) {
             // Original FBNeo white/electric-blue traveling shine, converting
             // between FBNeo's 00RRGGBB and recomp's 00BBGGRR channel order.
