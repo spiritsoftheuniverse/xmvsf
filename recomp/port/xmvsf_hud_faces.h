@@ -13,6 +13,15 @@ inline constexpr unsigned Tile(unsigned group,unsigned col){
     const unsigned i=group*3+col;
     return 0x15bb0u+(i/16)*32+i%16;
 }
+// Indexed HUD faces have their own pen semantics. Keep the mapping
+// independent of the large RGB portrait projection. Default identity
+// preserves the established ROM index layout; individual rows can be
+// calibrated from native HUD captures without affecting other fighters.
+inline constexpr auto PortraitPenMap=[] {
+    std::array<std::array<unsigned,16>,19> map{};
+    for(auto& row:map)for(unsigned pen=0;pen<16;++pen)row[pen]=pen;
+    return map;
+}();
 struct Face {
     bool valid=false;
     std::array<uint8_t,Width*Height> indices{};
@@ -55,7 +64,8 @@ public:
         if(pen==15u)return 0;
         const auto& catalog=xmvsf_select_palette::Current();
         const auto* chosen=catalog.Get(id,catalog.Selected(side,id));
-        const unsigned rgb=chosen?chosen->pens[pen]:face.original[nativeBank&1u][pen];
+        const unsigned mapped=PortraitPenMap[id/2][pen];
+        const unsigned rgb=chosen?chosen->pens[mapped]:face.original[nativeBank&1u][mapped];
         return 0xff000000u|((rgb&15u)*17u<<16)|(((rgb>>4)&15u)*17u<<8)|(((rgb>>8)&15u)*17u);
     }
 };
