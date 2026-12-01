@@ -119,6 +119,18 @@ inline bool ReplacedHudSource(int phase,unsigned priority,unsigned palette,
     return palette==10u && across==2u && down==2u &&
         in(0x3f6d0u,0x3f6fcu) && x>=-16 && (y==6 || y==18);
 }
+// Keep the original shock geometry, but require an actual native HUD
+// graphics family before its broad grouping can suppress anything.
+// Combat sparks and fighters elsewhere in the atlas are not HUD objects.
+inline bool AuthoredHudSource(int phase,unsigned priority,unsigned palette,
+                             unsigned tile,int x,int y,unsigned wide,unsigned tall,bool scenery){
+    if(scenery)return false;
+    if(ReplacedHudSource(phase,priority,palette,tile,x,y,wide,tall))return true;
+    if(phase!=8||priority!=7u)return false;
+    const bool panelAtlas=tile>=0x15400u&&tile<=0x15d4au&&palette<=4u;
+    const bool faceAtlas=tile>=0x15bb0u&&tile<=0x15c1bu&&palette>=0x0cu&&palette<=0x17u;
+    return (panelAtlas||faceAtlas)&&XM87392::objectForPhase(phase,priority,palette,tile,x,y,wide,tall,false,false);
+}
 inline unsigned HudStep(unsigned phase, unsigned frame) {
     return CombatHud().Step(phase, frame);
 }
