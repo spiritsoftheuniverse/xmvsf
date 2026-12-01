@@ -31,5 +31,27 @@ int main(int argc,char** argv){
     assert(MatchesRow(row,base,0));ReplaceRow(row,changed,0);
     assert(row[0]==0xe234&&row[14]==0xe234&&row[15]==0xe111);
     assert(!MatchesRow(row,base,0));
+    // Verify moved animation rows, partial costume changes and bright
+    // flashes against the real Cyclops catalog, not synthetic colors.
+    const auto& p=*c.Get(2,0);const auto& k=*c.Get(2,1);
+    const auto& custom=*c.Get(2,2);
+    for(unsigned line=0;line<3;++line){
+        for(unsigned pen=0;pen<16;++pen)row[pen]=uint16_t(0xa000|p.pens[line*16+pen]);
+        const auto moved=MatchAnimationRow(row,p,k,(line+1)%3);
+        assert(moved.matches==15&&moved.line==line);
+        ApplyAnimationRow(row,moved,custom);
+        for(unsigned pen=0;pen<15;++pen)
+            assert(row[pen]==(0xa000|custom.pens[line*16+pen]));
+    }
+    for(unsigned pen=0;pen<16;++pen)row[pen]=uint16_t(0xe000|p.pens[pen]);
+    row[10]=0xe123;row[11]=0xe456;row[12]=0xe789;
+    const auto partial=MatchAnimationRow(row,p,k,0);
+    assert(partial.matches==12&&partial.line==0);
+    assert(AnimationRowRecognized(partial)&&!AnimationRowRecognized(partial,true));
+    ApplyAnimationRow(row,partial,custom);
+    assert(row[0]==(0xe000|custom.pens[0]));
+    assert(row[10]==0xe123&&row[11]==0xe456&&row[12]==0xe789);
+    for(auto& v:row)v=0xffff;
+    assert(!AnimationRowRecognized(MatchAnimationRow(row,p,k,0)));
     return 0;
 }
