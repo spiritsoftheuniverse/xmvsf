@@ -112,17 +112,62 @@ class Hud {
         const int anchor=lower?19:29;
         name(Name(a.id),(side?384-anchor:anchor)+dx,(lower?33:24)+dy,side!=0,100);
     }
-    void portrait(unsigned side,const Actor& a){
+    // combathud.png: reserve top edge x49..82, point x83..118,
+    // both sloping one pixel left per row, y0..19. P2 mirrors P1.
+    // Keep the native 48x32 pen raster and crop it to the brace; no scaling.
+    static uint32_t portraitMix(uint32_t from,uint32_t to,unsigned value){
+        const auto channel=[&](unsigned shift){
+            const unsigned a=(from>>shift)&255u,b=(to>>shift)&255u;
+            return (a*(100u-value)+b*value+50u)/100u;
+        };
+        return rgba(channel(0),channel(8),channel(16));
+    }
+    void portrait(unsigned side,const Actor& a,unsigned pointValue){
         const auto* face=faces_.Get(a.id);
         if(!face)return;
-        // Native OAM starts at x=-18, y=8. Mirror the same source pixels
-        // on the right; the health/name art remains in its authored place.
-        for(int y=0;y<xmvsf_hud_faces::Height;++y)
-            for(int x=0;x<xmvsf_hud_faces::Width;++x){
-                const int px=x-18;
-                pixel(side?W-1-px:px,y+8,
-                    faces_.Pixel(*face,side,a.id,a.nativeBank,face->indices[y*xmvsf_hud_faces::Width+x]));
+        // 0 = resting, 100 = point. Move the entire clipped portrait
+        // and its brace together, not the underlying native fighter art.
+        const int offset=int((34u*pointValue+50u)/100u);
+        const int topX=49+offset;
+        const int faceX=32+int((36u*pointValue+50u)/100u);
+        const unsigned brightness=70u+(30u*pointValue+50u)/100u;
+        const uint32_t purple=rgba(0x48,0x00,0x6c);
+        const uint32_t accent=side?rgba(0xff,0x00,0x00):rgba(0x47,0x5a,0xff);
+        const uint32_t bg=portraitMix(purple,accent,pointValue);
+        const uint32_t brace=portraitMix(rgba(0xa0,0xa0,0xa0),0xffffffffu,pointValue);
+        // The two slots share a diagonal two-pixel edge. Draw the incoming
+        // frame last so that edge and its art always cover the outgoing one.
+        for(int y=0;y<20;++y){
+            const int left=topX-y;
+            for(int i=0;i<36;++i){
+                const int x=left+i;
+                uint32_t color=bg;
+                const bool edge=y==0||y==19||i<2||i>=34;
+                if(edge)color=brace;
+                else{
+                    const int sx=x-faceX,sy=y+9;
+                    if(sx>=0&&sx<xmvsf_hud_faces::Width&&sy<xmvsf_hud_faces::Height){
+                        const uint32_t ink=faces_.Pixel(*face,side,a.id,a.nativeBank,
+                            face->indices[sy*xmvsf_hud_faces::Width+sx]);
+                        if(ink>>24)color=light(ink,brightness);
+                    }
+                }
+                pixel(side?W-1-x:x,y,color);
             }
+        }
+    }
+    void tagPortraits(unsigned side,const Team& t){
+        if(!t.swap||frame_>=t.swap+10u){
+            portrait(side,t.reserve,0);
+            portrait(side,t.point,100);
+            return;
+        }
+        // Match the bar transition's ten native frames. Smoothstep
+        // moves the pair between their authored resting and point slots.
+        const unsigned tick=unsigned(frame_-t.swap)+1u;
+        const unsigned value=(tick*tick*(30u-2u*tick)+5u)/10u;
+        portrait(side,t.reserve,100u-value); // outgoing, always underneath
+        portrait(side,t.point,value);       // incoming, always on top
     }
     void tagBars(unsigned side,const Team& t){
         // Slot identities are swapped by the 68000. Animate old point and
@@ -318,7 +363,7 @@ public:
         if(!active_||!dst||width<W||height!=H||count<size_t(width)*height||!step)return false;
         const unsigned inset=(width-W)/2;
         std::fill(overlay_.begin(),overlay_.end(),0u);
-        for(unsigned side=0;side<2;++side)portrait(side,teams_[side].point);
+        for(unsigned side=0;side<2;++side)tagPortraits(side,teams_[side]);
         for(unsigned side=0;side<2;++side)tagBars(side,teams_[side]);
         if(HasStunArt()&&meter.Active())for(unsigned side=0;side<2;++side)stun(side,meter.Reading(side));
         timer();
