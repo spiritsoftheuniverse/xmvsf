@@ -743,7 +743,7 @@ static void TransformSelectionPalette(native_video::PaletteUpload& upload){
             const unsigned first=4+side*10+pick*5;
             for(unsigned bank=first;bank<first+5;++bank)
                 for(unsigned pen=0;pen<15;++pen)
-                    colors[bank*16+pen]=ProjectPortraitWord(colors[bank*16+pen],*base,*wanted);
+                    colors[bank*16+pen]=ProjectProfileWord(id,colors[bank*16+pen],*base,*wanted);
         }
         return;
     }
