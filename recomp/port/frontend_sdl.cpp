@@ -482,6 +482,7 @@ int RunWindowed(Port &port) {
         const bool ok=xmvsf_select_palette::Current().Load(port.opt.settingsPath);
         std::fprintf(stderr,"XMVSF SELECT_PALETTES %s\n",ok?"READY":"catalog missing or invalid; run Palette Studio Save All");
     }
+    if(homeEnabled)combatHud.LoadPortraits(port.roms.graphics,port.roms.program);
     xmvsf_home::Menu home(homeEnabled);
     xmvsf_home::TrainingMenu trainingMenu;
     bool trainingCoinHeld=false;
