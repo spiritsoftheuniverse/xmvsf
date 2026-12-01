@@ -30,7 +30,9 @@ def validated(text: str) -> bool:
         "stagePicker.Press(stagePressed, stageLeftEdge, stageRightEdge)",
         "SetFeatureForNow(session::kStageFeature, stagePicker.Selected() + 1);",
         "session::StartSession(*port.machine);",
-        "homeTextures.RenderStagePicker(presenter.Renderer(), menuTick, stagePicker);",
+        ("homeTextures.RenderStagePicker(presenter.Renderer(),menuTick,stagePicker,false)"
+         if 'f6Screen="stages"' in text else
+         "homeTextures.RenderStagePicker(presenter.Renderer(), menuTick, stagePicker);"),
         "stagePicker.Release();",
     )
     for token in required:
