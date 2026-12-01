@@ -4,9 +4,9 @@
 No emulator, Pillow, or ROM modification required. Reads CRC-checked local ROMs.
 The portrait atlas is 19 groups of three 16x32 OBJ columns, packed across
 16-column tile rows. The second tile in each column is at tile + 0x10.
-Names are assigned only from replay-proven IDs, a uniquely validated program
-table, or an explicit mapping JSON. Unknown groups are exported indexed with
-a neutral preview palette instead of being mislabelled.
+Names are assigned from replay-proven IDs, a validated program table,
+visual atlas inspection or explicit mappings. The boss slot is inferred
+unless the program table confirms it; provenance is saved in the manifest.
 """
 import argparse
 import json
@@ -22,7 +22,14 @@ NAMES = ("Wolverine", "Cyclops", "Storm", "Rogue", "Gambit", "Sabretooth",
          "Dhalsim", "Zangief", "M. Bison", "Akuma", "Charlie", "Cammy",
          "Chun-Li (Alpha)")
 # Actual native OAM + fighter record evidence from the four F9 captures.
-KNOWN = {0: 0, 2: 2, 3: 5, 4: 6, 6: 4, 7: 3}  # ROM index -> atlas group
+KNOWN = {0: 0, 2: 2, 3: 5, 4: 6, 6: 4, 7: 3}  # replay-proven
+# Remaining playable faces identified from the extracted indexed atlas
+# and checked against their original body palette colors. Group 8 has
+# the same cap silhouette as Bison; Apocalypse's slot is inferred by
+# elimination, not independently verified by a native OAM capture.
+VISUAL = {1: 1, 5: 7, 9: 9, 10: 10, 11: 11, 12: 14,
+          13: 15, 14: 16, 15: 17, 16: 12, 17: 13, 18: 18}
+INFERRED = {8: 8}
 FIRST = 0x15BB0
 GFX = (("xvs.13m", 0xF6684EFD), ("xvs.15m", 0x29109221),
        ("xvs.17m", 0x92DB3474), ("xvs.19m", 0x3733473C),
@@ -175,13 +182,20 @@ def main():
     args = parser.parse_args()
     graphics, program, programs = read_set(args.rom)
     mapping, tables = find_mapping(programs)
+    provenance = {i: "program-table" if tables else "native-OAM" for i in mapping}
+    if not tables:
+        mapping.update(VISUAL)
+        mapping.update(INFERRED)
+        provenance.update({i: "visual-atlas" for i in VISUAL})
+        provenance.update({i: "inferred-unused-slot" for i in INFERRED})
     if args.map:
         supplied = {int(k):int(v) for k,v in json.loads(args.map.read_text()).items()}
         if any(not 0<=k<19 or not 0<=v<19 for k,v in supplied.items()):
             raise ValueError("Map indices and groups must be 0..18")
-        if any(mapping[k]!=v for k,v in supplied.items() if k in mapping):
+        if any(mapping[k]!=v for k,v in supplied.items() if k in KNOWN or tables):
             raise ValueError("Map conflicts with known portrait ownership")
         mapping.update(supplied)
+        provenance.update({i: 'explicit-map' for i in supplied})
     if len(set(mapping.values())) != len(mapping):
         raise ValueError("Multiple characters map to one atlas group")
     inverse = {g:i for i,g in mapping.items()}
@@ -202,6 +216,7 @@ def main():
                 write_png(args.out/(stem+"_K.png"),pixels,native_palette(program,who,1))
         entries.append({"group":group,"character":NAMES[who] if who is not None else None,
                         "rom_id":f"0x{who*2:02X}" if who is not None else None,
+                        "identity_source":provenance.get(who),
                         "tiles":[f"0x{t:05X}" for t in columns(group)],
                         "decoded_offsets":[f"0x{t*128:06X}" for t in columns(group)],
                         "file":stem+".png"})
@@ -215,6 +230,26 @@ def main():
             at = (group//5*32+y)*240+group%5*48
             sheet[at:at+48]=pix[y*48:(y+1)*48]
     write_png(args.out/"atlas_indexed.png",sheet,neutral,240,128)
+    # Per-character palettes require an RGBA sheet; individual PNGs stay indexed.
+    rgba = bytearray(240*128*4)
+    for group in range(19):
+        who = inverse.get(group)
+        palette = native_palette(program,who,0) if who is not None else neutral
+        pix = portrait(graphics,group)
+        for y in range(32):
+            for x in range(48):
+                pen = pix[y*48+x]
+                at = ((group//5*32+y)*240+group%5*48+x)*4
+                rgba[at:at+4] = bytes((*palette[pen],0 if pen==15 else 255))
+    raw = b"".join(b"\0"+rgba[y*240*4:(y+1)*240*4] for y in range(128))
+    (args.out/"atlas_color.png").write_bytes(b"\x89PNG\r\n\x1a\n"+
+        chunk(b"IHDR",struct.pack(">2I5B",240,128,8,6,0,0,0))+
+        chunk(b"IDAT",zlib.compress(raw,9))+chunk(b"IEND",b""))
+    # Remove only obsolete extractor-generated unidentified previews.
+    for group in inverse:
+        old = args.out/f"atlas_{group:02d}_unidentified.png"
+        if old.is_file():
+            old.unlink()
     manifest = {"source":"CPS2 original health HUD", "size":[48,32],
                 "program_tables":tables,"known_count":len(mapping),
                 "portraits":entries}
