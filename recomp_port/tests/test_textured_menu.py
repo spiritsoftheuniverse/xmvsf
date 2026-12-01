@@ -30,11 +30,15 @@ def main():
     home = first[PORT / "xmvsf_home.h"]
     tex = SOURCE.read_text(encoding="utf-8")
     assert "xmvsf_home::TexturedMenu homeTextures(home)" in front
-    # F6 captures and the visible menu use the same sampled clock; don't pin
-    # the test to the former inline SDL_GetTicks() argument.
+    # Draw once, capture that backbuffer, then present it. Whitespace
+    # changes do not invalidate the actual render/capture ordering.
+    import re
     assert "const uint64_t menuTick = SDL_GetTicks();" in front
-    assert "homeTextures.Render(presenter.Renderer(), menuTick)" in front
-    assert "homeTextures.Render(presenter.Renderer(), menuTick, false)" in front
+    assert re.search(
+        r'homeTextures\.Render\(\s*presenter\.Renderer\(\)\s*,\s*menuTick\s*,\s*false\s*\)'
+        r'\s*\)\s*\{\s*captureVisible\(presenter\.Renderer\(\)\);\s*SDL_RenderPresent\(presenter\.Renderer\(\)\);',
+        front)
+    assert "nativeCapture.SaveMenu(" not in front
     assert "presenter.UseClassicMenuCanvas(true)" in front
     assert 'SDL_CreateRenderer(window, "direct3d11")' in present
     assert "SDL_LOGICAL_PRESENTATION_LETTERBOX" in present
