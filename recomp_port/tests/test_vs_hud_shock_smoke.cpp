@@ -71,7 +71,13 @@ int main() {
     assert(!ReplacedHudSource(8, 7, 2, 0x20000, 144, 20, 4, 5));
     assert(!ReplacedHudSource(8, 7, 10, 0x3f6d0, 100, 7, 2, 2));
     assert(!ReplacedHudSource(0, 7, 2, 0x159B5, 144, 20, 1, 1));
+    // Small high-priority effect OAM in the HUD band is not panel ink.
+    assert(!AuthoredHudSource(8,7,9,0x20000,144,20,2,2,false));
+    assert(!AuthoredHudSource(8,7,12,0x20000,144,20,4,5,false));
+    assert(AuthoredHudSource(8,7,4,0x15c37,292,16,3,1,false));
+    assert(!AuthoredHudSource(8,7,4,0x15c37,292,16,3,1,true));
     using namespace cps2recomp::stun_depth;
+    assert(ActorObject(0,9,false)&&ActorObject(1,0x19,false));
     for(unsigned priority=0;priority<8;++priority) {
         assert(ActorObject(priority,0x0c,false));
         assert(ActorObject(priority,0x17,false));
