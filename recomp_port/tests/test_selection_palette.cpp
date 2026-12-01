@@ -36,6 +36,21 @@ int main(int argc,char** argv){
     const auto& ryu=*c.Get(0x12,0);const auto& ryuK=*c.Get(0x12,1);
     assert(ProjectProfileRGB(0x12,0xffffff,ryu,ryuK)==0xffffff);
     assert((ProjectProfileWord(2,0xa22d,cyclops,alternate)&0xf000u)==0xa000u);
+    // Source-exact authored shade -> material ownership. In particular,
+    // Juggernaut helmet colors must never land in the skin ramp.
+    assert(CalibratedPortraitPen(0x0c,0xb05020).pen==7);
+    assert(CalibratedPortraitPen(0x0c,0x803010).pen==9);
+    assert(CalibratedPortraitPen(0x1c,0xf00000).pen==2);
+    assert(CalibratedPortraitPen(0x1c,0xe0a060).pen==11);
+    assert(CalibratedPortraitPen(0x14,0xf0e020).pen==13);
+    assert(CalibratedPortraitPen(0x14,0xf03000).pen==8);
+    const auto& jug=*c.Get(0x0c,0);const auto& jugBlue=*c.Get(0x0c,6);
+    assert(ProjectProfileRGB(0x0c,0xb05020,jug,jugBlue)==0x99ddff);
+    assert(ProjectProfileRGB(0x0c,0x90a0a0,jug,jugBlue)==0x90a0a0);
+    assert(ProjectProfileRGB(0x0c,0xb05020,jug,jug)==0xb05020);
+    const auto& bison=*c.Get(0x1c,0);const auto& bisonTeal=*c.Get(0x1c,8);
+    assert(ProjectProfileRGB(0x1c,0xf00000,bison,bisonTeal)==0x11bbbb);
+    assert(ProjectProfileRGB(0x1c,0xe0a060,bison,bisonTeal)==0xe0a060);
     uint16_t row[16];for(auto& v:row)v=0xe111;
     assert(MatchesRow(row,base,0));ReplaceRow(row,changed,0);
     assert(row[0]==0xe234&&row[14]==0xe234&&row[15]==0xe111);
