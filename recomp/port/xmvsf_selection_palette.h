@@ -255,5 +255,36 @@ inline void ApplyAnimationRow(uint16_t* row,const AnimationRowMatch& m,const Slo
             row[pen]=uint16_t((row[pen]&0xf000u)|wanted.pens[at]);
     }
 }
+// A scripted intro can use a differently ordered costume palette. Unlike
+// the normal combat rows, matching pen positions is not sufficient.
+// Require a recognizable ORIGINAL body ramp, then substitute its colors
+// wherever they occur. Preserve other animation-specific colors verbatim.
+inline unsigned CostumeRampMatches(const uint16_t* row,const Slot& original){
+    unsigned matches=0;
+    // Cyclops's first five native body pens are the blue/red costume ramp.
+    for(unsigned i=0;i<5;++i){
+        bool duplicate=false;
+        for(unsigned j=0;j<i;++j)if(original.pens[j]==original.pens[i])duplicate=true;
+        if(duplicate)continue;
+        for(unsigned pen=0;pen<15;++pen)
+            if((row[pen]&0xfffu)==original.pens[i]){++matches;break;}
+    }
+    return matches;
+}
+inline bool RecolorCostumeRamp(uint16_t* row,const Slot& p,const Slot& k,const Slot& wanted){
+    const unsigned pm=CostumeRampMatches(row,p),km=CostumeRampMatches(row,k);
+    if(std::max(pm,km)<3u||pm==km)return false;
+    const Slot& original=pm>km?p:k;
+    for(unsigned pen=0;pen<15;++pen){
+        const unsigned rgb=row[pen]&0xfffu;
+        int found=-1;
+        for(unsigned i=0;i<15;++i)if(original.pens[i]==rgb){
+            if(found>=0&&wanted.pens[unsigned(found)]!=wanted.pens[i]){found=-1;break;}
+            found=int(i);
+        }
+        if(found>=0)row[pen]=uint16_t((row[pen]&0xf000u)|wanted.pens[unsigned(found)]);
+    }
+    return true;
+}
 inline Catalog& Current(){static Catalog value;return value;}
 }
