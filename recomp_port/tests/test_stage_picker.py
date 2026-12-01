@@ -58,7 +58,11 @@ def main() -> int:
     assert "SetFeatureForNow(session::kStageFeature, stagePicker.Selected() + 1);" in frontend
     assert frontend.count("session::StartSession(*port.machine);") == 1
     assert "SetFeatureValue(session::kStageFeature, stagePicker.Selected() + 1)" not in frontend
-    assert "XMVSF2 STAGE NOT PORTED TO RECOMP" in picker
+    assert "XMVSF2 STAGE NOT PORTED TO RECOMP" not in picker
+    assert "customStage.Select(" in frontend
+    assert "SetFeatureForNow(session::kStageFeature,6)" in frontend
+    assert "customStageLine" in frontend
+    assert (RECOMP / "port/xmvsf_custom_stages.h").is_file()
     assert "RenderStagePicker(SDL_Renderer *renderer" in source_menu
     assert 'std::to_string(i) + ".png"' in picker, "stage index filename mapping absent"
     for i, filename in enumerate(ORIGINAL_FILES):
