@@ -48,20 +48,18 @@ def main():
         "owners.Refresh(gamepads, g_bindings, Table());", "", 1
     )
     assert patcher._finished_frontend(partial_fixture) is None
-    # 87.458: offscreen capture uses the SAME clock value as the visible
-    # Options draw. Only the visible draw ends with owners); the F6
-    # snapshot invocation has owners, false); and is not a duplicate.
+    # Current F6 draws once and reads the actual backbuffer.
     live_call = (
-        "                homeTextures.RenderOptions(presenter.Renderer(), menuTick,\n"
-        "                                           options, g_bindings, Table(), owners);"
+        "homeTextures.RenderOptions(presenter.Renderer(), menuTick,\n"
+        "                                           options, g_bindings, Table(), owners,false);"
     )
-    assert text.count(live_call) == 1, "expected one visible native Options renderer"
-    assert text.count("options, g_bindings, Table(), owners, false);") == 1, (
-        "F6 capture must retain one separate Options no-present render"
-    )
-    duplicate_suffix = "                                           options, g_bindings, Table(), gamepads);"
+    assert text.count(live_call) == 1, "expected one visible Options draw"
+    assert text.count("homeTextures.RenderOptions(") == 1
+    assert "captureVisible(presenter.Renderer());SDL_RenderPresent(presenter.Renderer());" in text
+    live_old = live_call.replace("owners,false);", "gamepads,false);")
+    duplicate_suffix = "                                           options, g_bindings, Table(), gamepads,false);"
     already_elsewhere = text.count(duplicate_suffix)
-    synthetic = text.replace(live_call, old_call, 1)
+    synthetic = text.replace(live_call, live_old, 1)
     # The 87.444 release failed because it assumed the exact surrounding
     # "if (options.Active())" comment and nearby home-menu block. Deliberately
     # change that layout without changing the unique function call.
@@ -79,8 +77,8 @@ def main():
     total_suffixes = synthetic.count(duplicate_suffix)
     assert total_suffixes >= 3
     repaired = patcher.patch(synthetic)
-    assert repaired.count(new_call) == 1
-    assert repaired.count("options, g_bindings, Table(), owners, false);") == 1
+    assert repaired.count(live_call) == 1
+    assert repaired.count("homeTextures.RenderOptions(") == 1
     assert repaired.count(duplicate_suffix) == total_suffixes - 1
     assert patcher.patch(repaired) == repaired
     assert (PORT / "xmvsf_pad_owners.h").read_bytes() == SOURCE.read_bytes()
