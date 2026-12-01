@@ -52,6 +52,23 @@ def _reconcile_render_call(code: str) -> str:
         r"options\s*,\s*g_bindings\s*,\s*"
         r"Table\s*\(\s*\)\s*,\s*owners\s*\)\s*;"
     )
+    # The current frontend explicitly presents its one actual draw
+    # after F6 reads it. Legacy two-draw fixtures still use the old regex.
+    if 'f6Screen="options"' in code:
+        old = re.compile(
+            r"(\bhomeTextures\s*\.\s*RenderOptions\s*\(\s*"
+            r"presenter\s*\.\s*Renderer\s*\(\s*\)\s*,\s*"
+            r"(?:SDL_GetTicks\s*\(\s*\)|menuTick)\s*,\s*"
+            r"options\s*,\s*g_bindings\s*,\s*Table\s*\(\s*\)\s*,\s*)"
+            r"gamepads(\s*,\s*false\s*\)\s*;)"
+        )
+        new = re.compile(
+            r"\bhomeTextures\s*\.\s*RenderOptions\s*\(\s*"
+            r"presenter\s*\.\s*Renderer\s*\(\s*\)\s*,\s*"
+            r"(?:SDL_GetTicks\s*\(\s*\)|menuTick)\s*,\s*"
+            r"options\s*,\s*g_bindings\s*,\s*Table\s*\(\s*\)\s*,\s*"
+            r"owners\s*,\s*false\s*\)\s*;"
+        )
     old_count = len(old.findall(code))
     new_count = len(new.findall(code))
     if old_count == 1 and new_count == 0:
