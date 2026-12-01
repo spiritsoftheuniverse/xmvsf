@@ -766,7 +766,7 @@ static void TransformSelectionPalette(native_video::PaletteUpload& upload){
         if(!auxiliary){
             for(unsigned slot=0;slot<2;++slot){
                 const unsigned record=Player(side)+slot*kPartners;
-                if(Ram32(record+kPalette)==kPaletteBuffer+(0x0cu+group*3u)*32u)
+                if((Ram32(record+kPalette)&0xffffffu)==kPaletteBuffer+(0x0cu+group*3u)*32u)
                     preferred=Ram16(record+kCharacter);
             }
         }
@@ -794,9 +794,31 @@ static void TransformSelectionPalette(native_video::PaletteUpload& upload){
                          best.wanted->pens!=wanted->pens)best.ambiguous=true;
             }
         }
-        if(best.wanted&&!best.ambiguous){
+        // Cyclops's jacket sequence may reorder the body pens rather
+        // than move an entire native row. A recognizable costume ramp
+        // during the intro is additional evidence, not a general tint.
+        bool jacket=false;
+        if(Ram8(kFight)<kFighting && (!best.wanted || best.match.matches<15u)){
+            const Slot *wanted=nullptr,*originalP=nullptr,*originalK=nullptr;
+            bool ambiguous=false;
+            for(unsigned team=0;team<2;++team){
+                if(!auxiliary&&team!=side)continue;
+                for(unsigned pick=0;pick<2;++pick){
+                    if(g_paletteTeam[team][pick]!=0x02u)continue;
+                    if(!auxiliary&&preferred!=0x02u)continue;
+                    const auto* slot=catalog.Get(2,g_palettePick[team][pick]);
+                    if(!slot)continue;
+                    if(wanted&&wanted->pens!=slot->pens)ambiguous=true;
+                    wanted=slot;originalP=catalog.Get(2,0);originalK=catalog.Get(2,1);
+                }
+            }
+            if(wanted&&originalP&&originalK&&!ambiguous&&
+               (!best.wanted||best.id==0x02u))
+                jacket=RecolorCostumeRamp(row,*originalP,*originalK,*wanted);
+        }
+        if(!jacket&&best.wanted&&!best.ambiguous){
             ApplyAnimationRow(row,best.match,*best.wanted);
-        }else if(!auxiliary&&preferred!=0xffffu){
+        }else if(!jacket&&!auxiliary&&preferred!=0xffffu){
             // Bounded, opt-in evidence for animation-specific palettes not
             // present in the catalog. Log the real upload, not guessed RGB.
             static const bool trace=std::getenv("XMVSF_PALETTE_TRACE")!=nullptr;
