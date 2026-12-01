@@ -138,7 +138,7 @@ private:
     void LineCps1(int line, const Layers &layers, const uint8_t *videoRam, const PictureOptions &options, uint32_t *out) const;
     void DrawObjects(int rasterLine, const Layers &layers, const PictureOptions &options, int width, uint16_t *pens, uint8_t *priority,
                      const uint32_t *masks, uint8_t *marks = nullptr, uint8_t *hudInk = nullptr,
-                     uint8_t *stunOcclusion = nullptr) const;
+                     uint8_t *stunOcclusion = nullptr, bool customStage = false) const;
 
     const uint8_t *m_graphics = nullptr, *m_extraGraphics = nullptr;
     size_t m_graphicsSize = 0, m_extraGraphicsSize = 0;
