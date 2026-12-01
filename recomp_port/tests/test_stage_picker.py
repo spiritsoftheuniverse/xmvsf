@@ -47,7 +47,9 @@ def main() -> int:
     assert "XMVSF_RECOMP_STAGES_87_455" in picker and frontend
     assert "stagePicker.Open();" in frontend and "stagePicker.Press(" in frontend
     assert "homeTextures.RenderStagePicker(" in frontend
-    assert 'nativeCapture.SaveMenu(presenter.Renderer(), "stages"' in frontend
+    assert 'f6Screen="stages";f6Audit=false;' in frontend
+    assert 'homeTextures.RenderStagePicker(presenter.Renderer(),menuTick,stagePicker,false)' in frontend
+    assert 'captureVisible(presenter.Renderer());SDL_RenderPresent(presenter.Renderer());' in frontend
     assert "films_.Draw(renderer, now, 16);" in source_menu
     assert "stagePicker.Release();" in frontend
     assert "stagePicker.Active() && Shoulder(ev.gbutton.button)" in frontend
