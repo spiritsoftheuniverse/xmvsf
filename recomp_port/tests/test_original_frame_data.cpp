@@ -30,7 +30,31 @@ static void multiWindow(unsigned family){
     assert(xm30ActiveAt(e,e.firstFrame+6));
     assert(!xm30ActiveAt(e,e.firstFrame+7));
 }
+static void damageCounter(){
+    static XM30FrameData f;
+    f.setEnabled(true);f.beginCombat();
+    XM41ActorSample a{},b{};a.valid=b.valid=true;
+    a.sourceBase=0xff4000;b.sourceBase=0xff4400;
+    a.health=144;b.health=1;
+    XM30Sample attack{},idle{};
+    f.onFrame(idle,idle,a,b);
+    f.press(0,0x80);
+    a.action=0x28;a.mode=0x2800;a.nativeAction=0x1400;a.attackPhase=0x80;
+    attack.melee.active=true;attack.melee.sourceBase=a.sourceBase;
+    f.onFrame(attack,idle,a,b);
+    assert(f.count==1);
+    f.damageTick(0,7);f.damageTick(0,5);
+    f.onFrame(attack,idle,a,b);
+    assert(f.history[0].damage==12);
+    f.onFrame(attack,idle,a,b);
+    assert(f.history[0].damage==12);
+    f.damageTick(0,9);
+    f.onFrame(attack,idle,a,b);
+    assert(f.history[0].damage==21);
+    f.clear();assert(f.damageTicks[0]==0&&f.count==0);
+}
 int main(){
+    damageCounter();
     multiWindow(0x2c);
     XM30Event ticks{};ticks.inputFrame=10;
     xm30MarkActive(ticks,12);xm30MarkActive(ticks,13);xm30MarkActive(ticks,13);
