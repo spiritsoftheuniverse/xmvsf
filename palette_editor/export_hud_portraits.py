@@ -30,7 +30,10 @@ VISUAL = {1: 1, 5: 7, 9: 9, 10: 10, 11: 18, 12: 14,
           13: 15, 14: 16, 15: 17, 16: 12, 17: 13, 18: 11}
 # Bison's lower-row portrait uses the light visor/metal pens where the
 # cap's dark band needs the lower native shades. Keep the source indices.
-BISON_PEN_MAP = (0,1,2,3,4,5,8,9,8,9,10,11,12,13,14,15)
+BISON_PEN_MAP = (0,1,2,3,4,5,7,8,8,9,10,11,12,13,14,15)
+# Portrait-only primary red ramp, quantized to CPS2 4-bit channels.
+# Preserve all five distinct steps; leave custom fighter palettes alone.
+BISON_PRIMARY_RED = (0xE53, 0xD22, 0xB11, 0x811, 0x500)
 FIRST = 0x15BB0
 GFX = (("xvs.13m", 0xF6684EFD), ("xvs.15m", 0x29109221),
        ("xvs.17m", 0x92DB3474), ("xvs.19m", 0x3733473C),
@@ -127,6 +130,9 @@ def native_palette(program, who, bank):
     palette = [tuple(((word >> shift)&15)*17 for shift in (8,4,0)) for word in words]
     if who == 14:
         palette = [palette[i] for i in BISON_PEN_MAP]
+        if bank == 0:
+            for pen, rgb in enumerate(BISON_PRIMARY_RED, 1):
+                palette[pen] = tuple(((rgb >> shift)&15)*17 for shift in (8,4,0))
     return palette
 
 
@@ -266,6 +272,7 @@ def main():
             old.unlink()
     manifest = {"source":"CPS2 original health HUD", "size":[48,32],
                 "excluded_groups":[8],"bison_pen_map":BISON_PEN_MAP,
+                "bison_primary_red":[f"0x{v:03X}" for v in BISON_PRIMARY_RED],
                 "program_tables":tables,"known_count":len(mapping),
                 "portraits":entries}
     (args.out/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n",encoding="utf-8")
