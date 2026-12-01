@@ -299,7 +299,289 @@ inline PortraitMatch MapPortraitColor(unsigned rom,unsigned rgb,const Slot& orig
     if(best>10000u||(best!=0&&other!=0xffffffffu&&other<best+1600u))return {};
     return result;
 }
+// Calibrated authored art colors. These keys come from the actual 160x120
+// source portraits, whose 4-bit channels are expanded by 16 rather than 17.
+// Each key owns a specific native material pen; shadows within a material
+// retain a relative value. -1 explicitly protects a fixed/ambiguous detail.
+// -2 means no calibrated shade: use the conservative general ramp matcher.
+struct AuthoredPortraitPen { int pen=-2; unsigned value=100; };
+inline AuthoredPortraitPen CalibratedPortraitPen(unsigned rom,unsigned rgb){
+    const unsigned r=(rgb>>16)&255u,g=(rgb>>8)&255u,b=rgb&255u;
+    const bool nibble16=((r|g|b)&15u)==0u;
+    const bool nibble17=(r%17u==0u&&g%17u==0u&&b%17u==0u);
+    if(!nibble16&&!nibble17)return {};
+    const unsigned key=((r>>4)<<8)|((g>>4)<<4)|(b>>4);
+    switch(rom){
+    case 8u: {
+        switch(key){
+        case 0x135u: return {12,100u};
+        case 0x222u: return {-1,100u};
+        case 0x530u: return {6,100u};
+        case 0x731u: return {8,75u};
+        case 0x841u: return {5,100u};
+        case 0x933u: return {8,100u};
+        case 0xfd5u: return {2,100u};
+        case 0xdb4u: return {3,100u};
+        case 0xc84u: return {3,100u};
+        case 0xa72u: return {4,100u};
+        case 0xa62u: return {4,100u};
+        case 0xc45u: return {7,100u};
+        case 0xa34u: return {7,80u};
+        case 0x049u: return {11,80u};
+        case 0x05du: return {11,100u};
+        case 0x6aeu: return {10,100u};
+        case 0x37eu: return {10,78u};
+        case 0x9eeu: return {9,100u};
+        case 0xfe9u: return {0,100u};
+        case 0xeb8u: return {1,100u};
+        default: break;
+        }
+        break;
+    }
+    case 10u: {
+        switch(key){
+        case 0x400u: return {13,60u};
+        case 0x520u: return {10,100u};
+        case 0x600u: return {13,100u};
+        case 0x740u: return {9,80u};
+        case 0x766u: return {-1,100u};
+        case 0x800u: return {12,100u};
+        case 0x822u: return {13,85u};
+        case 0x851u: return {9,100u};
+        case 0x988u: return {-1,100u};
+        case 0xfffu: return {0,100u};
+        case 0xeddu: return {1,100u};
+        case 0xdcbu: return {2,100u};
+        case 0xba9u: return {2,80u};
+        case 0xfd0u: return {5,100u};
+        case 0xea0u: return {6,100u};
+        case 0xb70u: return {7,100u};
+        case 0xa60u: return {8,100u};
+        case 0xe95u: return {3,100u};
+        case 0xb73u: return {4,100u};
+        case 0xb30u: return {11,100u};
+        case 0xa20u: return {11,85u};
+        case 0xa99u: return {-1,100u};
+        case 0xc99u: return {-1,100u};
+        case 0xb55u: return {-1,100u};
+        default: break;
+        }
+        break;
+    }
+    case 12u: {
+        switch(key){
+        case 0x324u: return {-1,100u};
+        case 0x346u: return {-1,100u};
+        case 0x410u: return {10,55u};
+        case 0x444u: return {-1,100u};
+        case 0x469u: return {-1,100u};
+        case 0x510u: return {10,75u};
+        case 0x566u: return {-1,100u};
+        case 0x621u: return {10,100u};
+        case 0x689u: return {-1,100u};
+        case 0x730u: return {5,70u};
+        case 0x788u: return {-1,100u};
+        case 0x831u: return {9,100u};
+        case 0x840u: return {5,85u};
+        case 0x944u: return {-1,100u};
+        case 0xb52u: return {7,100u};
+        case 0xa42u: return {8,100u};
+        case 0xc63u: return {6,90u};
+        case 0xfeau: return {2,100u};
+        case 0xfc8u: return {3,100u};
+        case 0xfa6u: return {3,90u};
+        case 0xea6u: return {3,85u};
+        case 0xd84u: return {4,100u};
+        case 0xc83u: return {4,85u};
+        case 0xc82u: return {4,100u};
+        case 0xa61u: return {5,100u};
+        case 0xb66u: return {-1,100u};
+        case 0x9aau: return {-1,100u};
+        case 0x89au: return {-1,100u};
+        default: break;
+        }
+        break;
+    }
+    case 14u: {
+        switch(key){
+        case 0x204u: return {14,65u};
+        case 0x222u: return {0,100u};
+        case 0x306u: return {14,100u};
+        case 0x444u: return {-1,100u};
+        case 0x500u: return {5,60u};
+        case 0x529u: return {13,100u};
+        case 0x742u: return {9,65u};
+        case 0x777u: return {-1,100u};
+        case 0x800u: return {5,100u};
+        case 0x840u: return {9,75u};
+        case 0x999u: return {-1,100u};
+        case 0x96fu: return {12,100u};
+        case 0x74cu: return {12,82u};
+        case 0xb8fu: return {11,100u};
+        case 0xdafu: return {10,100u};
+        case 0xfcfu: return {10,110u};
+        case 0xd11u: return {4,100u};
+        case 0xa11u: return {5,90u};
+        case 0xf43u: return {3,100u};
+        case 0xf87u: return {2,100u};
+        case 0xf51u: return {3,90u};
+        case 0xf11u: return {3,100u};
+        case 0xfc9u: return {6,100u};
+        case 0xfa8u: return {7,100u};
+        case 0xd87u: return {8,100u};
+        case 0xa54u: return {9,100u};
+        case 0xb75u: return {8,85u};
+        case 0xfffu: return {-1,100u};
+        case 0xcccu: return {-1,100u};
+        case 0xbbbu: return {-1,100u};
+        case 0xaaau: return {-1,100u};
+        default: break;
+        }
+        break;
+    }
+    case 20u: {
+        switch(key){
+        case 0x500u: return {12,70u};
+        case 0x600u: return {12,85u};
+        case 0x700u: return {12,100u};
+        case 0x730u: return {14,45u};
+        case 0x830u: return {14,50u};
+        case 0x900u: return {11,100u};
+        case 0x952u: return {5,100u};
+        case 0xffcu: return {1,100u};
+        case 0xfd9u: return {2,100u};
+        case 0xeb7u: return {3,100u};
+        case 0xd95u: return {3,85u};
+        case 0xb74u: return {4,100u};
+        case 0xf30u: return {8,100u};
+        case 0xf40u: return {8,100u};
+        case 0xd00u: return {9,100u};
+        case 0xb00u: return {10,100u};
+        case 0xfe2u: return {13,100u};
+        case 0xeb1u: return {13,85u};
+        case 0xe90u: return {14,100u};
+        case 0xc70u: return {14,85u};
+        case 0xa50u: return {14,65u};
+        case 0xccbu: return {-1,100u};
+        case 0xeedu: return {-1,100u};
+        default: break;
+        }
+        break;
+    }
+    case 28u: {
+        switch(key){
+        case 0x232u: return {10,100u};
+        case 0x343u: return {9,75u};
+        case 0x465u: return {9,100u};
+        case 0x500u: return {5,70u};
+        case 0x520u: return {14,70u};
+        case 0x687u: return {8,80u};
+        case 0x700u: return {5,100u};
+        case 0x730u: return {14,90u};
+        case 0x740u: return {14,100u};
+        case 0x742u: return {14,100u};
+        case 0x798u: return {8,85u};
+        case 0x900u: return {4,100u};
+        case 0x961u: return {13,100u};
+        case 0xf00u: return {2,100u};
+        case 0xd00u: return {3,100u};
+        case 0xb00u: return {3,85u};
+        case 0xdfeu: return {6,100u};
+        case 0xacbu: return {7,100u};
+        case 0x8a9u: return {8,100u};
+        case 0xeb7u: return {11,100u};
+        case 0xea6u: return {11,90u};
+        case 0xd95u: return {12,110u};
+        case 0xb84u: return {12,100u};
+        case 0xa71u: return {13,110u};
+        case 0xfb4u: return {-1,100u};
+        case 0xc92u: return {-1,100u};
+        default: break;
+        }
+        break;
+    }
+    case 30u: {
+        switch(key){
+        case 0x300u: return {5,55u};
+        case 0x400u: return {5,75u};
+        case 0x500u: return {5,100u};
+        case 0x600u: return {7,55u};
+        case 0x610u: return {4,100u};
+        case 0x800u: return {7,70u};
+        case 0x820u: return {3,100u};
+        case 0x822u: return {-1,100u};
+        case 0xc64u: return {1,100u};
+        case 0xb53u: return {1,85u};
+        case 0xa42u: return {2,100u};
+        case 0xf06u: return {-1,100u};
+        case 0xf00u: return {6,100u};
+        case 0xe00u: return {6,90u};
+        case 0xc00u: return {7,100u};
+        case 0xa00u: return {7,85u};
+        case 0xc54u: return {1,90u};
+        case 0xc45u: return {-1,100u};
+        case 0xebau: return {-1,100u};
+        case 0xc13u: return {-1,100u};
+        case 0xb44u: return {-1,100u};
+        case 0xd98u: return {-1,100u};
+        default: break;
+        }
+        break;
+    }
+    case 32u: {
+        switch(key){
+        case 0x501u: return {5,60u};
+        case 0x710u: return {5,75u};
+        case 0x820u: return {9,60u};
+        case 0x821u: return {5,100u};
+        case 0x920u: return {9,65u};
+        case 0x930u: return {9,70u};
+        case 0xfcbu: return {1,100u};
+        case 0xe98u: return {2,100u};
+        case 0xc65u: return {3,100u};
+        case 0xa43u: return {4,100u};
+        case 0xffau: return {6,100u};
+        case 0xfd4u: return {7,100u};
+        case 0xfc6u: return {7,90u};
+        case 0xfb3u: return {8,95u};
+        case 0xfa3u: return {8,100u};
+        case 0xfa2u: return {8,100u};
+        case 0xe81u: return {8,85u};
+        case 0xd70u: return {9,110u};
+        case 0xd60u: return {9,105u};
+        case 0xc50u: return {9,100u};
+        case 0xb40u: return {9,90u};
+        case 0xa40u: return {9,80u};
+        case 0x085u: return {10,100u};
+        case 0x063u: return {11,100u};
+        case 0x042u: return {12,100u};
+        case 0x031u: return {13,100u};
+        case 0x020u: return {14,100u};
+        case 0xeeeu: return {-1,100u};
+        case 0xbbbu: return {-1,100u};
+        default: break;
+        }
+        break;
+    }
+    default: break;
+    }
+    return {};
+}
+inline unsigned ApplyAuthoredPortraitPen(unsigned rgb,const Slot& original,const Slot& wanted,
+                                        AuthoredPortraitPen p){
+    if(p.pen<0)return rgb;
+    const unsigned i=unsigned(p.pen);
+    if(original.pens[i]==wanted.pens[i])return rgb;
+    unsigned result=0;
+    for(unsigned shift:{8u,4u,0u}){
+        const unsigned channel=unsigned(PortraitChannel(wanted.pens[i],shift));
+        result|=std::min(255u,(channel*p.value+50u)/100u)<<(shift*2u);
+    }
+    return result;
+}
 inline unsigned ProjectProfileRGB(unsigned rom,unsigned rgb,const Slot& original,const Slot& wanted){
+    const auto authored=CalibratedPortraitPen(rom,rgb);
+    if(authored.pen!=-2)return ApplyAuthoredPortraitPen(rgb,original,wanted,authored);
     const auto m=MapPortraitColor(rom,rgb,original);
     if(!m.valid)return rgb;
     unsigned result=0;
