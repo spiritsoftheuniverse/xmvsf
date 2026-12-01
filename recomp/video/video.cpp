@@ -541,9 +541,12 @@ void Video::DrawObjects(int rasterLine, uint16_t *pens, uint8_t *priority, const
             static_cast<unsigned>(across), static_cast<unsigned>(down)});
         const bool scenerySource = stun_depth::Scenery(level,code,attr & 0x1Fu,wallSource);
         const bool hudSource = hudShock && !wallSource &&
-            XM87392::objectForPhase(nativeHudPhase, level, attr & 0x1Fu, code,
-                sourceX, sourceY, static_cast<unsigned>(across),
-                static_cast<unsigned>(down), false, scenerySource);
+            (customCombatHud
+                ? xmvsf_vs::AuthoredHudSource(nativeHudPhase,level,attr & 0x1Fu,code,
+                    sourceX,sourceY,static_cast<unsigned>(across),static_cast<unsigned>(down),scenerySource)
+                : XM87392::objectForPhase(nativeHudPhase, level, attr & 0x1Fu, code,
+                    sourceX, sourceY, static_cast<unsigned>(across),
+                    static_cast<unsigned>(down), false, scenerySource));
         if (hudSource && XM87392::verifiedTransitionHud(level, attr & 0x1Fu,
                  code, sourceX, sourceY, static_cast<unsigned>(across),
                  static_cast<unsigned>(down))) {
