@@ -34,10 +34,19 @@ def main() -> None:
          "leaving Training cancels pending boot")
     need("for (int n = 0; n < 120 && FastForward()" in PORT,
          "reuse existing 120-frame fast-forward slices")
-    need(FRONT.index("const bool ran = port.Tick();") <
-         FRONT.index("if (session::EnteringTraining()) {") <
-         FRONT.index("if (nativeCapture.Pending()) {\n            // One native game-frame screenshot"),
-         "block intermediate video and F6 before capture/presentation")
+    # The gameplay screenshot is now taken by the presenter's callback,
+    # not a separate native framebuffer capture before rendering.
+    # Restrict the ordering checks to the post-Tick gameplay path.
+    tick = FRONT.index("const bool ran = port.Tick();")
+    gate_at = FRONT.index("if (session::EnteringTraining()) {", tick)
+    gameplay = FRONT[tick:]
+    for boundary in ("if (selectReveal.Active()) {", "Zoomed zoomed;",
+                     "presenter.Show(", "presenter.ShowDrawn(", "finishF6();"):
+        need(gate_at < tick + gameplay.index(boundary),
+             "block intermediate video and F6 before " + boundary)
+    need("captureVisible(r);" in FRONT and
+         "nativeCapture.SaveVisible(renderer,f6Screen)" in FRONT,
+         "F6 must capture the presented frame, not the hidden boot raster")
     gate = FRONT.split("if (session::EnteringTraining()) {", 1)[1].split("\n        }", 1)[0]
     need("port.machine->audio.clear();" in gate and "continue;" in gate,
          "no intermediate audio or video")
