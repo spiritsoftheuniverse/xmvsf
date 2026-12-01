@@ -46,7 +46,12 @@ def main() -> None:
     compiler = shutil.which("g++")
     assert compiler, "UCRT64 g++ required for Fight voice SDL3 smoke"
     smoke = ROOT / "recomp_port/tests/test_fight_voice_smoke.cpp"
-    subprocess.run([compiler, "-std=c++20", "-fsyntax-only", str(smoke)], check=True)
+    # The canonical menu header also includes the production Ogg decoder API.
+    # Use the real port include directory, just as the game build does.
+    decoder_dir = ROOT / "recomp/port"
+    assert (decoder_dir / "decoders.h").is_file()
+    subprocess.run([compiler, "-std=c++20", "-I", str(decoder_dir),
+                    "-fsyntax-only", str(smoke)], check=True)
     print("XMVSF 87.469 Fight! on stage confirm, complete before character select PASS")
 
 if __name__ == "__main__":
