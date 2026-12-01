@@ -4,6 +4,7 @@
 #include "xmvsf_vs_handoff.h"
 #include "../video/video.h"
 #include "xmvsf_stun_bar.h"
+#include "xmvsf_hud_faces.h"
 #include <array>
 #include <vector>
 #include <algorithm>
@@ -20,7 +21,7 @@ inline uint32_t light(uint32_t c,unsigned percent){
     return (c&0xff000000u)|((c&255u)*percent/100u)|
         ((((c>>8)&255u)*percent/100u)<<8)|((((c>>16)&255u)*percent/100u)<<16);
 }
-struct Actor {unsigned id=0,pick=0,hp=0,red=0;};
+struct Actor {unsigned id=0,pick=0,hp=0,red=0,nativeBank=0;};
 struct Team {Actor point,reserve;unsigned oldPick=0;uint64_t swap=0;bool seeded=false;};
 enum class Mode {Arcade,Training,Versus};
 class Hud {
@@ -29,6 +30,7 @@ class Hud {
     std::array<Rect,10> digits_{};
     std::vector<uint32_t> overlay_;
     Team teams_[2]{};
+    xmvsf_hud_faces::Atlas faces_;
     int sparkleCenters_[2][2][2]{};
     unsigned wins_[2]{},clock_=99,trainingPoints_=0,pulsePhase_=0;
     bool ready_=false,stunArtReady_=false,active_=false,round_=false,awarded_=false;
@@ -36,7 +38,7 @@ class Hud {
     Mode mode_=Mode::Arcade;
     static bool canvas(const Image& i){return i.Valid()&&i.width==W&&i.height==H;}
     static Actor Read(const std::vector<uint8_t>& r,unsigned p){
-        return {word(r,p+0x52),unsigned(r[p+0x220]&1),std::min(144u,word(r,p+0x210)),std::min(144u,word(r,p+0x21a))};
+        return {word(r,p+0x52),unsigned(r[p+0x220]&1),std::min(144u,word(r,p+0x210)),std::min(144u,word(r,p+0x21a)),unsigned(r[p+0x217]&1u)};
     }
     static const char* Name(unsigned id){
         static constexpr const char* names[]={"Wolverine","Cyclops","Storm","Rogue","Gambit","Sabretooth","Juggernaut","Magneto","Apocalypse","Ryu","Ken","Chun-Li","Dhalsim","Zangief","M. Bison","Akuma","Charlie","Cammy","Chun-Li"};
@@ -109,6 +111,18 @@ class Hud {
         // Names occupy the same authored text rows. Draw after the bars.
         const int anchor=lower?19:29;
         name(Name(a.id),(side?384-anchor:anchor)+dx,(lower?33:24)+dy,side!=0,100);
+    }
+    void portrait(unsigned side,const Actor& a){
+        const auto* face=faces_.Get(a.id);
+        if(!face)return;
+        // Native OAM starts at x=-18, y=8. Mirror the same source pixels
+        // on the right; the health/name art remains in its authored place.
+        for(int y=0;y<xmvsf_hud_faces::Height;++y)
+            for(int x=0;x<xmvsf_hud_faces::Width;++x){
+                const int px=x-18;
+                pixel(side?W-1-px:px,y+8,
+                    faces_.Pixel(*face,side,a.id,a.nativeBank,face->indices[y*xmvsf_hud_faces::Width+x]));
+            }
     }
     void tagBars(unsigned side,const Team& t){
         // Slot identities are swapped by the 68000. Animate old point and
@@ -215,6 +229,7 @@ class Hud {
         crop(timer_,a,x,35);crop(timer_,b,x+a.w+2,35);
     }
 public:
+    void LoadPortraits(const std::vector<uint8_t>& graphics,const std::vector<uint8_t>& program){faces_.Load(graphics,program);}
     bool Configure(bool enabled){
         if(!enabled){
             std::fprintf(stderr,"XMVSF COMBAT_HUD DISABLED by frontend or environment\n");
@@ -303,6 +318,7 @@ public:
         if(!active_||!dst||width<W||height!=H||count<size_t(width)*height||!step)return false;
         const unsigned inset=(width-W)/2;
         std::fill(overlay_.begin(),overlay_.end(),0u);
+        for(unsigned side=0;side<2;++side)portrait(side,teams_[side].point);
         for(unsigned side=0;side<2;++side)tagBars(side,teams_[side]);
         if(HasStunArt()&&meter.Active())for(unsigned side=0;side<2;++side)stun(side,meter.Reading(side));
         timer();
