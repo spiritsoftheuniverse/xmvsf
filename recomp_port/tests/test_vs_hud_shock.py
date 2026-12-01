@@ -92,7 +92,7 @@ def main():
     assert "HudObjectPhase(" in video
     assert "hudShockGameStep" in video
     assert "if (customCombatHud && hudSource) continue;" in video
-    assert "xmvsf_vs::ReplacedHudSource(" not in video
+    assert "xmvsf_vs::AuthoredHudSource(" in video
     assert "(attr & 0x1Fu) >= 0x1Au);" not in video
     assert "if (shown && shockTile &&" in video
     assert "if (hudInk && shockTile) hudInk[px] = 1;" in video
@@ -113,7 +113,7 @@ def main():
     assert "HudObjectPhase(" in native
     assert "options.hudShockGameStep" in native
     assert "if (options.customCombatHud && hudSource) continue;" in native
-    assert "xmvsf_vs::ReplacedHudSource(" not in native
+    assert "xmvsf_vs::AuthoredHudSource(" in native
     assert "(t.attributes & 0x1Fu) >= 0x1Au);" not in native
     assert "if (shown && shockTile &&" in native
     assert "uint8_t *hudInk = nullptr" in native_h
