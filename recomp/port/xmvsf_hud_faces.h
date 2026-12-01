@@ -7,7 +7,8 @@
 namespace port::xmvsf_hud_faces {
 constexpr int Width=48,Height=32;
 inline constexpr int Groups[19]={0,1,2,5,6,7,4,3,-1,9,10,18,14,15,16,17,12,13,11};
-inline constexpr unsigned BisonPens[16]={0,1,2,3,4,5,8,9,8,9,10,11,12,13,14,15};
+inline constexpr unsigned BisonPens[16]={0,1,2,3,4,5,7,8,8,9,10,11,12,13,14,15};
+inline constexpr unsigned BisonPrimaryRed[5]={0xe53,0xd22,0xb11,0x811,0x500};
 inline constexpr unsigned Tile(unsigned group,unsigned col){
     const unsigned i=group*3+col;
     return 0x15bb0u+(i/16)*32+i%16;
@@ -57,8 +58,14 @@ public:
         if(pen==15u)return 0;
         const unsigned index=PalettePen(id,pen);
         const auto& catalog=xmvsf_select_palette::Current();
-        const auto* chosen=catalog.Get(id,catalog.Selected(side,id));
-        const unsigned rgb=chosen?chosen->pens[index]:face.original[nativeBank&1u][index];
+        const unsigned selection=catalog.Selected(side,id);
+        const auto* chosen=catalog.Get(id,selection);
+        unsigned rgb=chosen?chosen->pens[index]:face.original[nativeBank&1u][index];
+        // Only the default portrait needs this modest red-ramp correction.
+        // Custom colors and the alternate native bank retain their own RGB.
+        if(id==0x1cu && pen>=1u && pen<=5u &&
+           (chosen?selection==0u:(nativeBank&1u)==0u))
+            rgb=BisonPrimaryRed[pen-1u];
         return 0xff000000u|((rgb&15u)*17u<<16)|(((rgb>>4)&15u)*17u<<8)|(((rgb>>8)&15u)*17u);
     }
 };
