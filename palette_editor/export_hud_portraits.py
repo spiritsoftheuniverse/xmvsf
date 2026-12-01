@@ -5,8 +5,7 @@ No emulator, Pillow, or ROM modification required. Reads CRC-checked local ROMs.
 The portrait atlas is 19 groups of three 16x32 OBJ columns, packed across
 16-column tile rows. The second tile in each column is at tile + 0x10.
 Names are assigned from replay-proven IDs, a validated program table,
-visual atlas inspection or explicit mappings. The boss slot is inferred
-unless the program table confirms it; provenance is saved in the manifest.
+visual atlas inspection or explicit mappings. The extra Bison face is not exported; provenance is saved in the manifest.
 """
 import argparse
 import json
@@ -27,9 +26,11 @@ KNOWN = {0: 0, 2: 2, 3: 5, 4: 6, 6: 4, 7: 3}  # replay-proven
 # and checked against their original body palette colors. Group 8 has
 # the same cap silhouette as Bison; Apocalypse's slot is inferred by
 # elimination, not independently verified by a native OAM capture.
-VISUAL = {1: 1, 5: 7, 9: 9, 10: 10, 11: 11, 12: 14,
-          13: 15, 14: 16, 15: 17, 16: 12, 17: 13, 18: 18}
-INFERRED = {8: 8}
+VISUAL = {1: 1, 5: 7, 9: 9, 10: 10, 11: 18, 12: 14,
+          13: 15, 14: 16, 15: 17, 16: 12, 17: 13, 18: 11}
+# Bison's lower-row portrait uses the light visor/metal pens where the
+# cap's dark band needs the lower native shades. Keep the source indices.
+BISON_PEN_MAP = (0,1,2,3,4,5,8,9,8,9,10,11,12,13,14,15)
 FIRST = 0x15BB0
 GFX = (("xvs.13m", 0xF6684EFD), ("xvs.15m", 0x29109221),
        ("xvs.17m", 0x92DB3474), ("xvs.19m", 0x3733473C),
@@ -123,7 +124,10 @@ def native_palette(program, who, bank):
     words = struct.unpack_from(">16H", program, offset)
     # Board's health HUD uses the fighter's first palette row.
     # Full brightness RGB for editing, identical to Palette Studio colors.
-    return [tuple(((word >> shift)&15)*17 for shift in (8,4,0)) for word in words]
+    palette = [tuple(((word >> shift)&15)*17 for shift in (8,4,0)) for word in words]
+    if who == 14:
+        palette = [palette[i] for i in BISON_PEN_MAP]
+    return palette
 
 
 def find_mapping(programs):
@@ -177,7 +181,7 @@ def main():
     parser.add_argument("--rom", type=Path, default=ROOT/"recomp"/"rom"/"xmvsf",
                         help="extracted ROM folder or xmvsf.zip")
     parser.add_argument("--out", type=Path, default=ROOT/"_art"/"combathud"/"portraits")
-    parser.add_argument("--both", action="store_true", help="also export Original K")
+    parser.add_argument("--both", action="store_true", help="legacy option; only primary portraits are exported")
     parser.add_argument("--map", type=Path, help="JSON object of decimal ROM indices -> atlas groups")
     args = parser.parse_args()
     graphics, program, programs = read_set(args.rom)
@@ -185,9 +189,10 @@ def main():
     provenance = {i: "program-table" if tables else "native-OAM" for i in mapping}
     if not tables:
         mapping.update(VISUAL)
-        mapping.update(INFERRED)
         provenance.update({i: "visual-atlas" for i in VISUAL})
-        provenance.update({i: "inferred-unused-slot" for i in INFERRED})
+    # Group 8 is an extra Bison face, not a playable character.
+    mapping.pop(8, None)
+    provenance.pop(8, None)
     if args.map:
         supplied = {int(k):int(v) for k,v in json.loads(args.map.read_text()).items()}
         if any(not 0<=k<19 or not 0<=v<19 for k,v in supplied.items()):
@@ -203,6 +208,8 @@ def main():
     neutral = [(i*17,)*3 for i in range(16)]
     entries = []
     for group in range(19):
+        if group == 8:
+            continue
         pixels = portrait(graphics, group)
         who = inverse.get(group)
         if who is None:
@@ -212,8 +219,9 @@ def main():
             slug = re.sub(r"[^a-z0-9]+","_",NAMES[who].lower()).strip("_")
             stem = f"{who*2:02X}_{slug}"
             write_png(args.out/(stem+".png"),pixels,native_palette(program,who,0))
-            if args.both:
-                write_png(args.out/(stem+"_K.png"),pixels,native_palette(program,who,1))
+            old_k = args.out/(stem+"_K.png")
+            if old_k.is_file():
+                old_k.unlink()
         entries.append({"group":group,"character":NAMES[who] if who is not None else None,
                         "rom_id":f"0x{who*2:02X}" if who is not None else None,
                         "identity_source":provenance.get(who),
@@ -233,6 +241,8 @@ def main():
     # Per-character palettes require an RGBA sheet; individual PNGs stay indexed.
     rgba = bytearray(240*128*4)
     for group in range(19):
+        if group == 8:
+            continue
         who = inverse.get(group)
         palette = native_palette(program,who,0) if who is not None else neutral
         pix = portrait(graphics,group)
@@ -250,13 +260,18 @@ def main():
         old = args.out/f"atlas_{group:02d}_unidentified.png"
         if old.is_file():
             old.unlink()
+    for name in ("10_apocalypse.png", "10_apocalypse_K.png", "atlas_08_unidentified.png"):
+        old = args.out/name
+        if old.is_file():
+            old.unlink()
     manifest = {"source":"CPS2 original health HUD", "size":[48,32],
+                "excluded_groups":[8],"bison_pen_map":BISON_PEN_MAP,
                 "program_tables":tables,"known_count":len(mapping),
                 "portraits":entries}
     (args.out/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n",encoding="utf-8")
-    print(f"Exported 19 indexed portraits; {len(mapping)} identified by character.")
+    print(f"Exported 18 primary indexed portraits; {len(mapping)} identified by character.")
     print(f"Output: {args.out}")
-    if len(mapping)!=19:
+    if len(mapping)!=18:
         print("Unidentified images retain original indices with neutral preview colors.")
         print("Use --map to supply remaining character-index -> atlas-group pairs.")
 
