@@ -161,6 +161,19 @@ static inline bool normalLaunch(unsigned action,unsigned mode,unsigned step,
  default:return false;
  }
 }
+// Neutral UP after a dash uses action 0200, not the forward/back
+// jump selectors 0202/0204. Allow only verified normal-jump modes
+// (never superjump/cancel modes); 0412 is a candidate neutral launch.
+static inline bool neutralDashMode(unsigned mode){
+ return mode==0x0412u || mode==0x0414u || mode==0x0416u ||
+        mode==0x0400u || mode==0x0402u || mode==0x0408u ||
+        mode==0x042Au || mode==0x0604u;
+}
+static inline bool dashArcMode(unsigned action,unsigned mode){
+ return (action==0x0200u && neutralDashMode(mode)) ||
+        (action==0x0202u && mode==0x0414u) ||
+        (action==0x0204u && mode==0x0416u);
+}
 // Recomp may observe a dash takeoff after the 68K has already moved
 // the actor or advanced the launch controller. Resolve jump roots from
 // the actual Europe ROM rather than assuming the special-move delta
@@ -169,15 +182,25 @@ static inline bool observedDashLaunch(const uint8_t* rom,unsigned n,
         unsigned action,unsigned mode,unsigned step,unsigned y,unsigned floor,
         unsigned nativeScript,unsigned anim,std::int64_t vx,std::int64_t vy,
         bool fromGroundDash){
- const bool forward=action==0x0202u, backward=action==0x0204u;
- if(!forward&&!backward)return false;
- const unsigned launchMode=forward?0x0414u:0x0416u;
- if(mode!=launchMode && !(mode==0x0604u && fromGroundDash))return false;
+ const bool neutral=action==0x0200u,forward=action==0x0202u,backward=action==0x0204u;
+ if(!neutral&&!forward&&!backward)return false;
+ if(neutral){
+  // No guessed ROM pointer and no promotion of an arbitrary airborne
+  // neutral jump: require the immediately preceding native dash.
+  if(!fromGroundDash || !neutralDashMode(mode))return false;
+ }else{
+  const unsigned launchMode=forward?0x0414u:0x0416u;
+  if(mode!=launchMode && !(mode==0x0604u && fromGroundDash))return false;
+ }
  if(step>4u || y>floor+4u || y+24u<floor ||
     vy< -0x000A4000LL || vy> -0x00080000LL)return false;
  const auto speed=vx<0?-vx:vx;
- if(forward ? (speed<(8LL<<16)||speed>(14LL<<16))
-            : (speed<0x00038000LL||speed>0x00048000LL))return false;
+ if(neutral){
+  // Preserve actual signed velocity, including zero for a vertical
+  // takeoff. The neutral launch uses -9.5 native vertical velocity.
+  if(speed>(14LL<<16) || vy< -0x00098000LL || vy> -0x00080000LL)return false;
+ }else if(forward ? (speed<(8LL<<16)||speed>(14LL<<16))
+                  : (speed<0x00038000LL||speed>0x00048000LL))return false;
  const auto root=XM87142::nativeRoot(rom,n,0x1eu,0x02u,action&0xffu);
  if(!root.valid || root.animation!=0x4faeu ||
     nativeScript<root.script || nativeScript-root.script>32u ||
@@ -433,8 +456,7 @@ struct State {
       s.ordinaryJump && s.lastId==id &&
       normalJumpAction(s.lastAction) &&
       (s.lastMode==0x0604u ||
-       (s.dashJump && ((s.lastAction==0x0202u && s.lastMode==0x0414u) ||
-                       (s.lastAction==0x0204u && s.lastMode==0x0416u)))) &&
+       (s.dashJump && dashArcMode(s.lastAction,s.lastMode))) &&
       s.lastFrame!=~0u && s.lastFrame+1u==frame){
     s.arcActive=true;
     s.arcVX=s.lastJumpVX;
@@ -472,8 +494,7 @@ struct State {
               nativeVX,nativeVY,s.arcVX,s.arcVY);
    }
    if(jump && s.ordinaryJump && (mode==0x0604u ||
-       (s.dashJump && ((action==0x0202u && mode==0x0414u) ||
-                       (action==0x0204u && mode==0x0416u))))){
+       (s.dashJump && dashArcMode(action,mode)))){
     // Record the last genuine ROM jump velocity immediately before
     // Akuma's fireball cancels it. No artificial launch is created.
     s.lastJumpVX=nativeVX;

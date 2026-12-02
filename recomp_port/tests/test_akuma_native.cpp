@@ -70,9 +70,11 @@ int main(){
     assert(ramL(m,p+0x34)==0xea96a+offset&&ramW(m,p+0x3e)==1);
     // Dash-jump roots are independently resolved: deliberately use a
     // different relocation from the verified special-move anchors.
-    constexpr unsigned jumpSection=0xe3000, forwardRoot=0xe8342+0x40,
+    constexpr unsigned jumpSection=0xe3000, neutralRoot=0xe82ce+0x20, forwardRoot=0xe8342+0x40,
         backRoot=0xe83d6+0x40;
     W(d,table+2,jumpSection-table);
+    W(d,jumpSection,neutralRoot-jumpSection);
+    W(d,neutralRoot+6,0x4fae);W(d,neutralRoot+16+6,0x4fb0);
     W(d,jumpSection+2,forwardRoot-jumpSection);
     W(d,jumpSection+4,backRoot-jumpSection);
     W(d,forwardRoot+6,0x4fae);W(d,forwardRoot+16+6,0x4fb0);
@@ -120,6 +122,25 @@ int main(){
         run(actor,0x0202,0x0604,2,290,forwardRoot+16,0x4fb0,vx,vy,0);
         run(actor,0x2c00+strength,0x2a06,2,280,shot+offset,0x59fa,0x7800,-65536,8);
         assert(ramL(m,actor+0x14)==0x7800);
+        mechanics.reset();
+        // Dash -> UP (0200), not up-forward. Test both dash directions,
+        // immediate cast and advanced neutral-jump latch.
+        for(unsigned dashAction:{0x0400u,0x0402u})for(unsigned mode:{0x0412u,0x0414u,0x0416u,0x0604u,0x0400u}){
+            mechanics.reset();
+            run(actor,dashAction,0x1400,2,300,0,0,vx,0,0);
+            run(actor,0x0200,mode,2,290,neutralRoot+16,0x4fb0,0,-0x91400,0);
+            run(actor,0x2c00+strength,0x2a06,2,280,shot+offset,0x59fa,0x7800,-65536,8);
+            assert(XM87386AirArc::signedFixed(m,actor+0x14)==0);
+            assert(XM87386AirArc::signedFixed(m,actor+0x1c)==-0x91400+0x6c00);
+        }
+        // Wrong neutral script or no dash history must retain native hover.
+        for(bool wrongRoot:{false,true}){
+            mechanics.reset();
+            if(wrongRoot)run(actor,0x0400,0x1400,2,300,0,0,vx,0,0);
+            run(actor,0x0200,0x0604,2,290,(wrongRoot?forwardRoot:neutralRoot)+16,0x4fb0,0,-0x91400,0);
+            run(actor,0x2c00+strength,0x2a06,2,280,shot+offset,0x59fa,0x7800,-65536,8);
+            assert(ramL(m,actor+0x14)==0x7800);
+        }
         mechanics.reset();
         // Backdash jump keeps its own signed native launch speed.
         const int64_t backVX=sign*0x42000LL;
