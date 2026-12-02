@@ -1918,28 +1918,40 @@ int RunWindowed(Port &port) {
             // F10 87.504: the ROM sometimes leaves cursor FF518C/FF51AC
             // pointing at a different character than the accepted ID.
             // The custom grid remains the authoritative visual location.
+            const bool announcement=xmvsf_select::SelectionAnnouncement(picksPending,ram[0x5140u]);
+            const bool cpuOpponent=announcement&&(ram[0x5101u]&2u)==0u;
             const bool p1Show = true;
-            const bool p2Show = (ram[0x5101u] & 2u) != 0u &&
-                (!session::InSession() || ram[0x5183u] >= 2u);
+            const bool p2Show = announcement||((ram[0x5101u] & 2u) != 0u &&
+                (!session::InSession() || ram[0x5183u] >= 2u));
+            const auto nativePick=[&](unsigned side,unsigned pick){
+                const unsigned at=0x50b0u+side*4u+pick*2u;
+                return std::uint16_t((unsigned(ram[at])<<8)|ram[at+1]);
+            };
+            static std::vector<uint32_t> selectFighters;
+            if(announcement){
+                selectFighters.assign(384u*224u,0u);
+                port.machine->video.PaintSelectionFighters(selectFighters.data());
+            }
             // Real ROM acceptance counts: the selector's inversion/blink
             // ends as soon as a side accepts its second character, while
             // the chosen portrait remains visible.
-            const bool p1CursorActive = ram[0x5183u] < 2u;
-            const bool p2CursorActive = ram[0x51A3u] < 2u;
+            const bool p1CursorActive = !announcement && ram[0x5183u] < 2u;
+            const bool p2CursorActive = !announcement && ram[0x51A3u] < 2u;
             const std::uint64_t elapsed =
                 static_cast<std::uint64_t>(port.machine->frame) -
                 characterSelectEnteredFrame;
             if (const auto *image = homeTextures.ComposeCharacterSelect(
                     presenter.Renderer(), elapsed,
                     cps2recomp::ChoosingVisualCharacterId(0u),
-                    cps2recomp::ChoosingVisualCharacterId(1u),
+                    cpuOpponent?nativePick(1u,1u):cps2recomp::ChoosingVisualCharacterId(1u),
                     p1Show, p2Show,
                     p1CursorActive, p2CursorActive,
                     cps2recomp::ChoosingVisualCommittedId(0u, 0u),
-                    cps2recomp::ChoosingVisualCommittedId(1u, 0u),
+                    cpuOpponent?nativePick(1u,0u):cps2recomp::ChoosingVisualCommittedId(1u, 0u),
                     (ram[0x5101u]&1u)!=0u&&ram[0x5180u]>=1u&&ram[0x5180u]<=3u,
                     (ram[0x5101u]&2u)!=0u&&ram[0x51A0u]>=1u&&ram[0x51A0u]<=3u,
-                    session::InSession()&&!localVersus)) {
+                    session::InSession()&&!localVersus,announcement,cpuOpponent,
+                    announcement?selectFighters.data():nullptr)) {
                 presenter.UseClassicMenuCanvas(false);
                 if(xmvsf_replay::Current().Active()){
                     // Read the completed machine framebuffer directly. Windowed()
