@@ -62,7 +62,24 @@ def main() -> int:
     assert "customStage.Select(" in frontend
     assert "SetFeatureForNow(session::kStageFeature,6)" in frontend
     assert "customStageLine" in frontend
-    assert (RECOMP / "port/xmvsf_custom_stages.h").is_file()
+    stage = (RECOMP / "port/xmvsf_custom_stages.h").read_text(encoding="utf-8")
+    video = (RECOMP / "port/xmvsf_fd_video.h").read_text(encoding="utf-8")
+    audio = (RECOMP / "port/xmvsf_stage_audio.h").read_text(encoding="utf-8")
+    native_audio = (RECOMP / "machine/soundtrack.cpp").read_text(encoding="utf-8")
+    for name in ("upper_factory_cycle.tsv", "chimney_cycle.tsv", "foreground_pose_cycle.tsv"):
+        assert name in stage
+        assert (ROOT / "runtime/stable/assets/xmvsf/wily75" / name).is_file()
+    for name in ("fd01", "fd02", "fd03", "fdfx01", "fdfx02", "fdfx03", "fdfx04"):
+        assert f'"{name}"' in video
+        assert (ROOT / "_art/video" / (name + ".fdb")).is_file()
+    for name in ("fd1_start", "fd1_loop", "fd2_start", "fd2_loop", "guilestage",
+                 "sigmastage", "sf3akumastage", "ryustage", "boomer01", "boomer02"):
+        assert f'"{name}.ogg"' in audio
+        assert (ROOT / "audio/music" / (name + ".ogg")).is_file()
+    assert "DrawFdSky(" in stage and "DrawFdMask(" in stage and "DrawSigma(" in stage
+    assert "DrawBoomerWalls(" in stage
+    assert "stageAudio.Configure(customStage.Id());" in frontend
+    assert "customXmvsfStageMusic && song>=0x0bu && song<=0x1cu" in native_audio
     assert "RenderStagePicker(SDL_Renderer *renderer" in source_menu
     assert 'std::to_string(i) + ".png"' in picker, "stage index filename mapping absent"
     for i, filename in enumerate(ORIGINAL_FILES):
@@ -89,6 +106,16 @@ def main() -> int:
         subprocess.run([compiler, "-std=c++20", str(smoke), "-o",
                         str(exe)], check=True)
         subprocess.run([str(exe)], check=True)
+        # Compile the real stage headers together, not merely their path strings.
+        stage_smoke = Path(tmp) / "stage_smoke.cpp"
+        stage_smoke.write_text(
+            '#include "xmvsf_custom_stages.h"\n'
+            '#include "xmvsf_stage_audio.h"\n'
+            'int main(){port::xmvsf_home::CustomStage stage; '
+            'port::xmvsf_home::StageAudio audio; return int(stage.Id());}\n',
+            encoding="utf-8")
+        subprocess.run([compiler, "-std=c++20", "-I", str(RECOMP / "port"),
+                        "-fsyntax-only", str(stage_smoke)], check=True)
 
     assert 'XMVSF 87.466 stage picker' in picker
     print("XMVSF 87.487: 18 stage thumbnails, idempotence, reliable bounded directions PASS")
