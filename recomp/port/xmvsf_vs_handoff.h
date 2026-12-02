@@ -172,12 +172,26 @@ inline constexpr bool AuthoredHudPhase(unsigned phase){
     return phase>=6u&&phase<0x12u;
 }
 inline constexpr bool VersusCuePhase(unsigned fight){
-    return fight<8u||fight==0x12u;
+    return fight<=8u||fight==0x12u;
 }
 struct State {
     XM20VsEarly::Gate gate{};
     unsigned previousStep = ~0u;
     std::uint64_t sequence = 0;
+
+    // The frontend sees the actual published VS raster while step is
+    // still 04. Share the existing one-shot gate with match-setup fallback.
+    void BeginVersus(unsigned frame){
+        CombatHud().Reset();
+        auto& hud=XM87392::timeline();
+        hud.primed=false;hud.armed=false;
+        hud.prepareForSong(frame);
+        gate.fired=true;
+        ++sequence;
+    }
+    void PublishedVersus(unsigned frame){
+        if(!gate.fired)BeginVersus(frame);
+    }
 
     void Observe(unsigned step, unsigned p1, unsigned p2,
                  unsigned fight, unsigned frame, bool active) {
@@ -199,13 +213,7 @@ struct State {
         // button, nor when combat has already started.
         if (VersusCuePhase(fight) && (event == XM20VsEarly::VS_SCREEN_EDGE ||
                             event == XM20VsEarly::MATCH_SETUP_EDGE)) {
-            CombatHud().Reset();
-            // Every matchup gets a fresh concealment/PCM clock even if
-            // a prior result phase left the previous timeline primed.
-            hud.primed=false;
-            hud.armed=false;
-            hud.prepareForSong(frame);
-            ++sequence;
+            BeginVersus(frame);
         }
     }
 };
