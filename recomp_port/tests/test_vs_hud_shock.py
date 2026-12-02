@@ -36,7 +36,7 @@ def main():
         assert name in bridge, "must include original FBNeo source, not a rewrite"
     assert "gate.observe(step, p1, p2)" in bridge
     assert "hud.prepareForSong(frame);" in bridge
-    assert "if (fight < 8u" in bridge
+    assert "VersusCuePhase(fight)" in bridge
     assert "struct CombatHudClock" in bridge
     assert "if (phase != 8u || firstInkSeen" in bridge
     # Behavior is exercised by the compiled C++ smoke below. Do not
