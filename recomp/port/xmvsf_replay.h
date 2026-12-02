@@ -21,6 +21,7 @@ class Recorder {
     void FlushChip(){if(!chip_.empty()){Write(ChipWrites,chipFrame_,0,0,chip_.data(),chip_.size());chip_.clear();}}
     uint64_t bytes_=0,frames_=0;
     uint64_t lastState_=~uint64_t(0),lastShown_=~uint64_t(0),lastNative_=~uint64_t(0);
+    bool manualStop_=false;
     static constexpr uint64_t MaxBytes=128ull*1024*1024,MaxFrames=3600;
     static void Put(uint8_t* out,uint32_t n){for(unsigned i=0;i<4;++i)out[i]=uint8_t(n>>(8*i));}
     static void Push(std::vector<uint8_t>& out,uint32_t n){
@@ -37,7 +38,7 @@ class Recorder {
         compressed_.resize(count);
         if(compress2(compressed_.data(),&count,static_cast<const Bytef*>(payload),
                      static_cast<uLong>(size),Z_BEST_SPEED)!=Z_OK){Stop("compression failure");return false;}
-        if(bytes_+32+count>MaxBytes){Stop("disk limit");return false;}
+        if(!manualStop_&&bytes_+32+count>MaxBytes){Stop("disk limit");return false;}
         uint8_t header[32]{};
         Put(header,kind|(delta?0x80000000u:0u));Put(header+4,uint32_t(frame));Put(header+8,uint32_t(frame>>32));
         Put(header+12,w);Put(header+16,h);Put(header+20,uint32_t(size));Put(header+24,uint32_t(count));
@@ -52,8 +53,9 @@ public:
     ~Recorder(){Stop("shutdown");}
     bool Active()const{return file_!=nullptr;}
     uint64_t Frames()const{return frames_;}
-    bool Start(const std::string& root){
+    bool Start(const std::string& root,bool manualStop=false){
         Stop("restart");
+        manualStop_=manualStop;
         std::error_code ec;
         path_=std::filesystem::path(root)/"replay"/"latest.xmr";
         std::filesystem::create_directories(path_.parent_path(),ec);
@@ -79,7 +81,7 @@ public:
     // The full CPU working RAM and both object banks are recorded verbatim.
     void State(const Machine& m){
         if(!Active()||RunningAhead()||m.frame==lastState_)return;
-        if(frames_>=MaxFrames){Stop("frame limit");return;}
+        if(!manualStop_&&frames_>=MaxFrames){Stop("frame limit");return;}
         if(lastState_!=~uint64_t(0)&&m.frame<lastState_){Stop("native clock reset");return;}
         if(m.ram.size()<0x10000u||m.objectRam.size()<0x4000u)return;
         FlushChip();
