@@ -1,0 +1,55 @@
+"""Native-pixel stage reference assembly. No new artwork or resampling.
+
+This is an orthographic world-atlas reference, not a hardware viewport
+emulation. Row scrolling, live palettes and unresolved OBJ actors are
+not simulated. Keep the source atlases and actor manifests intact.
+"""
+import argparse
+import json
+from pathlib import Path
+from scene_export import png_pixels,save,stamp,W,H
+
+def compose(folder):
+    folder=Path(folder)
+    scene=json.loads((folder/"scene.json").read_text(encoding="utf-8"))
+    sid=scene["stage_id"]
+    if sid not in (1,7): raise ValueError("Reference registration verified only for Honda and Dhalsim")
+    # Resting Dhalsim uses Scroll 2 temple and Scroll 3 foreground
+    # elephants. Scroll 1 is alternate elephant art, not another pair.
+    layers=[3,2,1] if sid==1 else [2,3]
+    canvas=bytearray(W*H*4)
+    for layer in layers:
+        w,h,pix=png_pixels(folder/f"scroll{layer}.png")
+        if (w,h)!=(W,H): raise ValueError("Unexpected source atlas dimensions")
+        stamp(canvas,W,H,pix,w,h,0,0,True)
+    obj=folder/"static_objects.png"
+    if obj.exists():
+        w,h,pix=png_pixels(obj)
+        stamp(canvas,W,H,pix,w,h,0,0,True)
+    # Native 768-wide world envelope, bottom aligned to ROM atlas.
+    # Include upper source art beyond the normal 224-line viewport.
+    width=scene["camera"]["visible_world_width"]
+    left=scene["camera"]["min_x"]
+    top=224
+    if left+width>W: raise ValueError("World crop exceeds native atlas")
+    height=H-top
+    pixels=b"".join(canvas[(y*W+left)*4:(y*W+left+width)*4] for y in range(top,H))
+    save(folder/"assembled_preview.png",pixels,width,height)
+    meta=dict(stage=scene["name"],source="ROM-derived original scroll atlases and static OBJ overlay",
+        width=width,height=height,atlas_crop=[left,top,width,height],
+        layers_back_to_front=layers,ground_y=scene["ground"]["atlas_boundary_y"]-top,
+        omitted_state_layers=[1] if sid==7 else [],
+        limitations=["orthographic reference, not live row-scroll composition",
+                     "unresolved OBJ art and live palette effects are not included"],
+        ceiling_strip="user-authored only; not generated")
+    (folder/"assembled_preview.json").write_text(json.dumps(meta,indent=2),encoding="utf-8")
+    print(f"{scene['name']}: {width}x{height} ROM-pixel reference")
+
+def main():
+    ap=argparse.ArgumentParser()
+    ap.add_argument("--root",type=Path,default=Path(__file__).resolve().parent/"exports"/"sf2hf"/"stages")
+    args=ap.parse_args()
+    for stage in ("01_E_Honda","07_Dhalsim"):
+        compose(args.root/stage)
+if __name__=="__main__":
+    main()
