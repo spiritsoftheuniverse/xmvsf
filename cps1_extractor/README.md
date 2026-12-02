@@ -28,6 +28,14 @@ Reference sources (do not substitute other revisions' addresses or third-party r
 
 Next: complete native actor/image coverage, including all animation types (scroll patches, OBJ clips, child actors, interactive props), then camera/row-scroll composition and a state-selectable stage/character viewer. Validate completeness against the original ROM and use ripped images as visual comparisons only.
 
+## Static-only scene rule (all stages)
+
+Only positively verified stationary geometry can enter the static OBJ overlay. Native selector 19 (Guile jet) and the fixed-position selector 33 variants 0–4 are currently allowed. Selector 33 variant 5 randomizes its initial position in HF and is not merged. Interactive/breakable objects, controllers, actors that move, animate or respond to round events, and unknown objects remain separate. Never infer static behavior from the resting pose or a single frame.
+
+The Dhalsim selector 07 controller expands four children using the native HF scroll/position tables at 0x1ED64/0x1ED68. Trumpet clips 0x1EE18, round-over clips 0x1EED0; random delay and 112-tick active interval retained. The two Scroll 2 and two Scroll 3 resting elephant poses are detached using native tile matches. This is event-driven, not an unconditional looping animation. Original atlases remain intact.
+
+Every stage has explicit actor classification and unresolved actor IDs in scene.json and per-stage coverage in scene_report.json. An unresolved actor can still be embedded in an original scroll layer: do NOT call that a finished clean stage. Continue the native dispatch/child-spawn/OBJ/interaction audit until every actor is resolved and compare the recomposed initial scene to the original. No manual screenshots or guessed hidden backgrounds.
+
 ## Editable scene contract
 
 Never bake moving people, fighters, animals, or state-dependent objects into final scenery. Preserve their own transparent images, original frame durations, event transitions, and native anchors. Static OBJ geometry belongs in the scene at the correct native position, while remaining separately editable. No scaling of characters or gameplay geometry when adding height to the stage. Keep the floor fixed and extend upward. Native viewport 384×224; native stage camera range 256..640 X, 0..16 Y, ground plane 40 Y-up. Each stage's actual initial scroll coordinates and layer order are read from the ROM. Export the full 1024×512 native block atlases as immutable references, plus:
