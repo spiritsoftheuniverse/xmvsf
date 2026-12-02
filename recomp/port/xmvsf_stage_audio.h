@@ -17,6 +17,7 @@ class StageAudio {
     unsigned id_=0;
     unsigned fdChoice_=0;
     int rate_=0;
+    uint64_t loopAt_=0;
     static constexpr size_t Chunk=1024;
     static std::unique_ptr<Decoder> Open(const char* name){
         if(!name)return {};
@@ -44,7 +45,7 @@ public:
     bool Ready()const{return stream_&&loop_;}
     void Clear(){
         if(stream_){SDL_ClearAudioStream(stream_);SDL_DestroyAudioStream(stream_);}
-        stream_=nullptr;intro_.reset();loop_.reset();id_=0;rate_=0;introDone_=started_=false;
+        stream_=nullptr;intro_.reset();loop_.reset();id_=0;rate_=0;loopAt_=0;introDone_=started_=false;
     }
     bool Configure(unsigned id){
         Clear();
@@ -79,7 +80,7 @@ public:
                 SDL_ClearAudioStream(stream_);SDL_PauseAudioStreamDevice(stream_);
                 started_=false;introDone_=!intro_;
                 if(intro_)intro_->Seek(0);
-                loop_->Seek(0);
+                loop_->Seek(0);loopAt_=0;
             }
             return;
         }
@@ -96,13 +97,19 @@ public:
             if(queued<0||queued>=rate_*8/10)break;
             Decoder& d=introDone_?*loop_:*intro_;
             if(!Format(d.rate)){Clear();return;}
-            const size_t n=d.Read(samples.data(),Chunk);
-            if(!n){
-                if(!introDone_){introDone_=true;continue;}
-                const uint64_t start=d.loopStart>=0?uint64_t(d.loopStart):0;
-                if(!d.Seek(start)){Clear();return;}
-                continue;
+            const uint64_t end=introDone_&&d.loopEnd>0?uint64_t(d.loopEnd):0;
+            const uint64_t start=d.loopStart>=0&&(!end||uint64_t(d.loopStart)<end)?uint64_t(d.loopStart):0;
+            if(end&&loopAt_>=end){
+                if(!d.Seek(start)){Clear();return;}loopAt_=start;
             }
+            const size_t ask=end?size_t(std::min<uint64_t>(Chunk,end-loopAt_)):Chunk;
+            const size_t n=d.Read(samples.data(),ask);
+            if(!n){
+                if(!introDone_){introDone_=true;loopAt_=0;continue;}
+                if(loopAt_==start||!d.Seek(start)){Clear();return;}
+                loopAt_=start;continue;
+            }
+            if(introDone_)loopAt_+=n;
             for(size_t i=0;i<n;++i){
                 stereo[2*i]=samples[i*size_t(d.channels)];
                 stereo[2*i+1]=samples[i*size_t(d.channels)+(d.channels>1?1u:0u)];
