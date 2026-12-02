@@ -664,7 +664,7 @@ void Video::DrawObjects(int rasterLine, uint16_t *pens, uint8_t *priority, const
                     const uint8_t pen = pixels[flipX ? 15 - k : k];
                     if (pen != 15) {
                         const bool shown = !((mask >> (priority[px] & 0x1F)) & 1);
-                        if (shown && liveHp)
+                        if (shown && liveHp && !customCombatHud)
                             xmvsf_vs::NoteCombatHudInk(static_cast<unsigned>(nativeHudPhase), hudShockFrame);
                         if (customCombatHud && hudSource) continue; // original ink never reappears
                         // Suppressed HUD ink leaves the real scroll/fighter ink
