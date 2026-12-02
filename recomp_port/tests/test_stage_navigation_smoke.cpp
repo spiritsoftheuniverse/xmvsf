@@ -28,6 +28,14 @@ int main() {
     assert(Page(9, false, true, 18) == 17);
     assert(Page(9, true, true, 18) == 9);
 
+    // Mystic Cavern is the ninth slot on page two (index 18).
+    assert(Move(17, Right, 19)==18);
+    assert(Move(18, Right, 19)==18);
+    assert(Move(14, Down, 19)==18);
+    assert(Move(18, Up, 19)==13);
+    assert(Page(9, false, true, 19)==18);
+    assert(Page(18, true, false, 19)==8);
+
     Edges keys;
     // HOME's held Right at stage entry never leaks into stage selection.
     assert(keys.Press(Right, false) == 0);
