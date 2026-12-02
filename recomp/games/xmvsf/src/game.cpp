@@ -90,6 +90,7 @@ void RegisterCheats();
 void XmvsfHudCountersBefore(Machine& machine); // cheats.cpp
 void XmvsfWhiffMeterBefore(bool enabled);
 void XmvsfWhiffMeterAfter();
+void XmvsfWhiffMeterState(Archive&);
 void RegisterTitle(); // title.cpp
 void TitleFrame(Machine &machine);
 void RegisterBoard(); // board.cpp
@@ -252,6 +253,7 @@ void RegisterGame() {
         CustomTrainingState(ar);
         ar.Pod(dashStartup); // rollback-safe native dash-entry tracking
         akumaMechanics.serialize(ar); // rollback-safe Akuma move/projectile history
+        XmvsfWhiffMeterState(ar); // preserve deferred contact awards through rollback
         session::State(ar);
         modes::State(ar);
         ModesState(ar);
