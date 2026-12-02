@@ -13,10 +13,10 @@ def compose(folder):
     folder=Path(folder)
     scene=json.loads((folder/"scene.json").read_text(encoding="utf-8"))
     sid=scene["stage_id"]
-    if sid not in (1,2,7): raise ValueError("Reference registration verified only for Honda and Dhalsim")
+    if sid not in (1,2,4,7): raise ValueError("Reference registration verified only for Honda and Dhalsim")
     # Resting Dhalsim uses Scroll 2 temple and Scroll 3 foreground
     # elephants. Scroll 1 is alternate elephant art, not another pair.
-    layers=[3,2,1] if sid==1 else [1,2,3] if sid==2 else [2,3]
+    layers=[3,2,1] if sid==1 else [1,2,3] if sid==2 else [1,2,3] if sid==4 else [2,3]
     canvas=bytearray(W*H*4)
     for layer in layers:
         w,h,pix=png_pixels(folder/f"scroll{layer}.png")
@@ -47,10 +47,10 @@ def compose(folder):
 
 def main():
     ap=argparse.ArgumentParser()
-    ap.add_argument("--stage",choices=("Blanka","E_Honda","Dhalsim","all"),default="Blanka")
+    ap.add_argument("--stage",choices=("Ken","Blanka","E_Honda","Dhalsim","all"),default="Ken")
     ap.add_argument("--root",type=Path,default=Path(__file__).resolve().parent/"exports"/"sf2hf"/"stages")
     args=ap.parse_args()
-    names={"Blanka":"02_Blanka","E_Honda":"01_E_Honda","Dhalsim":"07_Dhalsim"}
+    names={"Ken":"04_Ken","Blanka":"02_Blanka","E_Honda":"01_E_Honda","Dhalsim":"07_Dhalsim"}
     for stage in names.values() if args.stage=="all" else (names[args.stage],):
         compose(args.root/stage)
 if __name__=="__main__":
