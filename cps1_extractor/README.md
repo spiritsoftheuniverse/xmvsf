@@ -1,8 +1,15 @@
 # CPS-1 extractor — SF2 Hyper Fighting
 
-## Current target: Balrog
+## Current target: Vega — final fighter stage
 
-Run `OFFLINE.bat --stage Balrog` (also the default) against local SF2HF World 921209. Only stage 10 is regenerated. Native maps, editable scenery, actor registry and `assembled_preview.png` are written to `exports/sf2hf/stages/10_Balrog/`. Preview follows native display order and the same full-width atlas crop as prior stages; no scaling or invented ceiling.
+Run `OFFLINE.bat --stage Vega` (also the default) against local SF2HF World 921209. Only stage 11 is regenerated. Original scroll maps, editable scenery, actor registry, and `assembled_preview.png` are written to `exports/sf2hf/stages/11_Vega/`. Preview uses native display order and the same full-width atlas crop as prior stages. Keep the fence/cage art in its original native planes; do not flatten it into the editable scenery or invent its interaction logic.
+
+The ROM spawn table expects 17 records. Existing selector 0C fight and round-over chains at 0x2028A/0x202AA export native context-bearing RGBA replacements, with original durations, positions and tile writes. Unresolved pool-12 behavior, atlas boundary cases and other actors are reported in `vega_actor_audit.json`. Live cage priority/interaction and row scrolling are not simulated. All 12 fighter stage map targets are available; this does not assert that every dynamic actor is resolved. Earlier stage folders remain untouched. No new artwork, stretching or authored ceiling strip.
+
+
+## Previous target: Balrog
+
+Run `OFFLINE.bat --stage Balrog` against local SF2HF World 921209. Only stage 10 is regenerated. Native maps, editable scenery, actor registry and `assembled_preview.png` are written to `exports/sf2hf/stages/10_Balrog/`. Preview follows native display order and the same full-width atlas crop as prior stages; no scaling or invented ceiling.
 
 The native spawn table has 25 records. Existing verified selector 06 fight and round-over chains use 0x1E0CC/0x1E12A. Export their context-bearing RGBA replacement patches with per-state anchors, original tile writes and ticks. Subselectors 1 and 5 change position at fight-over; subselector 4 can spawn ten selector 10 bird actors. Bird animation/trajectory, unresolved OBJ records, and pool-12 behavior are not simulated. See `balrog_actor_audit.json` for measured coverage and unresolved records. If a region crosses the atlas boundary, retain the raw generic export instead of inventing wrapped scenery. The resting preview is an orthographic native-pixel reference, not exact live row-scroll or palette emulation. Earlier stage folders are untouched.
 

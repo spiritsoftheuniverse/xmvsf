@@ -13,11 +13,11 @@ def compose(folder):
     folder=Path(folder)
     scene=json.loads((folder/"scene.json").read_text(encoding="utf-8"))
     sid=scene["stage_id"]
-    if sid not in (1,2,4,5,6,7,8,9,10): raise ValueError("Reference composition not implemented for this stage")
+    if sid not in (1,2,4,5,6,7,8,9,10,11): raise ValueError("Reference composition not implemented for this stage")
     # Resting Dhalsim uses Scroll 2 temple and Scroll 3 foreground
     # elephants. Scroll 1 is alternate elephant art, not another pair.
     layers=[3,2,1] if sid in (1,5,6) else [1,2,3] if sid in (2,4) else [2,3,1] if sid==8 else [2,3]
-    if sid in (9,10):
+    if sid in (9,10,11):
         # Native display register lists front-to-back planes: OBJ=0.
         # Use the ROM's order, not Bison's hand-selected order.
         order=list(reversed(scene["camera"]["layer_order_top_to_bottom"]))
@@ -55,10 +55,10 @@ def compose(folder):
 
 def main():
     ap=argparse.ArgumentParser()
-    ap.add_argument("--stage",choices=("Balrog","Sagat","M_Bison","Zangief","Chun_Li","Ken","Blanka","E_Honda","Dhalsim","all"),default="Balrog")
+    ap.add_argument("--stage",choices=("Vega","Balrog","Sagat","M_Bison","Zangief","Chun_Li","Ken","Blanka","E_Honda","Dhalsim","all"),default="Vega")
     ap.add_argument("--root",type=Path,default=Path(__file__).resolve().parent/"exports"/"sf2hf"/"stages")
     args=ap.parse_args()
-    names={"Balrog":"10_Balrog","Sagat":"09_Sagat","M_Bison":"08_M_Bison","Zangief":"06_Zangief","Chun_Li":"05_Chun_Li","Ken":"04_Ken","Blanka":"02_Blanka","E_Honda":"01_E_Honda","Dhalsim":"07_Dhalsim"}
+    names={"Vega":"11_Vega","Balrog":"10_Balrog","Sagat":"09_Sagat","M_Bison":"08_M_Bison","Zangief":"06_Zangief","Chun_Li":"05_Chun_Li","Ken":"04_Ken","Blanka":"02_Blanka","E_Honda":"01_E_Honda","Dhalsim":"07_Dhalsim"}
     for stage in names.values() if args.stage=="all" else (names[args.stage],):
         compose(args.root/stage)
 if __name__=="__main__":
