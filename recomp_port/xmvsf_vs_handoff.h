@@ -110,6 +110,9 @@ inline bool ReplacedHudSource(int phase,unsigned priority,unsigned palette,
     // combat sprite merely because it overlaps those screen coordinates.
     if (down==1u && across<=9u && (palette==2u || palette==4u) &&
         in(0x15c1cu,0x15d48u) && (y==16 || y==30)) return true;
+    // Replay 16450..16549: original packed score digits use the
+    // palette-0 one-tile digit atlas on the topmost HUD row.
+    if(one(0u)&&y==0&&in(0x15640u,0x15649u)&&x>=0&&x<384)return true;
     // Training top labels and the two bottom edge-of-portrait blank tiles.
     if (palette==0u && y==0 && across==5u && down==1u &&
         tile==0x1564au && (x==48 || x==240)) return true;
