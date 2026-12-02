@@ -56,6 +56,17 @@ int main(int argc,char** argv){
     ProjectVersusBank(18,clothBank,ryu,ryuK);
     ProjectVersusBank(18,eyeBank,ryu,ryuK);
     assert(clothBank[1]==0xa455&&clothBank[2]==0xa334&&eyeBank[1]==0xafff);
+    // A face bank can contain cloth-like grays; its only white is not gi.
+    uint16_t faceMixed[16]={0xa111,0xafff,0xafc9,0xafa7,0xaeee,0xa787,0xa9a9};
+    ProjectVersusBank(18,faceMixed,ryu,ryuK);
+    assert(faceMixed[1]==0xafff&&faceMixed[4]==0xaeee);
+    // Distinct white pens in the same bank must remain distinct.
+    uint16_t mixed[16]={0xa111,0xafc9,0xafa7,0xae85,0xab64,0xa830,0xafff,0xaa00,0xafff,0xaced,0xabcb,0xa9a9,0xa787,0xaf00,0xab00,0xa100};
+    ProjectVersusBank(18,mixed,ryu,ryuK);
+    assert(mixed[6]==0xafff&&mixed[8]==0xa455&&mixed[9]==0xa334&&mixed[15]==0xa100);
+    uint16_t singleShade[16]={0xa111,0xafff,0xa565};
+    ProjectVersusBank(18,singleShade,ryu,ryuK);
+    assert(singleShade[1]==0xafff&&singleShade[2]==0xa565);
     // Check representative actual source colors for every grid cell.
     const unsigned sample[][3]={{0,0xeeee00,3},{2,0x2222ff,1},{4,0xccccdd,3},
         {6,0x116622,13},{8,0xc09040,3},{10,0xf0d000,5},{12,0xaa4422,8},

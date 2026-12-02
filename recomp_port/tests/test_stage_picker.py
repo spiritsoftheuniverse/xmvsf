@@ -81,6 +81,11 @@ def main() -> int:
         assert (ROOT / "audio/music" / (name + ".ogg")).is_file()
     assert "DrawFdSky(" in stage and "DrawFdMask(" in stage and "DrawSigma(" in stage
     assert "DrawBoomerWalls(" in stage
+    for gif in ("rotor.gif", "triblaster.gif", "triblaster_shot.gif", "triblaster_bullet.gif"):
+        assert (ROOT / "_art/boomerkuwanger" / gif).is_file(), f"missing Boomer GIF: {gif}"
+        assert f'boomerkuwanger/{gif}' in stage
+    assert "boomer_.DrawRotors(pixels_,elapsed,x,y);" in stage
+    assert "boomer_.DrawGuns(pixels_,elapsed,x,y);" in stage
     assert "stageAudio.Configure(customStage.Id());" in frontend
     assert "customXmvsfStageMusic && song>=0x0bu && song<=0x1cu" in native_audio
     assert "RenderStagePicker(SDL_Renderer *renderer" in source_menu
@@ -112,6 +117,10 @@ def main() -> int:
         raster = Path(tmp) / "stage_raster.exe"
         subprocess.run([compiler, "-std=c++20", str(SRC / "tests/test_stage_raster_smoke.cpp"), "-o", str(raster)], check=True)
         subprocess.run([str(raster)], check=True)
+        boomer = Path(tmp) / "boomer_sprites.exe"
+        subprocess.run([compiler, "-std=c++20", "-Wall", "-Wextra", "-Werror",
+                        str(SRC / "tests/test_boomer_sprites.cpp"), "-o", str(boomer)], check=True)
+        subprocess.run([str(boomer)], check=True)
         # Compile the real stage headers together, not merely their path strings.
         stage_smoke = Path(tmp) / "stage_smoke.cpp"
         stage_smoke.write_text(

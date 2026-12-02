@@ -1008,28 +1008,58 @@ inline uint32_t ProjectSelectorPortraitPixel(unsigned rom,uint32_t pixel,unsigne
     }
     return ProjectProfilePixel(rom,pixel,base,wanted);
 }
-// Native versus portraits have five separate source palette banks. A
-// white word in a bank carrying Ryu's recognizable cloth ramp belongs
-// to that ramp; white in an unrelated bank remains the original ink.
+// Ryu's original P body uses two white pens: face 6, gi 8. Native VS
+// art has separate palette banks and may mix both materials in one bank.
+// A cloth shade elsewhere in a bank is NOT evidence that every white is gi.
+inline bool RyuVersusSkin(unsigned w,const Slot& base){
+    for(unsigned i=1;i<=5;++i)if(w==base.pens[i])return true;
+    const unsigned r=(w>>8)&15u,g=(w>>4)&15u,b=w&15u;
+    return r>=8u&&r>=g+2u&&g>=b+1u&&g>=3u;
+}
+inline int RyuVersusGi(unsigned w){
+    return RyuGiPen(((w>>8)&15u)*17u*65536u+((w>>4)&15u)*17u*256u+(w&15u)*17u);
+}
 inline void ProjectVersusBank(unsigned rom,uint16_t* row,const Slot& base,const Slot& wanted){
-    bool ryuCloth=false;
-    if(rom==0x12u)for(unsigned pen=0;pen<15;++pen){
-        const unsigned w=row[pen]&0xfffu;
-        if(w==0xdedu||w==0xcedu||w==0xbcbu||w==0x9a9u||w==0x787u||w==0x565u)ryuCloth=true;
-    }
-    for(unsigned pen=0;pen<15;++pen){
-        const uint16_t original=row[pen];
-        const unsigned w=original&0xfffu;
-        if(rom==0x12u&&w==0xfffu){
-            if(ryuCloth)row[pen]=uint16_t((original&0xf000u)|wanted.pens[8]);
-            continue;
+    bool face=false;unsigned whites=0,clothMask=0;
+    int clothWhite=-1;
+    if(rom==0x12u){
+        for(unsigned pen=0;pen<15;++pen){
+            const unsigned w=row[pen]&0xfffu;
+            const int gi=RyuVersusGi(w);
+            if(gi>=9)clothMask|=1u<<unsigned(gi-9);
+            if(w==0xfffu)++whites;
+            if(RyuVersusSkin(w,base))face=true;
         }
-        if(rom==0x12u&&ryuCloth){
-            const int idx=RyuGiPen(((w>>8)&15u)*17u*65536u+((w>>4)&15u)*17u*256u+(w&15u)*17u);
-            if(idx>=0){
-                if(base.pens[unsigned(idx)]!=wanted.pens[unsigned(idx)]){
-                    row[pen]=uint16_t((original&0xf000u)|wanted.pens[unsigned(idx)]);
-                }
+        // A mixed bank with two white pens can identify the cloth white
+        // only by a unique ordered run into the next two gi ramp shades.
+        if(face&&whites>=2u){
+            for(unsigned pen=0;pen+2<15;++pen){
+                if((row[pen]&0xfffu)!=0xfffu||RyuVersusGi(row[pen+1]&0xfffu)!=9||
+                    RyuVersusGi(row[pen+2]&0xfffu)!=10)continue;
+                if(clothWhite>=0){clothWhite=-1;break;}
+                clothWhite=int(pen);
+            }
+        }
+    }
+    const bool cloth=(clothMask&(clothMask-1u))!=0u;
+    for(unsigned pen=0;pen<15;++pen){
+        const uint16_t original=row[pen];const unsigned w=original&0xfffu;
+        if(rom==0x12u){
+            if(w==0xfffu){
+                if(cloth&&(!face||int(pen)==clothWhite))
+                    row[pen]=uint16_t((original&0xf000u)|wanted.pens[8]);
+                else if(face&&base.pens[6]!=wanted.pens[6])
+                    row[pen]=uint16_t((original&0xf000u)|wanted.pens[6]);
+                continue;
+            }
+            // Preserve near-white facial highlights rather than feeding
+            // them to the generic RGB projection's cloth interpolation.
+            const unsigned r=(w>>8)&15u,g=(w>>4)&15u,b=w&15u;
+            if(face&&std::min({r,g,b})>=14u)continue;
+            const int gi=RyuVersusGi(w);
+            if(gi>=9){
+                if(cloth&&base.pens[unsigned(gi)]!=wanted.pens[unsigned(gi)])
+                    row[pen]=uint16_t((original&0xf000u)|wanted.pens[unsigned(gi)]);
                 continue;
             }
         }

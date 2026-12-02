@@ -4,6 +4,8 @@
 #include "xmvsf_home.h"
 #include "xmvsf_fd_video.h"
 #include "xmvsf_stage_raster.h"
+#include "xmvsf_boomer_sprites.h"
+#include <memory>
 #include <chrono>
 #include <cstdlib>
 #include <array>
@@ -68,6 +70,7 @@ class CustomStage {
         }
     } reaper_;
     int boomerOffset_=0,boomerSpread_=0;
+    boomer::State<Image> boomer_;
     FdVideo fdVideo_;
     uint64_t fdCombatStart_=~uint64_t(0);
     struct Rail {float x0,y0,x1,y1;unsigned repeat,speed,phase;};
@@ -324,6 +327,31 @@ class CustomStage {
         if(pose)draw(*pose,int(std::lround(r.x-pose->image.width/2.0)),bottom,
             r.motion==Reaper::Idle?r.facing>0:r.facing<0,breath);
     }
+    static bool LoadBoomerGif(boomer::Sprite<Image>& sprite,const char* name){
+        const auto bytes=ReadBytes(FindAsset(name));
+        if(bytes.empty())return false;
+        int w=0,h=0,count=0,channels=0,*delays=nullptr;
+        std::unique_ptr<stbi_uc,decltype(&stbi_image_free)> raw(
+            stbi_load_gif_from_memory(bytes.data(),int(bytes.size()),&delays,&w,&h,&count,&channels,4),
+            &stbi_image_free);
+        std::unique_ptr<int,decltype(&stbi_image_free)> times(delays,&stbi_image_free);
+        if(!raw||w<1||h<1||w>384||h>384||count<1||count>512)return false;
+        for(int i=0;i<count;++i){
+            const unsigned ms=unsigned(delays&&delays[i]>0?delays[i]:100);
+            const unsigned ticks=unsigned(std::clamp((uint64_t(ms)*60+500)/1000,uint64_t(1),uint64_t(300)));
+            if(!sprite.Add(FromRGBA(raw.get()+size_t(i)*w*h*4,w,h),ticks))return false;
+        }
+        return true;
+    }
+    void LoadBoomerSprites(){
+        if(!LoadBoomerGif(boomer_.rotor,"boomerkuwanger/rotor.gif")||
+           !LoadBoomerGif(boomer_.gun,"boomerkuwanger/triblaster.gif")||
+           !LoadBoomerGif(boomer_.shot,"boomerkuwanger/triblaster_shot.gif")||
+           !LoadBoomerGif(boomer_.bullet,"boomerkuwanger/triblaster_bullet.gif")||
+           !boomer_.Ready())
+            throw std::runtime_error("missing or invalid Boomer sprite animation");
+        std::fprintf(stderr,"XMVSF Boomer sprites ready: 3 rotors, Triblasters, shots and bullets\n");
+    }
     void DrawBoomerWalls(const Image& b,int x,int top,unsigned elapsed){
         if(!b.Valid()||b.width<2)return;
         const int mid=b.width/2,base=(WorldW-b.width)/2-x;
@@ -465,7 +493,10 @@ class CustomStage {
         }else if(id_==7){
             const auto& a=layers_[0].image;const auto& b=layers_[1].image;const auto& c=layers_[2].image;
             Tile(c,(WorldW-c.width)/2-x*30/100,top+WorldH-c.height+int(elapsed/5),true);
+            boomer_.Update(elapsed,x,y);
+            boomer_.DrawRotors(pixels_,elapsed,x,y);
             DrawBoomerWalls(b,x,top,elapsed);
+            boomer_.DrawGuns(pixels_,elapsed,x,y);
             Draw(a,(WorldW-a.width)/2-x,top+WorldH-a.height+boomerOffset_);
         }
     }
@@ -491,7 +522,7 @@ class CustomStage {
 public:
     unsigned Id()const{return id_;}
     double LastPaintMs()const{return lastPaintMs_;}
-    void Clear(){id_=0;layers_.clear();guileActors_.clear();wily_={};skyFill_={};natural_={};chimney_={};vapor_={};factoryCycle_.clear();factoryCells_.clear();wilyActors_.clear();sigmaFrames_.clear();reaper_=Reaper{};boomerOffset_=boomerSpread_=0;fdVideo_.Clear();fdMask_.clear();fdSky_.clear();fdCombatStart_=~uint64_t(0);camera_={};profileCount_=0;profileSum_=profileMax_=lastPaintMs_=0;painted_=entered_=~uint64_t(0);}
+    void Clear(){id_=0;layers_.clear();guileActors_.clear();wily_={};skyFill_={};natural_={};chimney_={};vapor_={};factoryCycle_.clear();factoryCells_.clear();wilyActors_.clear();sigmaFrames_.clear();reaper_=Reaper{};boomerOffset_=boomerSpread_=0;boomer_={};fdVideo_.Clear();fdMask_.clear();fdSky_.clear();fdCombatStart_=~uint64_t(0);camera_={};profileCount_=0;profileSum_=profileMax_=lastPaintMs_=0;painted_=entered_=~uint64_t(0);}
     bool Select(unsigned id){
         Clear();if(!id)return true;
         try{
@@ -507,6 +538,7 @@ public:
             case 6:Manifest("ryustage/extracted/",false);Add("ryustage/ryustage.png","ground");break;
             case 7:
                 for(const char* name:{"a.png","b.png","c.png"})Add(std::string("boomerkuwanger/")+name,"layer");
+                LoadBoomerSprites();
                 if(char* pref=SDL_GetPrefPath("XMVSF","Stages")){
                     std::ifstream in(std::string(pref)+"boomer_placement.txt");SDL_free(pref);
                     int yy=0,spread=0;if(in>>yy>>spread){
@@ -526,7 +558,7 @@ public:
     void Prepare(const uint8_t* ram,size_t size,uint64_t frame){
         camera_=StageCamera::Read(ram,size);
         frame_=frame;painted_=~uint64_t(0);lastPaintMs_=0;
-        if(!camera_.active)entered_=fdCombatStart_=~uint64_t(0);
+        if(!camera_.active){entered_=fdCombatStart_=~uint64_t(0);boomer_.Restart();}
     }
     static void Latch(void* self,const uint8_t* ram,size_t size,uint64_t frame){
         if(self)static_cast<CustomStage*>(self)->Prepare(ram,size,frame);
