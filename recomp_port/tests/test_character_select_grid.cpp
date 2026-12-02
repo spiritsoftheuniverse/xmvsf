@@ -67,6 +67,16 @@ static_assert(!FreshPickPress(true, false, 1, 1, false)); // wrong phase
 static_assert(!FreshPickPress(true, false, 3, 0, false)); // wrong count
 static_assert(!FreshPickPress(true, true, 3, 1, false));  // B held
 static_assert(!FreshPickPress(true, false, 3, 1, true));  // duplicate fighter
+// Frame 463 -> 464 is the announcement; 559+ is the later VS wipe.
+static_assert(!SelectionAnnouncement(false,0u));
+static_assert(SelectionAnnouncement(false,1u));
+static_assert(SelectionAnnouncement(false,2u));
+static_assert(SelectionAnnouncement(false,3u));
+static_assert(!SelectionAnnouncement(true,1u));
+static_assert(SelectionFighterObject(7u,12u)&&SelectionFighterObject(7u,13u));
+static_assert(SelectionFighterObject(7u,15u)&&SelectionFighterObject(7u,16u));
+static_assert(!SelectionFighterObject(1u,30u)&&!SelectionFighterObject(4u,27u));
+static_assert(!SelectionFighterObject(7u,1u)&&!SelectionFighterObject(7u,0u));
 static_assert(CancelPickAllowed(true,1,1));
 static_assert(CancelPickAllowed(true,2,1));
 static_assert(CancelPickAllowed(true,3,1));
