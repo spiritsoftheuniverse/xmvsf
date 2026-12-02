@@ -67,6 +67,21 @@ static_assert(!FreshPickPress(true, false, 1, 1, false)); // wrong phase
 static_assert(!FreshPickPress(true, false, 3, 0, false)); // wrong count
 static_assert(!FreshPickPress(true, true, 3, 1, false));  // B held
 static_assert(!FreshPickPress(true, false, 3, 1, true));  // duplicate fighter
+static_assert(CancelPickAllowed(true,1,1));
+static_assert(CancelPickAllowed(true,2,1));
+static_assert(CancelPickAllowed(true,3,1));
+static_assert(CancelPickAllowed(true,4,2));
+static_assert(CancelPickAllowed(true,5,2));
+static_assert(CancelPickAllowed(true,6,2));
+static_assert(CancelPickAllowed(true,7,2));
+static_assert(!CancelPickAllowed(false,7,2));
+static_assert(!CancelPickAllowed(true,0,0));
+static_assert(!CancelPickAllowed(true,8,2));
+static_assert(TrainingCancelSide(2,2)==1);
+static_assert(TrainingCancelSide(2,1)==1);
+static_assert(TrainingCancelSide(2,0)==0);
+static_assert(TrainingCancelSide(1,0)==0);
+static_assert(TrainingCancelSide(0,0)==-1);
 static_assert(Navigate(0, 1) == 1 && Navigate(8, 1) == 0);
 static_assert(Navigate(9, 1) == 10 && Navigate(9, 8) == 0);
 static_assert(HoldNativeSelectionCountdown(0,true));
