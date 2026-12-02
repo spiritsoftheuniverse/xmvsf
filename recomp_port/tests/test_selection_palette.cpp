@@ -39,6 +39,19 @@ int main(int argc,char** argv){
     std::istringstream damaged("0 9 1\ninvalid row\n1 9 1\n3 9 2\n");
     restored.ReadChoices(damaged);
     assert(restored.Selected(0,18)==1&&restored.Selected(1,18)==1&&restored.GridSelected(18)==2);
+    // Hover a remembered K, then leave without a color edit: the grid
+    // must retain the last visible K rather than returning to default.
+    std::istringstream stale("0 9 1\n1 9 0\n2 9 0\n3 9 0\n");
+    restored.ReadChoices(stale);
+    assert(restored.GridSelected(18)==1);
+    assert(restored.RememberGridPreview(18,0));
+    const auto visible=restored.DisplayChoice(18,18,2,true,true,0xffff,0xffff,true,true);
+    assert(visible==1&&restored.RememberGridPreview(18,visible));
+    assert(!restored.RememberGridPreview(18,visible));
+    assert(restored.DisplayChoice(18,2,4,true,true,0xffff,0xffff,true,true)==1);
+    assert(restored.Selected(0,18)==1&&restored.Selected(1,18)==0);
+    static_assert(Catalog::NativeRyuK(18,1));
+    static_assert(!Catalog::NativeRyuK(18,0)&&!Catalog::NativeRyuK(18,2)&&!Catalog::NativeRyuK(20,1));
     Slot base{},changed{};
     base.pens.fill(0x111);changed.pens.fill(0x234);
     assert(ProjectRGB(0x111111,base,base)==0x111111);

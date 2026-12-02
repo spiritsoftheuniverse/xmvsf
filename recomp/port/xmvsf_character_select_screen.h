@@ -188,11 +188,19 @@ class CharacterSelectScreen {
     }
     void DrawGridColors(unsigned p1,unsigned p2,bool showP1,bool showP2,
                         bool cursorP1,bool cursorP2,unsigned firstP1,unsigned firstP2){
-        const auto& catalog=xmvsf_select_palette::Current();
+        auto& catalog=xmvsf_select_palette::Current();
         std::array<unsigned,18> choices{};
-        for(unsigned cell=0;cell<choices.size();++cell)
-            choices[cell]=catalog.DisplayChoice(xmvsf_select::kSlots[cell].rom,p1,p2,
+        bool changed=false;
+        for(unsigned cell=0;cell<choices.size();++cell){
+            const unsigned id=xmvsf_select::kSlots[cell].rom;
+            choices[cell]=catalog.DisplayChoice(id,p1,p2,
                 cursorP1,cursorP2,firstP1,firstP2,showP1,showP2);
+            // Store the displayed palette even when the player only
+            // visits a cell and never presses X/Y or confirms a pick.
+            if((showP1&&(id==p1||id==firstP1))||(showP2&&(id==p2||id==firstP2)))
+                changed=catalog.RememberGridPreview(id,choices[cell])||changed;
+        }
+        if(changed)catalog.Save();
         PrepareGridColors(choices);
         for(unsigned cell=0;cell<xmvsf_select::kSlots.size();++cell){
             const unsigned choice=choices[cell];

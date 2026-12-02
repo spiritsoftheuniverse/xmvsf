@@ -562,7 +562,14 @@ void ChoosingLayoutBeforeCpu(Machine &machine) {
             g_earlySecond[n]=0xFFFFu;
             g_confirmQueued[n] = true;
             // EXACTLY one native confirm pulse, on the actual A edge.
-            machine.players[n] |= kPunch1;
+            // Original K Ryu uses the native kick confirmation, so the
+            // guest selects its own K portrait and fighter palette.
+            // X/Y still only edit choices; B still cancels.
+            using PaletteCatalog=port::xmvsf_select_palette::Catalog;
+            const unsigned choice=port::xmvsf_select_palette::Current().Selected(n,target);
+            if(PaletteCatalog::NativeRyuK(target,choice))
+                machine.players[n] |= kKick1;
+            else machine.players[n] |= kPunch1;
             if (!RunningAhead())
                 std::fprintf(stderr,
                     "XMVSF 87.525 A_ONLY P%u count=%u phase=%u id=%04X\\n",
@@ -773,6 +780,9 @@ static void TransformSelectionPalette(native_video::PaletteUpload& upload){
             const unsigned id=g_committed[side][pick];
             if(!Catalog::ValidId(id)||!(Ram8(kPlayersIn)&(1u<<side)))continue;
             const unsigned selected=g_committedPalette[side][pick];
+            // Native Ryu K was requested through the guest's kick
+            // accept path. Leave all five native VS banks untouched.
+            if(Catalog::NativeRyuK(id,selected))continue;
             const auto* base=catalog.Get(id,0);const auto* wanted=catalog.Get(id,selected);
             if(!selected||!base||!wanted)continue;
             const unsigned first=4+side*10+pick*5;

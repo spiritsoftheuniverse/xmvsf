@@ -168,7 +168,9 @@ struct Catalog {
         }
         for(unsigned id=0;id<19;++id){
             if(!ownerSeen[id]&&choices[0][id]==0&&choices[1][id]!=0)gridOwner[id]=1;
-            if(!gridSeen[id])gridChoices[id]=choices[gridOwner[id]][id];
+            // Repair an older stale default for the remembered owner.
+            if(!gridSeen[id]||(gridChoices[id]==0&&choices[gridOwner[id]][id]!=0))
+                gridChoices[id]=choices[gridOwner[id]][id];
         }
     }
     unsigned GridSelected(unsigned rom)const {
@@ -188,6 +190,15 @@ struct Catalog {
         if(c||d)return Selected(c&&d?gridOwner[rom/2]:d?1u:0u,rom);
         return GridSelected(rom);
     }
+    // Persist the same palette that was actually displayed, not just
+    // explicit X/Y edits. Leaving a cell must not undo its visible color.
+    bool RememberGridPreview(unsigned rom,unsigned choice){
+        if(!Get(rom,choice))return false;
+        auto& stored=gridChoices[rom/2];
+        if(stored==choice)return false;
+        stored=choice;
+        return true;
+    }
     void Save()const {
         if(choicePath.empty())return;
         std::ofstream f(choicePath,std::ios::trunc);
@@ -200,6 +211,9 @@ struct Catalog {
         }
     }
     static bool ValidId(unsigned rom){return rom<=36u&&!(rom&1u);}
+    // Ryu's Original K must use the board's own portrait palette,
+    // including its separately indexed facial ink and costume.
+    static constexpr bool NativeRyuK(unsigned rom,unsigned slot){return rom==0x12u&&slot==1u;}
     unsigned Selected(unsigned side,unsigned rom)const {
         return side<2&&ValidId(rom)?choices[side][rom/2]:0;
     }
