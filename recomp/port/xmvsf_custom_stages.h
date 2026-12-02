@@ -22,7 +22,45 @@ class CustomStage {
     struct PoseSheet { Image image; int x=0,y=0,w=0,h=0; std::vector<int> cycle; };
     PoseSheet chimney_,vapor_;
     std::map<std::pair<int,int>,std::vector<int>> factoryCycle_;
-    std::vector<Layer> wilyActors_;
+    std::vector<Layer> wilyActors_,sigmaFrames_;
+    struct Reaper {
+        enum Motion{Idle,Smash,Slash,Ball,Hold};
+        Motion motion=Idle;unsigned modeFrame=0,hoverFrame=0,decision=0,slashes=0,last=~0u,rng=1;
+        double x=384.0;int facing=-1;
+        unsigned Range(unsigned a,unsigned b){rng^=rng<<13;rng^=rng>>17;rng^=rng<<5;return a+rng%(b-a+1);}
+        void Reset(unsigned now){
+            *this=Reaper{};last=now;rng=0xa3b1c2d5u;
+            x=384.0+int(Range(0,160))-80;decision=Range(240,420);
+        }
+        void IdleAgain(){motion=Idle;modeFrame=0;decision=Range(240,420);}
+        void Choose(){
+            if(slashes>=2||(slashes==1&&Range(0,99)<18)){motion=Ball;modeFrame=slashes=0;return;}
+            if(Range(0,99)<15){facing=-facing;decision=Range(240,420);return;}
+            facing=(628-x>=x-140)?1:-1;motion=Smash;modeFrame=0;++slashes;
+        }
+        void Step(){
+            ++hoverFrame;++modeFrame;
+            switch(motion){
+            case Idle:
+                x+=facing*0.55;
+                if(x<=140||x>=628){x=std::clamp(x,140.0,628.0);facing=x<=140?1:-1;decision=Range(240,420);}
+                if(decision)--decision;if(!decision)Choose();break;
+            case Smash:if(modeFrame>=24){motion=Slash;modeFrame=0;}break;
+            case Slash:
+                x+=facing*3.8;
+                if(x<=140||x>=628){x=std::clamp(x,140.0,628.0);facing=-facing;IdleAgain();}break;
+            case Ball:if(modeFrame>=56){motion=Hold;modeFrame=0;}break;
+            case Hold:if(modeFrame>=12)IdleAgain();break;
+            }
+        }
+        void Update(unsigned elapsed){
+            if(last==~0u||elapsed<last)Reset(0);
+            const unsigned count=std::min(600u,elapsed-last);
+            for(unsigned n=0;n<count;++n)Step();
+            last=elapsed;
+        }
+    } reaper_;
+    int boomerOffset_=0,boomerSpread_=0;
     static std::vector<int> Ints(const std::string& row){
         std::vector<int> out;for(const auto& n:Fields(row,','))out.push_back(std::stoi(n));return out;
     }
@@ -119,9 +157,90 @@ class CustomStage {
         for(const auto& l:wily_)for(const auto& a:l.atlas)
             if(!a.base.Valid())throw std::runtime_error("incomplete Wily atlas");
     }
+    void LoadSigma(){
+        const std::string root="sigmastage/extracted/";
+        std::ifstream in(FindAsset((root+"manifest.tsv").c_str()));std::string line;
+        while(std::getline(in,line)){
+            auto f=Fields(line);if(f.size()!=7||f[0]!="FRAME")continue;
+            const auto path=FindAsset((root+f[2]).c_str());
+            if(path.empty())continue;
+            auto image=LoadPng((root+f[2]).c_str());
+            if(image.Valid()&&image.width==std::stoi(f[5])&&image.height==std::stoi(f[6]))
+                sigmaFrames_.push_back({std::move(image),f[1],"",std::stoi(f[3]),std::stoi(f[4])});
+        }
+        // Optional scenery actor: malformed exports never disable the stage.
+        if(sigmaFrames_.size()!=19)sigmaFrames_.clear();
+    }
     void Draw(const Image& a,int x,int y,int w=0,int h=0,int opacity=255){
         if(!a.Valid())return;
         Blit(pixels_,W,H,a,{0,0,a.width,a.height},{x,y,w?w:a.width,h?h:a.height},255,opacity);
+    }
+    void Flip(const Image& a,int x,int y,bool flip,int w=0,int h=0){
+        if(!a.Valid())return;
+        w=w?w:a.width;h=h?h:a.height;
+        if(!flip){Draw(a,x,y,w,h);return;}
+        const int x0=std::max(0,x),x1=std::min(W,x+w),y0=std::max(0,y),y1=std::min(H,y+h);
+        for(int py=y0;py<y1;++py)for(int px=x0;px<x1;++px){
+            const int sx=a.width-1-int(int64_t(px-x)*a.width/w),sy=int(int64_t(py-y)*a.height/h);
+            Blend(pixels_[size_t(py)*W+px],a.pixels[size_t(sy)*a.width+sx]);
+        }
+    }
+    const Layer* Sigma(const std::string& role)const{
+        for(const auto& l:sigmaFrames_)if(l.role==role)return &l;return nullptr;
+    }
+    void DrawSigma(int x,int y,unsigned elapsed){
+        if(sigmaFrames_.empty())return;
+        reaper_.Update(elapsed);const auto& r=reaper_;
+        constexpr double pi=3.141592653589793;
+        const bool attack=r.motion==Reaper::Smash||r.motion==Reaper::Slash;
+        const int foot=int(std::lround(374.0+(attack?0.0:12.0*std::sin(r.hoverFrame*2*pi/210.0))));
+        const double breath=std::sin(r.hoverFrame*2*pi/186.0)+0.17*std::sin(r.hoverFrame*2*pi/113.0);
+        const int bottom=9-y+foot;
+        const auto draw=[&](const Layer& a,int left,int bot,bool flip,double breathe){
+            const int w=std::max(1,int(std::lround(a.image.width*(1+0.008*breathe))));
+            const int h=std::max(1,int(std::lround(a.image.height*(1+0.014*breathe))));
+            Flip(a.image,left-x-(w-a.image.width)/2,bot-h,flip,w,h);
+        };
+        static constexpr unsigned seq[]{1,2,3,2,1};
+        const Layer* pose=nullptr;
+        if(r.motion==Reaper::Ball||r.motion==Reaper::Hold){
+            const auto* body=Sigma("ball1body");if(!body)return;
+            const int left=int(std::lround(r.x-body->image.width/2.0));const bool flip=r.facing>0;
+            draw(*body,left,bottom,flip,breath);
+            if(r.motion==Reaper::Ball){
+                const auto* orb=Sigma("ball"+std::to_string(2+std::min(7u,r.modeFrame/7u)));
+                if(orb){
+                    const int dx=orb->x-body->x;
+                    const int ox=left+(flip?body->image.width-dx-orb->image.width:dx);
+                    const int ob=bottom-body->image.height+orb->y-body->y+orb->image.height;
+                    draw(*orb,ox,ob,flip,0);
+                }
+            }
+            return;
+        }
+        if(r.motion==Reaper::Idle)pose=Sigma("idle"+std::to_string(seq[(r.modeFrame/11u)%5u]));
+        else if(r.motion==Reaper::Smash)pose=Sigma("smash"+std::to_string(1+std::min(3u,r.modeFrame/6u)));
+        else pose=Sigma("slashrun"+std::to_string(4+seq[(r.modeFrame/6u)%5u]));
+        if(pose)draw(*pose,int(std::lround(r.x-pose->image.width/2.0)),bottom,
+            r.motion==Reaper::Idle?r.facing>0:r.facing<0,breath);
+    }
+    void DrawBoomerWalls(const Image& b,int x,int top,unsigned elapsed){
+        if(!b.Valid()||b.width<2)return;
+        const int mid=b.width/2,base=(WorldW-b.width)/2-x;
+        const int yy=Mod(top+WorldH-b.height+int(elapsed/2),b.height)-b.height;
+        for(int side=0;side<2;++side){
+            const int sx=side?mid:0,w=side?b.width-mid:mid;
+            const int edge=base+(side?mid+boomerSpread_:-boomerSpread_);
+            for(int y=yy;y<H;y+=b.height){
+                if(side){
+                    for(int px=edge;px<W;px+=w)if(px+w>0)
+                        Blit(pixels_,W,H,b,{sx,0,w,b.height},{px,y,w,b.height});
+                }else{
+                    for(int px=edge;px+w>0;px-=w)if(px<W)
+                        Blit(pixels_,W,H,b,{sx,0,w,b.height},{px,y,w,b.height});
+                }
+            }
+        }
     }
     static int Mod(int a,int n){return ((a%n)+n)%n;}
     void Tile(const Image& a,int x,int y,bool vertical=false,int w=0,int h=0,int opacity=255){
@@ -208,6 +327,7 @@ class CustomStage {
             }
             const auto& a=layers_.front().image;const int h=(a.height*WorldW+a.width/2)/a.width;
             Draw(a,-x,H-h+256-y,WorldW,h);
+            if(id_==4)DrawSigma(x,y,elapsed);
         }else if(id_==3){
             const int center=cropStart_+(WorldW-W)/2;
             const int crop=std::clamp(center+cameraX-296,0,std::max(0,groundW_-W));
@@ -249,8 +369,8 @@ class CustomStage {
         }else if(id_==7){
             const auto& a=layers_[0].image;const auto& b=layers_[1].image;const auto& c=layers_[2].image;
             Tile(c,(WorldW-c.width)/2-x*30/100,top+WorldH-c.height+int(elapsed/5),true);
-            Tile(b,(WorldW-b.width)/2-x,top+WorldH-b.height+int(elapsed/2),true);
-            Draw(a,(WorldW-a.width)/2-x,top+WorldH-a.height);
+            DrawBoomerWalls(b,x,top,elapsed);
+            Draw(a,(WorldW-a.width)/2-x,top+WorldH-a.height+boomerOffset_);
         }
         std::copy(pixels_.begin(),pixels_.end(),canvas_.begin());
     }
@@ -269,7 +389,7 @@ class CustomStage {
     }
 public:
     unsigned Id()const{return id_;}
-    void Clear(){id_=0;layers_.clear();wily_={};skyFill_={};natural_={};chimney_={};vapor_={};factoryCycle_.clear();wilyActors_.clear();ram_=nullptr;painted_=entered_=~uint64_t(0);}
+    void Clear(){id_=0;layers_.clear();wily_={};skyFill_={};natural_={};chimney_={};vapor_={};factoryCycle_.clear();wilyActors_.clear();sigmaFrames_.clear();reaper_=Reaper{};boomerOffset_=boomerSpread_=0;ram_=nullptr;painted_=entered_=~uint64_t(0);}
     bool Select(unsigned id){
         Clear();if(!id)return true;
         try{
@@ -277,14 +397,22 @@ public:
             case 1:LoadWily();break;
             case 2:Add("finaldestination.png","platform");break;
             case 3:Manifest("guilestage/extracted/",true);break;
-            case 4:Add("sigmastage/sigmastage.png","base");break;
+            case 4:Add("sigmastage/sigmastage.png","base");LoadSigma();break;
             case 5:
                 for(const char* name:{"sf3akuma1_a1.png","sf3akuma1_a2.png","sf3akuma1_a3.png",
                                       "sf3akuma1_b.png","sf3akuma1_b2.png","sf3akuma1_b3.png"})
                     Add(std::string("sf3akuma/")+name,"layer");
                 break;
             case 6:Manifest("ryustage/extracted/",false);Add("ryustage/ryustage.png","ground");break;
-            case 7:for(const char* name:{"a.png","b.png","c.png"})Add(std::string("boomerkuwanger/")+name,"layer");break;
+            case 7:
+                for(const char* name:{"a.png","b.png","c.png"})Add(std::string("boomerkuwanger/")+name,"layer");
+                if(char* pref=SDL_GetPrefPath("XMVSF","Stages")){
+                    std::ifstream in(std::string(pref)+"boomer_placement.txt");SDL_free(pref);
+                    int yy=0,spread=0;if(in>>yy>>spread){
+                        boomerOffset_=std::clamp(yy,-256,256);boomerSpread_=std::clamp(spread,-384,384);
+                    }
+                }
+                break;
             default:return false;
             }
             id_=id;std::fprintf(stderr,"XMVSF custom stage %u loaded (native donor 05)\n",id_);return true;
