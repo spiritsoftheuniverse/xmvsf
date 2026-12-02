@@ -76,7 +76,13 @@ def main():
         roms = [read_chip(z, *item) for item in PROGRAM + GRAPHICS]
     # CPS1_68K_PROGRAM_NO_BYTESWAP chips are concatenated in driver order
     # for a CPU-address-order, big-endian analysis image.
-    program = b"".join(x[0] for x in roms[:3])
+    # FBNeo's NO_BYTESWAP designation describes host memory storage,
+    # not CPU-address-order bytes. The archive contains little-endian words.
+    program = bytearray(b"".join(x[0] for x in roms[:3]))
+    program[::2], program[1::2] = program[1::2], program[::2]
+    program = bytes(program)
+    if int.from_bytes(program[4:8], "big") != 0xb91e4:
+        raise ValueError("Unexpected CPU reset vector for World 921209")
     graphics = decode_graphics([x[0] for x in roms[3:]])
     leads = loader_leads(program)
     args.out.mkdir(parents=True, exist_ok=True)
@@ -91,6 +97,8 @@ def main():
     (args.out/"report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(f"SF2HF verified: {len(roms)} chips, {len(program):#x} program bytes, {len(graphics):#x} decoded graphics bytes")
     print(f"Candidate hardware writes: {len(leads)}")
+    from stage_extract import extract_stages
+    extract_stages(program, graphics, args.out / 'stages')
     print(f"Send report.json from {args.out}. Keep ROM-derived binaries local.")
 
 if __name__ == "__main__":
