@@ -1,6 +1,6 @@
 """Chun-Li's SF2HF 921209 stage: mixed scroll animations and separate OBJ actors.
 
-The cyclist controller spawns a moving rider and a shadow child. Their
+The cyclist controller spawns a moving rider and a head child. Their
 palette is overridden by the native controller. Selector 33 subselector
 5 uses a fixed sprite but randomizes X; never bake it into scenery.
 """
@@ -15,14 +15,14 @@ def describe_chun(p,records):
     for a in records:
         if a["selector"]==2 and a["subselector"]==0 and a["pool"]==8:
             a["classification"]="controller"
-            a["status"]="native bicycle and shadow controller"
-            a["spawn"]={"rider_subselector":1,"shadow_subselector":255,
+            a["status"]="native bicycle and head controller"
+            a["spawn"]={"rider_subselector":1,"head_subselector":255,
                 "delay_ticks":list(struct.unpack_from(">8H",p,0x1d7d4)),
                 "max_active":3,"palette_choices":list(struct.unpack_from(">8H",p,0x1d878)),
                 "relative_spawn_x":[464,-80],"direction_random":True,
                 "velocity_words":list(struct.unpack_from(">2h",p,0x1d900))+list(struct.unpack_from(">2h",p,0x1d904)),
                 "native_y":64,"depth":64,"scroll":0,
-                "shadow_offset_y":64,"shadow_offset_x":[-8,8]}
+                "head_offset_y":64,"head_offset_x":[-8,8]}
         elif a["selector"]==0x33 and a["subselector"]==5 and a["pool"]==8:
             a["classification"]="stateful"
             a["status"]="random-position foreground OBJ; independent"
@@ -88,22 +88,22 @@ def export_chun(p,g,folder,maps,entries,original,actors):
         rider.append(dict(pc=hex(pc),ticks=ticks,flags=flags,next=hex(nxt),variants=variants))
         pc=nxt
     if len(rider)!=6 or pc!=0x1d98a: raise ValueError("Cyclist loop mismatch")
-    shadows=[]; table=0x1dc3a
+    heads=[]; table=0x1dc3a
     for sub in range(8):
         pc=table+word(p,table+2*sub)
         ticks,flags,addr=struct.unpack_from(">HHI",p,pc)
         if (ticks,flags)!=(8,0x8000) or long(p,pc+24)!=pc:
-            raise ValueError("Unexpected shadow record")
-        variants=[save_image(p,g,dest,f"shadow_{sub:02d}_pal{bank}.png",addr,bank)
+            raise ValueError("Unexpected head record")
+        variants=[save_image(p,g,dest,f"head_{sub:02d}_pal{bank}.png",addr,bank)
                   for bank in (29,30,31)]
-        shadows.append(dict(subselector=sub,pc=hex(pc),ticks=ticks,flags=flags,variants=variants))
-    manifest=dict(rendering="independent transparent OBJ rider and shadow; never merge",
+        heads.append(dict(subselector=sub,pc=hex(pc),ticks=ticks,flags=flags,variants=variants))
+    manifest=dict(rendering="independent transparent OBJ rider body and head; never merge",
                   composite="alpha_over",spawn=controller["spawn"],rider_frames=rider,
-                  loop_target="0x1d98a",shadow_choices=shadows)
+                  loop_target="0x1d98a",head_choices=heads)
     write(dest,"bicycles.json",manifest)
     results.append(dict(actor=idx,classification="controller",status="native independent OBJ controller",
                         contains_background=False,composite="alpha_over",
-                        clips={"rider":f"actors/{idx:03d}/bicycles.json"},frame_count=len(rider)+len(shadows)))
+                        clips={"rider":f"actors/{idx:03d}/bicycles.json"},frame_count=len(rider)+len(heads)))
     for a in actors:
         if not(a["selector"]==0x33 and a["subselector"]==5): continue
         idx=a["index"];dest=folder/"actors"/f"{idx:03d}";dest.mkdir(parents=True,exist_ok=True)
