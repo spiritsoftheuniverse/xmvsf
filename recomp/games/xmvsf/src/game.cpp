@@ -85,8 +85,10 @@ static bool AkumaV4Live(){
         Ram8(xmvsf::kPlaying)!=0 && Ram8(xmvsf::kFight)==xmvsf::kFighting;
 }
 
-// Storm HP grab: replay 1934..2010, six hold ticks at 4 stun and
-// the release at 7 stun. Clamp those native B9 deductions individually.
+// Storm HP grab: latest(6).xmr, 2361..2403: seven HP ticks and
+// release deduct 4,4,4,5,5,4,4,2 (32 total). Victim alternates
+// 2200 (hold) and 2202 (damage tick). Clamp every native B9 deduction
+// in this exact linked throw, independent of randomized stun magnitude.
 // Keep HP, animation, hitstop, and every other throw's stun untouched.
 namespace {
 struct StormGrabTick {
@@ -105,15 +107,15 @@ bool StormGrabHeld(const uint8_t* r,unsigned side,bool release){
         GrabWord(r,a+6)==4u&&GrabWord(r,a+0xa0)==0x3202u&&
         (action==0x2002u||(release&&action==0x2004u))&&
         GrabWord(r,v+6)==8u&&GrabWord(r,v+0xa0)==0x3400u&&
-        (victimAction==0x2200u||victimAction==0x2204u||
+        (victimAction==0x2200u||victimAction==0x2202u||victimAction==0x2204u||
          (release&&victimAction==0x1c22u))&&source==(0xff0000u|a);
 }
 unsigned GrabStun(unsigned old,unsigned next){
     if(!old||old>60u)return next;
-    const unsigned delta=(old-next)&255u;
-    // Native byte subtraction can wrap at zero. Preserve a true one-point
-    // threshold crossing, but not an original 4/7-point overdraw.
-    if(delta==4u||delta==7u||(next==0u&&old<=7u))return old-1u;
+    // The native stun amount varies. Match a deduction, not a fixed
+    // numerical award. Byte underflow also represents a deduction;
+    // normal capacity restoration (50/60) must stay untouched.
+    if(next<old||next>=0xf0u)return old-1u;
     return next;
 }
 void StormGrabStunWrite(Machine& m,uint32_t address,uint16_t& value,unsigned size){
@@ -149,11 +151,12 @@ void StormGrabBefore(Machine& m,bool enabled){
         m.selectionRamWriteOverride=&StormGrabStunWrite;
 }
 void StormGrabAfter(Machine& m){
-    // A translated direct-RAM store may bypass the Machine bus. Repair
-    // only a captured hold/release deduction when no bus clamp ran.
+    // A translated direct-RAM store may bypass the Machine bus. Also
+    // cap cumulative deductions if more than one store occurred on the
+    // same holding tick. A one-point result is already correct.
     for(unsigned side=0;side<2;++side){
         auto& tick=stormGrabTick[side];
-        if(!tick.held||tick.filtered||!StormGrabHeld(m.ram.data(),side,true))continue;
+        if(!tick.held||!StormGrabHeld(m.ram.data(),side,true))continue;
         const unsigned v=0x4400u-side*0x400u;
         auto* ram=m.ram.data();
         if(tick.id!=GrabWord(ram,v+0x52)||tick.pick!=(ram[v+0x220]&1u))continue;
