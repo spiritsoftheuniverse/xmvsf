@@ -9,6 +9,38 @@ int main(int argc,char** argv){
     assert(input);
     std::ostringstream json;json<<input.rdbuf();
     Catalog c;assert(c.Parse(json.str()));
+    // Replay 1048..1118: the two Cyclops body banks (0C/0F)
+    // use different original colors but the same intro lighting curve.
+    const auto* cyclopsP=c.Get(2,0);const auto* cyclopsK=c.Get(2,1);
+    assert(cyclopsP&&cyclopsK);
+    const auto* purple=c.Get(2,6);const auto* green=c.Get(2,8);
+    assert(purple&&green);
+    for(const auto shade:CyclopsIntroShades){
+        for(const Slot* native:{cyclopsP,cyclopsK}){
+            for(const Slot* costume:{purple,green}){
+                uint16_t row[16]{};
+                for(unsigned pen=0;pen<15;++pen)
+                    row[pen]=uint16_t(0xa000u|ShadeCyclopsIntro(native->pens[pen],shade));
+                row[15]=0xdead;
+                assert(ApplyCyclopsIntroShade(row,*cyclopsP,*cyclopsK,*costume));
+                for(unsigned pen=0;pen<15;++pen)
+                    assert(row[pen]==(0xa000u|ShadeCyclopsIntro(costume->pens[pen],shade)));
+                assert(row[15]==0xdead);
+            }
+        }
+    }
+    uint16_t actualP[16]={0x03a,0x00a,0x008,0x005,0x002,0xaa0,0xa90,0xa70,
+                         0x740,0x620,0xa97,0x975,0x763,0xa00,0x000,0x080};
+    uint16_t actualK[16]={0xa00,0x600,0x100,0x000,0x000,0xaa7,0xaa7,0xa91,
+                         0x750,0x510,0xaa7,0xa84,0x852,0xa00,0x000,0x908};
+    assert(ApplyCyclopsIntroShade(actualP,*cyclopsP,*cyclopsK,*purple));
+    assert(ApplyCyclopsIntroShade(actualK,*cyclopsP,*cyclopsK,*green));
+    for(unsigned pen=0;pen<15;++pen){
+        assert(actualP[pen]==ShadeCyclopsIntro(purple->pens[pen],{4,12}));
+        assert(actualK[pen]==ShadeCyclopsIntro(green->pens[pen],{4,12}));
+    }
+    uint16_t unrelated[16]{};
+    assert(!ApplyCyclopsIntroShade(unrelated,*cyclopsP,*cyclopsK,*purple));
     for(unsigned id=0;id<38;id+=2){
         assert(c.Get(id,0)&&c.Get(id,1));
         assert(c.Selected(0,id)==0&&c.Selected(1,id)==0);
