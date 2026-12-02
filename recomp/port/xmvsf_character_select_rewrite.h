@@ -274,10 +274,11 @@ inline constexpr bool MatchupWithoutChooser(unsigned phase1,unsigned phase2,unsi
 }
 // Arcade challenger replay 5869..6087: the returning player's
 // chooser is cleared, but the joined bit and native team are retained.
-// A fresh Training dummy waiting to open (fight != 12h) is NOT retained.
+// Challenger replay 1346..1716 retains fight=08h instead of 12h.
+// A fresh Training dummy (intro status) is not a retained Arcade team.
 inline constexpr bool RetainedTeam(unsigned joined,unsigned side,unsigned phase,
     unsigned otherPhase,unsigned fight){
-    return (joined&3u)==3u&&side<2u&&phase==0u&&otherPhase>=1u&&otherPhase<=7u&&fight==0x12u;
+    return (joined&3u)==3u&&side<2u&&phase==0u&&otherPhase>=1u&&otherPhase<=7u&&(fight==8u||fight==0x12u);
 }
 inline constexpr bool SelectionPicksPending(unsigned joined,unsigned count1,unsigned count2,
     unsigned phase1,unsigned phase2,unsigned transition,unsigned fight){
@@ -300,6 +301,10 @@ inline constexpr bool TwoTeamAnnouncement(unsigned joined,bool picksPending,
 // Coverage of the grid only. The portrait and native fighter layers stay solid.
 inline constexpr unsigned GridDissolveCoverage(bool hadGrid,unsigned elapsed){
     return !hadGrid||elapsed>=24u?0u:64u-(elapsed+1u)*64u/24u;
+}
+// Independent screen-space ordered reveal, one 24-frame clock per team.
+inline constexpr unsigned FighterRevealCoverage(unsigned elapsed){
+    return elapsed>=24u?64u:(elapsed+1u)*64u/24u;
 }
 inline constexpr bool SelectionAnnouncement(bool picksPending,unsigned transition){
     return !picksPending&&transition>=1u&&transition<=3u;
