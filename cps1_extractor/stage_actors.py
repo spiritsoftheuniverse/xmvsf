@@ -97,9 +97,11 @@ def obj_image(p,g,stage,addr,folder,name):
     return dict(image=hex(addr),file=filename,width=width,height=height,origin_x=left,origin_y=top,
                 palette_bank=bank,tiles=tiles,coordinate_table=hex(coords))
 
-def extract_actors(p,g,out):
+def extract_actors(p,g,out,stage_ids=None):
+    stage_ids=range(len(NAMES)) if stage_ids is None else stage_ids
     total=0
-    for stage,name in enumerate(NAMES):
+    for stage in stage_ids:
+        name=NAMES[stage]
         folder=Path(out)/f"{stage:02d}_{name}"
         records=actors(p,stage)
         # Default-deny: no unexamined actor may become static geometry.
@@ -195,6 +197,9 @@ def extract_actors(p,g,out):
                            "round_over":scroll_clip(p,0x1eed0,sub)},
                     transition={"trigger":"controller activation or fight_over","native_flag":"A5+0x0AD1",
                                 "fight_clip_is_event_triggered":True,"active_ticks":112}))
+        if stage==1:
+            from honda_stage import describe_honda
+            describe_honda(p,records,folder)
         (folder/"actors.json").write_text(json.dumps(records,indent=2),encoding="utf-8")
         total+=len(records)
     print(f"{total} native stage actors including expanded elephant children; static geometry and state clips exported.")
