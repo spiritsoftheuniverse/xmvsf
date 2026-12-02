@@ -37,11 +37,30 @@ inline constexpr int RyuParallaxX(int layerX,int nativeX,int rate){
     return layerX-192-(nativeX-296)*rate/100;
 }
 struct StageRect {int x,y,w,h;};
-// Mystic Cavern's five source layers share the full 768x471 canvas.
-// Each A/B pair uses one registration and one emulated-frame fade clock.
-inline constexpr StageRect CaveLayerRect(int cameraX,int cameraY,int rate){
-    return {-(192+(std::clamp(cameraX,0,384)-192)*rate/100),
-            224-471+(256-std::clamp(cameraY,-14,256))*rate/100,768,471};
+// The source composition is 768x471, but its original presentation was
+// much too close in a 384x224 viewport. Keep authored pixels intact on disk;
+// present the scenery at 60%, with the native floor camera unmodified.
+inline constexpr int kCaveArtW=461,kCaveArtH=283;
+inline constexpr StageRect CaveLayerRect(int cameraX,int cameraY,int rateX,int rateY){
+    return {-(kCaveArtW-384)/2-(std::clamp(cameraX,0,384)-192)*rateX/100,
+            224-kCaveArtH+(256-std::clamp(cameraY,-14,256))*rateY/100,
+            kCaveArtW,kCaveArtH};
+}
+inline constexpr int CaveNearest(int position,int display,int source){
+    return display<=1?0:(position*(source-1)+(display-1)/2)/(display-1);
+}
+// Reflect only the outer 84 scaled pixels when extending the ground.
+// The center platform appears once, while the foreground continues to
+// cover the entire native 768-pixel arena at both camera corners.
+inline constexpr int CaveFloorSourceX(int worldX){
+    constexpr int margin=(768-kCaveArtW)/2,band=84;
+    int x=worldX-margin;
+    const auto reflect=[](int distance){
+        const int p=distance%(2*band);return p<=band?p:2*band-p;
+    };
+    if(x<0)x=reflect(-x);
+    else if(x>=kCaveArtW)x=kCaveArtW-1-reflect(x-kCaveArtW+1);
+    return CaveNearest(x,kCaveArtW,768);
 }
 inline constexpr int CaveFade(unsigned elapsed,unsigned period){
     const unsigned t=elapsed%period,half=period/2;
@@ -67,12 +86,17 @@ inline uint32_t CaveBlend(uint32_t dst,uint32_t a,uint32_t b,int fade){
 template<class Image>
 inline void CavePairBlit(std::vector<uint32_t>& target,int width,int height,
                          const Image& a,const Image& b,StageRect rect,int fade){
-    if(!a.Valid()||!b.Valid()||a.width!=rect.w||a.height!=rect.h||
-       b.width!=rect.w||b.height!=rect.h)return;
+    if(!a.Valid()||!b.Valid()||a.width!=b.width||a.height!=b.height||
+       rect.w<=0||rect.h<=0||width<=0||width>384)return;
+    const int x0=std::max(0,rect.x),x1=std::min(width,rect.x+rect.w);
+    if(x0>=x1)return;
+    std::array<int,384> columns{};
+    for(int x=x0;x<x1;++x)
+        columns[size_t(x-x0)]=CaveNearest(x-rect.x,rect.w,a.width);
     for(int y=std::max(0,rect.y);y<std::min(height,rect.y+rect.h);++y){
-        const size_t start=size_t(y-rect.y)*rect.w;
-        for(int x=std::max(0,rect.x);x<std::min(width,rect.x+rect.w);++x){
-            const size_t src=start+size_t(x-rect.x),dest=size_t(y)*width+x;
+        const size_t start=size_t(CaveNearest(y-rect.y,rect.h,a.height))*a.width;
+        for(int x=x0;x<x1;++x){
+            const size_t src=start+size_t(columns[size_t(x-x0)]),dest=size_t(y)*width+x;
             target[dest]=CaveBlend(target[dest],a.pixels[src],b.pixels[src],fade);
         }
     }
