@@ -2,9 +2,17 @@
 
 Dedicated local FBNeo workspace, independent of XMVSF recomp and its stable FBNeo tree.
 
-## Current target: Ken only
+## Current target: Chun-Li only
 
-`OFFLINE.bat` defaults to Ken and automatically generates `04_Ken/assembled_preview.png` (768×288 native atlas crop). `COMPOSE.bat` also defaults to Ken. Other stage directories remain untouched. The existing `--stage` override is retained.
+`OFFLINE.bat` and `COMPOSE.bat` default to Chun_Li. Extraction writes only `05_Chun_Li/`, including a 768×288 orthographic ROM-derived `assembled_preview.png`. Earlier stage folders are untouched. Reference comparison: https://www.spriters-resource.com/arcade/streetfighter2/asset/275150/ .
+
+All eleven native stage spawn records are represented. Selector 15 (hex) has eight scroll-region actors, twelve clips, 62 native frame records; four actors change state after fight-over. Keep background-bearing tile replacements intact. Selector 02 is the cyclist controller: six eight-tick bicycle/body frames at 0x1D98A, eight head choices (seven distinct) via 0x1DC3A. Head is a separate OBJ attached 64 native Y units above the rider and +/-8 X units according to direction; this was confirmed by rendering the native OBJ images, despite the World Warrior C reference calling it a shadow. The controller selects original palette banks 29/30/31 and spawns in either direction. Preserve independent rider bodies, heads, palette variants, and spawn metadata. Selector 33 subselector 5 has two placements with randomized X offsets and common palette bank 11 from 0xADA80; export independently, never static-merge. All 62 patch rectangles and pixels were decoded locally from the supplied HF CPU/graphics data, and the cyclist, head and foreground OBJ images were visually inspected. Full Windows pipeline and live actor timing are not yet tested.
+
+Preview includes the Scroll 1 trash can and street sign above the street as an orthographic authoring reference; exact live priority, camera parallax, moving cyclists and randomized props are not simulated. No generated artwork, scaling, or ceiling strip. Ceiling remains user-authored.
+
+## Previous target: Ken
+
+`OFFLINE.bat --stage Ken` automatically generates `04_Ken/assembled_preview.png` (768×288 native atlas crop). `COMPOSE.bat --stage Ken` selects Ken. Other stage directories remain untouched. The existing `--stage` override is retained.
 
 Arcade comparison: https://www.spriters-resource.com/arcade/streetfighter2/asset/27200/ . Native source: SF2HF World 921209, not the ripped reference sheet. Ken has 14 spawn records: four fixed selector 01 OBJ placements (subselectors 10/11), eight selector 05 crowd/flag regions (16 clips, 68 frames), selector 03 boat effect (eight 24-byte action records, 0x1DDC6–0x1DE6E; native YOff flags 0/1/2/3/4/3/2/1; randomized action ticking), and one unresolved pool-6 breakable prop. The boat's scroll-layer motion and OBJ frames are separate, never merged into static geometry. All native frame rectangles and OBJ descriptors were checked against the supplied program/graphics data. Preserve all scroll-layer pixels; no masking, invented ceiling, or third-party artwork. Preview is resting orthographic registration, not live hardware row-scroll/boat motion. The interactive prop still needs extraction and local end-to-end verification.
 
