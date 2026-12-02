@@ -95,6 +95,13 @@ def extract_editable_scenes(p,g,out,stage_ids=None):
             totals["detached_actors"]+=sum(not a.get("contains_background",False) for a in isolated)
             totals["scroll_frames"]+=sum(a["frame_count"] for a in isolated)
             totals["scroll_clips"]+=sum(len(a["clips"]) for a in isolated)
+        if sid==6:
+            from zangief_stage import export_zangief
+            regions=export_zangief(p,g,folder,maps,entries,original,actors)
+            scene_actors.extend(regions)
+            elephant_ids.update(a["actor"] for a in regions)
+            totals["scroll_frames"]+=sum(a["frame_count"] for a in regions)
+            totals["scroll_clips"]+=sum(len(a["clips"]) for a in regions)
         if sid==5:
             from chun_stage import export_chun
             regions=export_chun(p,g,folder,maps,entries,original,actors)
@@ -122,7 +129,7 @@ def extract_editable_scenes(p,g,out,stage_ids=None):
             if i in elephant_ids: continue
             # Static OBJ geometry is kept in-place and as an individual PNG.
             if actor.get("classification")=="static_verified" and "static" in clips:
-                if actor["pool"]!=8 or not (actor["selector"]==0x19 or (actor["selector"]==0x33 and actor["subselector"]<5) or (sid==2 and actor["selector"]==1 and 6<=actor["subselector"]<=9) or (sid==4 and actor["selector"]==1 and 10<=actor["subselector"]<=11)) or not actor.get("static_evidence"):
+                if actor["pool"]!=8 or not (actor["selector"]==0x19 or (actor["selector"]==0x33 and actor["subselector"]<5) or (sid==2 and actor["selector"]==1 and 6<=actor["subselector"]<=9) or (sid==4 and actor["selector"]==1 and 10<=actor["subselector"]<=11) or (sid==6 and actor["selector"]==1 and actor["subselector"]==5)) or not actor.get("static_evidence"):
                     raise ValueError("Static merge attempted without native proof")
                 data=clips["static"]
                 w,h,pixels=png_pixels(folder/data["file"])
