@@ -95,6 +95,13 @@ def extract_editable_scenes(p,g,out,stage_ids=None):
             totals["detached_actors"]+=sum(not a.get("contains_background",False) for a in isolated)
             totals["scroll_frames"]+=sum(a["frame_count"] for a in isolated)
             totals["scroll_clips"]+=sum(len(a["clips"]) for a in isolated)
+        if sid==10:
+            from balrog_stage import export_balrog
+            regions=export_balrog(p,g,folder,maps,entries,original,actors)
+            scene_actors.extend(regions)
+            elephant_ids.update(a["actor"] for a in regions)
+            totals["scroll_frames"]+=sum(a["frame_count"] for a in regions)
+            totals["scroll_clips"]+=sum(len(a["clips"]) for a in regions)
         if sid==8:
             from bison_stage import export_bison
             regions=export_bison(p,g,folder,maps,entries,original,actors)

@@ -1,15 +1,22 @@
 # CPS-1 extractor — SF2 Hyper Fighting
 
-## Current target: Sagat (first pass)
+## Current target: Balrog
 
-Run `OFFLINE.bat --stage Sagat` (also the default) against local SF2HF World 921209. Only stage 09 is regenerated. Three original atlases, editable scenery, native actor registry and `assembled_preview.png` are exported under `exports/sf2hf/stages/09_Sagat/`. Preview uses the ROM display-order word (including OBJ plane position) and the same world crop as prior stages; it is not live row-scroll emulation. Two native actor records are expected. `sagat_actor_audit.json` records actual HF handler bytes and unverified LEA leads for animation/OBJ tracing. Do not substitute World Warrior script addresses, invent scenery, or mark the actor extraction complete. Share the small audit JSON for the next pass; no ROM archive or graphics binary needed. Ceiling strip remains user-authored. Bison and earlier stage exports are untouched.
+Run `OFFLINE.bat --stage Balrog` (also the default) against local SF2HF World 921209. Only stage 10 is regenerated. Native maps, editable scenery, actor registry and `assembled_preview.png` are written to `exports/sf2hf/stages/10_Balrog/`. Preview follows native display order and the same full-width atlas crop as prior stages; no scaling or invented ceiling.
+
+The native spawn table has 25 records. Existing verified selector 06 fight and round-over chains use 0x1E0CC/0x1E12A. Export their context-bearing RGBA replacement patches with per-state anchors, original tile writes and ticks. Subselectors 1 and 5 change position at fight-over; subselector 4 can spawn ten selector 10 bird actors. Bird animation/trajectory, unresolved OBJ records, and pool-12 behavior are not simulated. See `balrog_actor_audit.json` for measured coverage and unresolved records. If a region crosses the atlas boundary, retain the raw generic export instead of inventing wrapped scenery. The resting preview is an orthographic native-pixel reference, not exact live row-scroll or palette emulation. Earlier stage folders are untouched.
+
+
+## Previous target: Sagat (first pass)
+
+Run `OFFLINE.bat --stage Sagat` against local SF2HF World 921209. Only stage 09 is regenerated. Three original atlases, editable scenery, native actor registry and `assembled_preview.png` are exported under `exports/sf2hf/stages/09_Sagat/`. Preview uses the ROM display-order word (including OBJ plane position) and the same world crop as prior stages; it is not live row-scroll emulation. Two native actor records are expected. `sagat_actor_audit.json` records actual HF handler bytes and unverified LEA leads for animation/OBJ tracing. Do not substitute World Warrior script addresses, invent scenery, or mark the actor extraction complete. Share the small audit JSON for the next pass; no ROM archive or graphics binary needed. Ceiling strip remains user-authored. Bison and earlier stage exports are untouched.
 
 
 Dedicated local FBNeo workspace, independent of XMVSF recomp and its stable FBNeo tree.
 
-## Current target: M. Bison only
+## Previous target: M. Bison
 
-`OFFLINE.bat` and `COMPOSE.bat` default to M_Bison. The default run writes only `08_M_Bison/`, including the 768×288 native-pixel `assembled_preview.png`. Earlier stage directories remain untouched.
+`OFFLINE.bat --stage M_Bison` and `COMPOSE.bat --stage M_Bison` select Bison. The selected run writes only `08_M_Bison/`, including the 768×288 native-pixel `assembled_preview.png`. Earlier stage directories remain untouched.
 
 Eight initial native actor records: six selector 0D Scroll 3 regions with 12 clips and 40 frame records, and two pool-6 selector 03 interactive statue records. The HF handler at 0x20984 selects fight clips from 0x209B8 and ordinary round-over clips from 0x209EC by **subselector**, not step (the World Warrior C rewrite differs). Subselector 3 instead reacts to the statue-specific flag at A5+0x802E+step and uses the table at 0x20B4E. Preserve the mixed background-bearing replacement regions exactly.
 

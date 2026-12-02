@@ -59,10 +59,12 @@ def export_regions(p,g,folder,maps,entries,original,actors,selector=8,expected=9
     for actor in actors:
         if actor["pool"]!=8 or actor["selector"]!=selector: continue
         idx=actor["index"];layer=LAYER[actor["scroll"]];size=SIZE[layer]
-        origin=(actor["x"]//size,((~actor["y"])&511)//size)
         dest=folder/"actors"/f"{idx:03d}";dest.mkdir(parents=True,exist_ok=True)
         clips={}
         for state,clip in actor["clips"].items():
+            pos=actor.get("round_over_position",{}) if state=="round_over" else {}
+            ox=pos.get("x",actor["x"]);oy=pos.get("y",actor["y"])
+            origin=(ox//size,((~oy)&511)//size)
             frames=[]
             for i,f in enumerate(clip["frames"]):
                 w,h=f["width"]*size,f["height"]*size
@@ -76,12 +78,13 @@ def export_regions(p,g,folder,maps,entries,original,actors,selector=8,expected=9
                 name=f"native_{state}_{i:03d}.png";save(dest/name,pix,w,h)
                 frames.append(dict(file=name,rect=[x,y,w,h],ticks=f["ticks"],pc=f["pc"],next=f["next"],flags=f["flags"],tile_writes=writes))
             manifest=dict(state=state,layer=layer,composite="replace_rgba",contains_background=True,
-                          loop_target=clip["loop_target"],frames=frames)
+                          loop_target=clip["loop_target"],native_anchor=[ox,oy],frames=frames)
             name=f"{state}.json";(dest/name).write_text(json.dumps(manifest,indent=2),encoding="utf-8")
             clips[state]=f"actors/{idx:03d}/{name}"
         results.append(dict(actor=idx,classification="stateful",layer=layer,status="native mixed background region",
                             native_x=actor["x"],native_y=actor["y"],scroll_attachment=actor["scroll"],
                             contains_background=True,composite="replace_rgba",clips=clips,transition=actor.get("transition"),
+                            **({"child_spawn":actor["child_spawn"]} if "child_spawn" in actor else {}),
                             frame_count=sum(len(v["frames"]) for v in actor["clips"].values())))
     if len(results)!=expected: raise ValueError(f"Expected {expected} native animation regions")
     return results
