@@ -25,7 +25,8 @@ BACKUPS = STATE / "originals"
 LEVELS = STATE / "levels.json"
 IDENTITY = STATE / "file_identity.json"
 PAGE = Path(__file__).with_name("audio_studio.html")
-EXTENSIONS = {".wav", ".ogg", ".flac", ".mp3", ".opus", ".m4a", ".aif", ".aiff"}
+# WAV is reserved for untouched game source audio; exclude from all studio routes.
+EXTENSIONS = {".ogg", ".flac", ".mp3", ".opus", ".m4a", ".aif", ".aiff"}
 SAVE_LOCK = threading.Lock()
 TOKEN = secrets.token_urlsafe(30)
 
@@ -203,10 +204,6 @@ def probe(path: Path) -> dict:
 
 def codec_args(path: Path, original_codec: str) -> list[str]:
     ext = path.suffix.lower()
-    if ext == ".wav":
-        options = {"pcm_u8", "pcm_s16le", "pcm_s24le", "pcm_s32le",
-                   "pcm_f32le", "pcm_f64le"}
-        return ["-c:a", original_codec if original_codec in options else "pcm_s24le"]
     if ext in (".aif", ".aiff"):
         options = {"pcm_s16be", "pcm_s24be", "pcm_s32be"}
         return ["-c:a", original_codec if original_codec in options else "pcm_s24be"]
