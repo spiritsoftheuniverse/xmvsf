@@ -72,7 +72,7 @@ def main():
     ap.add_argument("--rom", type=Path, default=Path(r"F:\xmvsf-recomp\rom\sf2hf.zip"))
     ap.add_argument("--out", type=Path, default=Path(__file__).resolve().parent/"exports"/"sf2hf")
     from stage_extract import NAMES
-    ap.add_argument('--stage', choices=(*NAMES,'all'), default='Ken', help='Extract only this stage; default Ken')
+    ap.add_argument('--stage', choices=(*NAMES,'all'), default='Chun_Li', help='Extract only this stage; default Chun_Li')
     args = ap.parse_args()
     stage_ids=tuple(range(len(NAMES))) if args.stage=='all' else (NAMES.index(args.stage),)
     with zipfile.ZipFile(args.rom) as z:
@@ -105,7 +105,7 @@ def main():
     report['scroll_atlases_exported'] = 3*len(stage_ids)
     from scene_export import extract_editable_scenes
     coverage = extract_editable_scenes(program, graphics, args.out / 'stages', stage_ids)
-    for sid in (2,4):
+    for sid in (2,4,5):
         if sid in stage_ids:
             from compose_reference import compose
             compose(args.out/'stages'/f'{sid:02d}_{NAMES[sid]}')
