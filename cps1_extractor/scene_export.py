@@ -90,7 +90,7 @@ def extract_editable_scenes(p,g,out):
             isolated,isolated_scenery,pixel_coverage=extract_elephants(folder,actors,maps,entries,original,g)
             scene_actors.extend(isolated)
             elephant_ids={a["actor"] for a in isolated}
-            totals["detached_actors"]+=len(isolated)
+            totals["detached_actors"]+=sum(not a.get("contains_background",False) for a in isolated)
             totals["scroll_frames"]+=sum(a["frame_count"] for a in isolated)
             totals["scroll_clips"]+=sum(len(a["clips"]) for a in isolated)
         for actor in actors:
@@ -180,10 +180,11 @@ def extract_editable_scenes(p,g,out):
                     totals["scroll_frames"]+=1
                 manifest["rendering"]="raw tile patches; may include static scenery"
                 write_json(dest/f"raw_{state}.json",manifest)
-        unresolved=[a["actor"] for a in scene_actors if a.get("status")!="full pose isolated by pixel ownership" and a.get("classification")!="controller"]
+        unresolved=[a["actor"] for a in scene_actors if a.get("status") not in ("full pose isolated by pixel ownership","native mixed background region") and a.get("classification")!="controller"]
         totals["unresolved_actors"]+=len(unresolved)
         totals["per_stage"].append(dict(stage_id=sid,name=stage["name"],actor_records=len(actors),
             static_verified=len(static),detached=sum(a.get("status")=="full pose isolated by pixel ownership" for a in scene_actors),
+            native_background_regions=sum(a.get("contains_background",False) for a in scene_actors),
             unresolved=unresolved))
         layers=[]
         for layer in (1,2,3):
@@ -192,7 +193,7 @@ def extract_editable_scenes(p,g,out):
             save(folder/filename,pix,W,H)
             layers.append(dict(layer=layer,file=filename,original=f"scroll{layer}.png",
                                removed_tiles=0,pixel_ownership=pixel_coverage.get(layer),
-                               separation_status="pixel-audited" if layer in isolated_scenery else "original preserved; mixed actor patches unresolved"))
+                               separation_status=pixel_coverage[layer]["mode"] if layer in pixel_coverage else "original preserved; mixed actor patches unresolved"))
         save(folder/"static_objects.png",obj,W,H)
         minx,maxx,miny,maxy=struct.unpack_from(">4H",p,0xa5846+sid*8)
         ground=struct.unpack_from(">H",p,0xa58c6+sid*2)[0]
@@ -213,6 +214,6 @@ def extract_editable_scenes(p,g,out):
             unresolved_actor_ids=unresolved,
             completeness="Partial: unresolved actors may still be embedded in source scroll layers; hidden scenery, row scroll and priority composition pending")
         write_json(folder/"scene.json",scene)
-        print(f"{stage['name']}: {len(elephant_ids)} pixel-isolated actors, {len(static)} static OBJ assets; {len(unresolved)} unresolved")
+        print(f"{stage['name']}: {len(elephant_ids)} resolved native actors/regions, {len(static)} static OBJ assets; {len(unresolved)} unresolved")
     write_json(out/"scene_report.json",totals)
     return totals
