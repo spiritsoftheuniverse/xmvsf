@@ -904,7 +904,34 @@ static void TransformSelectionPalette(native_video::PaletteUpload& upload){
         }
         return;
     }
-    if(step!=kGameMatch)return;
+    // Results replay latest(5): FF5104 changes 08 -> 0C at frame
+    // 10349, with both team records and their accepted costumes intact.
+    // Do not abandon the palette upload filter at the score/quote boundary.
+    constexpr unsigned kGameResults=0x0cu;
+    if(step!=kGameMatch&&step!=kGameResults)return;
+    const bool results=step==kGameResults;
+    const unsigned result=Ram8(0xff5005u);
+    const unsigned winner=result==1u?0u:result==2u?1u:2u;
+    const bool quotePortraits=results&&Ram16(0xff5108u)>=4u;
+    // The results scene moves the winner's live sprite to bank 0C.
+    // In the captured quote (10448+) banks 12..16 hold the point's
+    // large portrait, 17..1B hold the partner. These are not body banks.
+    if(quotePortraits){
+        if(winner>=2u||!(Ram8(kPlayersIn)&(1u<<winner)))return;
+        for(unsigned position=0;position<2u;++position){
+            const unsigned record=Player(winner)+position*kPartners;
+            const unsigned id=Ram16(record+kCharacter);
+            const unsigned pick=Ram8(record+0x220u)&1u;
+            const int selected=ChoosingMatchPalette(winner,pick,id);
+            if(selected<=0||Catalog::NativeRyuK(id,unsigned(selected)))continue;
+            const auto* base=catalog.Get(id,0);
+            const auto* wanted=catalog.Get(id,unsigned(selected));
+            if(!base||!wanted)continue;
+            const unsigned first=0x12u+position*5u;
+            for(unsigned bank=first;bank<first+5u;++bank)
+                ProjectVersusBank(id,colors+bank*16,*base,*wanted);
+        }
+    }
     // No fight-phase gate: entrances, taunts, tags and victory reuse
     // these banks. The record's palette pointer identifies the owner;
     // inactive records remain eligible for outgoing animations.
@@ -914,10 +941,13 @@ static void TransformSelectionPalette(native_video::PaletteUpload& upload){
         unsigned id=0xffffu,side=0,choice=0;
         bool owner=false,ambiguous=false;
     };
-    for(unsigned bank=0x0c;bank<=0x19;++bank){
+    for(unsigned bank=0x0c;bank<=(quotePortraits?0x0eu:0x19u);++bank){
         const bool auxiliary=bank>=0x18u;
         const unsigned group=auxiliary?0u:(bank-0x0c)/3;
-        const unsigned side=group&1u;
+        // Quote's centered winner uses bank 0C regardless of the side
+        // that won. Keep native owner mapping for the tally/KO scene.
+        const unsigned side=quotePortraits?winner:(group&1u);
+        if(side>=2u)continue;
         const unsigned expected=auxiliary?0u:(bank-0x0c)%3u;
         // The palette bank's live native record must belong to a human.
         // No matching RGB pattern may override that ownership decision.
@@ -930,7 +960,8 @@ static void TransformSelectionPalette(native_video::PaletteUpload& upload){
         if(!auxiliary){
             for(unsigned slot=0;slot<2;++slot){
                 const unsigned record=Player(side)+slot*kPartners;
-                if((Ram32(record+kPalette)&0xffffffu)==kPaletteBuffer+(0x0cu+group*3u)*32u){
+                if(quotePortraits?slot==0u:
+                   (Ram32(record+kPalette)&0xffffffu)==kPaletteBuffer+(0x0cu+group*3u)*32u){
                     preferred=Ram16(record+kCharacter);
                     preferredPick=Ram8(record+0x220u)&1u;
                 }
