@@ -110,4 +110,6 @@ def extract_stages(p,g,out):
         index.append({"name":name,"path":folder.name,"id":stage})
         print(f"Stage {stage:02d}: {name} — 3 native scroll atlases")
     (out/"index.json").write_text(json.dumps(index,indent=2),encoding="utf-8")
-    print("12 stage maps, 36 transparent PNGs. Native block layout retained; camera/OBJ pending.")
+    from stage_actors import extract_actors
+    extract_actors(p,g,out)
+    print("12 stage maps, 36 scroll PNGs, actor registry, Guile jet OBJ images. Camera alignment pending.")
