@@ -298,7 +298,9 @@ public:
                        std::uint16_t firstP1 = 0xFFFFu,
                        std::uint16_t firstP2 = 0xFFFFu,
                        bool controlsP1 = true, bool controlsP2 = true,
-                       bool trainingRoster = false) {
+                       bool trainingRoster = false,
+                       bool announcement = false, bool cpuOpponent = false,
+                       const uint32_t* nativeFighters = nullptr) {
         if (!renderer || !LoadArt() || !background_.Open(renderer) ||
             !portraitVideo_.Open(renderer)) return nullptr;
         const Image *base = background_.Frame(nativeFrames);
@@ -311,14 +313,21 @@ public:
         }
         const int a = xmvsf_select::Find(p1);
         const int b = xmvsf_select::Find(p2);
-        if (showP1 && a >= 0) {
-            const Image &portrait = ColoredPortrait(static_cast<unsigned>(a),xmvsf_select_palette::Current().Selected(0,p1));
+        const unsigned portraitP1=announcement?firstP1:p1;
+        const unsigned portraitP2=announcement?firstP2:p2;
+        const int pa=xmvsf_select::Find(portraitP1),pb=xmvsf_select::Find(portraitP2);
+        if (showP1 && pa >= 0) {
+            const Image &portrait = ColoredPortrait(static_cast<unsigned>(pa),xmvsf_select_palette::Current().Selected(0,portraitP1));
             Blit(canvas_.pixels, 384, 224, portrait, {0,0,160,120}, {6,6,160,120});
         }
-        if (showP2 && b >= 0) {
-            const Image &portrait = ColoredPortrait(static_cast<unsigned>(b),xmvsf_select_palette::Current().Selected(1,p2));
+        if (showP2 && pb >= 0) {
+            const Image &portrait = ColoredPortrait(static_cast<unsigned>(pb),cpuOpponent?0u:xmvsf_select_palette::Current().Selected(1,portraitP2));
             Blit(canvas_.pixels, 384, 224, portrait, {0,0,160,120}, {218,6,160,120});
         }
+        // Native animated fighters sit over the large portrait panels,
+        // but below every authored grid pixel and its frame.
+        if(announcement&&nativeFighters)
+            for(size_t i=0;i<canvas_.pixels.size();++i)Blend(canvas_.pixels[i],nativeFighters[i]);
         DrawGridColors(p1,p2,showP1,showP2,cursorP1,cursorP2,firstP1,firstP2,trainingRoster);
         // This overlay is intentionally ABOVE the character sprites.
         Blit(canvas_.pixels, 384, 224, grid_, {0,0,384,224}, {0,0,384,224});
@@ -330,21 +339,21 @@ public:
         // never the ROM's transient native cursor or pending pick RAM.
         const int fixedP1 = xmvsf_select::Find(firstP1);
         const int fixedP2 = xmvsf_select::Find(firstP2);
-        if (showP1 && fixedP1 >= 0 && (cursorP1 || fixedP1 != a))
+        if (!announcement && showP1 && fixedP1 >= 0 && (cursorP1 || fixedP1 != a))
             Cursor(p1Cursor_, 9, fixedP1);
-        if (showP2 && fixedP2 >= 0 && (cursorP2 || fixedP2 != b))
+        if (!announcement && showP2 && fixedP2 >= 0 && (cursorP2 || fixedP2 != b))
             Cursor(p2Cursor_, 8, fixedP2);
-        if (showP1 && a >= 0 && (!cursorP1 || ink))
+        if (!announcement && showP1 && a >= 0 && (!cursorP1 || ink))
             Cursor(p1Cursor_, 9, a);
-        if (showP2 && b >= 0 && (!cursorP2 || ink))
+        if (!announcement && showP2 && b >= 0 && (!cursorP2 || ink))
             Cursor(p2Cursor_, 8, b);
-        if (showP1 && a >= 0)
+        if (showP1 && pa >= 0)
             font.Text(canvas_.pixels, 384, 224,
-                      xmvsf_select::kSlots[static_cast<size_t>(a)].name,
+                      xmvsf_select::kSlots[static_cast<size_t>(pa)].name,
                       86, 115, 0.78f, 255, 1);
-        if (showP2 && b >= 0)
+        if (showP2 && pb >= 0)
             font.Text(canvas_.pixels, 384, 224,
-                      xmvsf_select::kSlots[static_cast<size_t>(b)].name,
+                      xmvsf_select::kSlots[static_cast<size_t>(pb)].name,
                       298, 115, 0.78f, 255, 1);
         if (stageVisible && stageIndex >= 0 &&
             stageIndex < static_cast<int>(stageThumbs_.size()) &&
