@@ -302,7 +302,8 @@ public:
                        bool announcement = false, bool cpuOpponent = false,
                        const uint32_t* nativeFighters = nullptr,
                        unsigned gridCoverage = 64u,
-                       bool retainedP1 = false,bool retainedP2 = false) {
+                       bool retainedP1 = false,bool retainedP2 = false,
+                       int pointPaletteP1 = -1,int pointPaletteP2 = -1) {
         if (!renderer || !LoadArt() || !background_.Open(renderer) ||
             !portraitVideo_.Open(renderer)) return nullptr;
         const Image *base = background_.Frame(nativeFrames);
@@ -318,12 +319,19 @@ public:
         const unsigned portraitP1=announcement?firstP1:p1;
         const unsigned portraitP2=announcement?firstP2:p2;
         const int pa=xmvsf_select::Find(portraitP1),pb=xmvsf_select::Find(portraitP2);
+        // The point portrait and the animated sprites use the same
+        // accepted costume. Only an editable hover reads saved preferences.
+        const auto& catalog=xmvsf_select_palette::Current();
+        const unsigned paletteP1=(announcement||retainedP1)?
+            unsigned(std::max(0,pointPaletteP1)):catalog.Selected(0,portraitP1);
+        const unsigned paletteP2=(announcement||retainedP2||cpuOpponent)?
+            unsigned(std::max(0,pointPaletteP2)):catalog.Selected(1,portraitP2);
         if (showP1 && pa >= 0) {
-            const Image &portrait = ColoredPortrait(static_cast<unsigned>(pa),xmvsf_select_palette::Current().Selected(0,portraitP1));
+            const Image &portrait = ColoredPortrait(static_cast<unsigned>(pa),paletteP1);
             Blit(canvas_.pixels, 384, 224, portrait, {0,0,160,120}, {6,6,160,120});
         }
         if (showP2 && pb >= 0) {
-            const Image &portrait = ColoredPortrait(static_cast<unsigned>(pb),cpuOpponent?0u:xmvsf_select_palette::Current().Selected(1,portraitP2));
+            const Image &portrait = ColoredPortrait(static_cast<unsigned>(pb),paletteP2);
             Blit(canvas_.pixels, 384, 224, portrait, {0,0,160,120}, {218,6,160,120});
         }
         // Native animated fighters sit over the large portrait panels,
