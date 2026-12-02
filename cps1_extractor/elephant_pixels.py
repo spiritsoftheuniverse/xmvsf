@@ -21,10 +21,10 @@ def belongs(layer,side,x,y,rgba,extended=False):
     # Mirror about x=639.5; do not select the gray wall to the left
     # of the rear animal. The extended bounds include trumpet poses.
     xx=x if side==0 else 1279-x
-    if not 336<=y<432: return False
-    allowed=(384<=xx<512 or (416<=y and 368<=xx<384) or
+    if not (320 if extended else 336)<=y<432: return False
+    allowed=((y>=336 and 384<=xx<512) or (416<=y and 368<=xx<384) or
              (368<=y<400 and 512<=xx<528))
-    if extended: allowed=allowed or (336<=y<416 and 512<=xx<560)
+    if extended: allowed=allowed or (320<=y<416 and 512<=xx<560)
     rgb=(rgba[0]//17)*256+(rgba[1]//17)*16+rgba[2]//17
     return allowed and rgb in REAR_COLORS
 
@@ -37,6 +37,24 @@ def split_image(pixels,layer,side,extended=False):
             q=pixels[pos:pos+4]
             if belongs(layer,side,x,y,q,extended):
                 mask[k]=1; out[pos:pos+4]=q
+    if layer==2:
+        # Remove isolated matching-color specks (e.g. pillar glints).
+        # The elephant's gold/skin pixels form one eight-connected body.
+        remaining={i for i,v in enumerate(mask) if v}
+        largest=set()
+        while remaining:
+            seed=remaining.pop(); group={seed}; stack=[seed]
+            while stack:
+                q=stack.pop(); x=q%W; y=q//W
+                for dy in (-1,0,1):
+                    for dx in (-1,0,1):
+                        if not (0<=x+dx<W and 0<=y+dy<H): continue
+                        n=q+dy*W+dx
+                        if n in remaining:
+                            remaining.remove(n); group.add(n); stack.append(n)
+            if len(group)>len(largest): largest=group
+        for i,v in enumerate(mask):
+            if v and i not in largest: mask[i]=0; out[i*4:i*4+4]=bytes(4)
     return out,mask
 
 def crop_pixels(pix,box):
@@ -91,6 +109,7 @@ def extract_elephants(folder,actors,maps,entries,original,g):
                  ((1,2) if layer==2 else (3,4))]
         if len(records)!=2: raise ValueError("Missing native elephant children")
         base=original[layer]; union=bytearray(W*H)
+        revealed={}; conflicts=set()
         for side,actor in enumerate(records):
             idx=actor["index"]; size=SIZE[layer]
             dst=folder/"actors"/f"{idx:03d}"; dst.mkdir(parents=True,exist_ok=True)
@@ -111,6 +130,15 @@ def extract_elephants(folder,actors,maps,entries,original,g):
                         stamp(pose,W,H,tile_rgba(g,layer,t,a,maps[layer]["palette_words"]),
                               size,size,px,py)
                     rgba,m=split_image(pose,layer,side,True)
+                    if layer==2:
+                        # Other genuine native poses reveal some background
+                        # pixels occluded in the resting pose.
+                        for i,v in enumerate(mask):
+                            if not v or m[i]: continue
+                            q=bytes(pose[i*4:i*4+4])
+                            if not q[3]: continue
+                            if i in revealed and revealed[i]!=q: conflicts.add(i)
+                            else: revealed[i]=q
                     b=bounds(m); name=f"{state}_{f:03d}.png"
                     save(dst/name,crop_pixels(rgba,b),b[2],b[3])
                     frames.append(dict(file=name,x=b[0],y=b[1],width=b[2],height=b[3],
@@ -128,6 +156,10 @@ def extract_elephants(folder,actors,maps,entries,original,g):
                 clips=sequences,transition=actor.get("transition"),frame_count=count))
         bg=clear_owned(base,union)
         unknown=restore_matching_donors(base,bg,union) if layer==2 else bytearray(W*H)
+        donor_count=sum(union)-sum(unknown) if layer==2 else 0
+        for i,q in revealed.items():
+            if i not in conflicts:
+                bg[i*4:i*4+4]=q; unknown[i]=0
         # This mask marks genuinely obscured pixels, not lost visible scenery.
         rgba=bytearray(W*H*4)
         for i,v in enumerate(unknown):
@@ -135,7 +167,8 @@ def extract_elephants(folder,actors,maps,entries,original,g):
         save(folder/f"occluded_scroll{layer}.png",rgba,W,H)
         scenery[layer]=bg
         covered[layer]=dict(actor_pixels=sum(union),unresolved_occluded_pixels=sum(unknown),
-                            restored_donor_pixels=sum(union)-sum(unknown) if layer==2 else 0)
+                            restored_donor_pixels=donor_count,
+                            native_pose_revealed_pixels=len(revealed)-len(conflicts))
         # Pixel-level recomposition: actor silhouettes over cleared source
         # exactly recover the initial image; donor fills may be hidden.
         for i,v in enumerate(union):
