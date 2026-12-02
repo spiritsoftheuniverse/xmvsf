@@ -56,16 +56,25 @@ def scroll_clip(p,table,sub):
 
 def obj_image(p,g,stage,addr,folder,name):
     count,attr,dim,ox,oy=struct.unpack_from(">5H",p,addr)
-    # Verified Guile jet descriptors: plain tile lists, no block/flip flags.
-    if not (0<count<=256 and 16<=attr<=31 and dim<128 and ox==0 and oy==0):
+    # Verified stationary OBJ descriptors: plain tile lists or CPS1 blocks.
+    bank=attr&31
+    if not (0<count<=256 and 16<=bank<=31 and not (attr&0xe0) and dim<128 and ox==0 and oy==0):
         raise ValueError("Unsupported OBJ descriptor")
     coords=lookup(p,COORD_TABLE,dim)
     tiles=[]
-    for i in range(256):
-        if len(tiles)==count: break
-        t=w(p,addr+10+2*i)
-        x,y=struct.unpack_from(">hh",p,coords+4*i)
-        if t: tiles.append((t,x,y))
+    if attr&0xff00:
+        nx=((attr>>8)&15)+1; ny=((attr>>12)&15)+1
+        t=w(p,addr+10)
+        x,y=struct.unpack_from(">hh",p,coords)
+        if nx*ny!=count: raise ValueError("Unexpected native OBJ block count")
+        tiles=[((t&~15)+((t+xx)&15)+16*yy,x+16*xx,y+16*yy)
+               for yy in range(ny) for xx in range(nx)]
+    else:
+        for i in range(256):
+            if len(tiles)==count: break
+            t=w(p,addr+10+2*i)
+            x,y=struct.unpack_from(">hh",p,coords+4*i)
+            if t: tiles.append((t,x,y))
     if len(tiles)!=count: raise ValueError("Incomplete OBJ image")
     left=min(x for _,x,y in tiles);top=min(y for _,x,y in tiles)
     width=max(x for _,x,y in tiles)+16-left;height=max(y for _,x,y in tiles)+16-top
@@ -80,19 +89,30 @@ def obj_image(p,g,stage,addr,folder,name):
                 k=ty*16+(tx^7)
                 pen=(g[base+k//2]>>((k%2)*4))&15
                 if not pen: continue
-                rgb=palette[(attr-16)*16+(pen^15)]
+                rgb=palette[(bank-16)*16+(pen^15)]
                 dst=((y-top+ty)*width+x-left+tx)*4
                 pixels[dst:dst+4]=bytes((((rgb>>8)&15)*17,((rgb>>4)&15)*17,(rgb&15)*17,255))
     filename=name+".png"
     (folder/filename).write_bytes(encode_png(pixels,width,height))
     return dict(image=hex(addr),file=filename,width=width,height=height,origin_x=left,origin_y=top,
-                palette_bank=attr,tiles=tiles,coordinate_table=hex(coords))
+                palette_bank=bank,tiles=tiles,coordinate_table=hex(coords))
 
 def extract_actors(p,g,out):
     total=0
     for stage,name in enumerate(NAMES):
         folder=Path(out)/f"{stage:02d}_{name}"
         records=actors(p,stage)
+        # Default-deny: no unexamined actor may become static geometry.
+        for actor in records:
+            actor["classification"]="unresolved"
+            if actor["pool"]==6:
+                actor["classification"]="interactive"
+                actor["status"]="interactive/destructible prop; never merge"
+            elif actor["pool"]==12:
+                actor["classification"]="stateful"
+                actor["status"]="stage controller/actor; never merge"
+            elif actor["pool"]==8 and actor["selector"] in (1,2,3,4,5,6,7,8,9,10,11,12,13,17,21):
+                actor["classification"]="stateful"
         for actor in records:
             if actor["pool"]!=8: continue
             sub=actor["subselector"];sel=actor["selector"]
@@ -105,7 +125,22 @@ def extract_actors(p,g,out):
                 if image not in (0x2430c,0x24320): raise ValueError("Guile jet image mismatch")
                 actor["clips"]["static"]=dict(script=hex(script),ticks=delay,flags=flags,
                     **obj_image(p,g,stage,image,folder,["jet_cockpit","jet_tail"][sub]))
+                actor["classification"]="static_verified"
+                actor["static_evidence"]="HF selector 19 initializes fixed image then draws without ticking or position changes"
                 actor["status"]="native stationary OBJ image extracted"
+            elif sel==0x33 and sub<5:
+                script=lookup(p,0x4f1a0,sub)
+                delay,flags,image=struct.unpack_from(">HHI",p,script)
+                if delay!=0xffff or flags!=0x8000 or actor["step"]!=0:
+                    raise ValueError("Stationary prop signature mismatch")
+                actor["clips"]["static"]=dict(script=hex(script),ticks=delay,flags=flags,
+                    **obj_image(p,g,stage,image,folder,f"static_prop_{actor['index']:03d}"))
+                actor["classification"]="static_verified"
+                actor["static_evidence"]="HF selector 33 fixed-position variant, no animation tick; native stationary image"
+                actor["status"]="native stationary OBJ image extracted"
+            elif sel==0x33:
+                actor["classification"]="stateful"
+                actor["status"]="randomized native position; preserve as independent actor"
             elif stage==10 and sel==6:
                 actor["clips"]["fight"]=scroll_clip(p,0x1e0cc,sub)
                 actor["clips"]["round_over"]=scroll_clip(p,0x1e12a,sub)
@@ -140,6 +175,26 @@ def extract_actors(p,g,out):
                     actor["clips"]["round_over"]=scroll_clip(p,0x209ec,actor["step"])
                     actor["transition"]={"trigger":"fight_over","native_flag":"A5+0x0AD1"}
                     actor["status"]="native scroll animation chains decoded"
+        if stage==7:
+            controller=next(a for a in records if a["pool"]==8 and a["selector"]==7 and a["subselector"]==0)
+            controller["classification"]="controller"
+            controller["status"]="native elephant controller; four child actors expanded"
+            controller["child_trigger"]={"fight":"random inactive elephant after delay",
+                "delay_ticks":[60,120,180,60,120,60,180,120],"active_ticks":112,
+                "round_over":"wait until active trumpets finish, then start all four round-over clips"}
+            for sub in range(4):
+                scroll=p[0x1ed62+sub]
+                x,y=struct.unpack_from(">2H",p,0x1ed66+sub*4)
+                # Native child initialization: scroll/x/y from the table,
+                # subselector 1..4. Animation is triggered, not continuous.
+                records.append(dict(index=len(records),record=hex(0x1ed66+sub*4),
+                    pool=8,selector=7,subselector=sub+1,step=0,scroll=scroll,user=0,
+                    depth=0,x=x,y=y,handler="0x1ec1a",classification="stateful",
+                    parent=controller["index"],status="native elephant resting pose and triggered animation",
+                    clips={"fight":scroll_clip(p,0x1ee18,sub),
+                           "round_over":scroll_clip(p,0x1eed0,sub)},
+                    transition={"trigger":"controller activation or fight_over","native_flag":"A5+0x0AD1",
+                                "fight_clip_is_event_triggered":True,"active_ticks":112}))
         (folder/"actors.json").write_text(json.dumps(records,indent=2),encoding="utf-8")
         total+=len(records)
-    print(f"{total} native stage actor records; Guile jet images and seven selectors of native scroll animation chains exported.")
+    print(f"{total} native stage actors including expanded elephant children; static geometry and state clips exported.")
