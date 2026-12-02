@@ -750,7 +750,7 @@ int RunWindowed(Port &port) {
                     const bool wasRecording=replay.Active();
                     const std::string root=f6Folder&&*f6Folder?f6Folder:"../screenshots/";
                     if(wasRecording){replay.Stop("F9 stop");f10.Stop("F9 stop");}
-                    else if(replay.Start(root))f10.Start(*port.machine,root);
+                    else if(replay.Start(root,nativeSelectDiagnostic))f10.Start(*port.machine,root,nativeSelectDiagnostic);
                     std::fprintf(stderr,"XMVSF F9 KEY frame=%llu mod=%04X recording=%u\n",static_cast<unsigned long long>(port.machine->frame),unsigned(ev.key.mod),unsigned(replay.Active()));
                     f10PreviousActive=replay.Active();
                     if (wasRecording) {
@@ -1645,7 +1645,7 @@ int RunWindowed(Port &port) {
             autoSelectStarted=true;
             if(!xmvsf_replay::Current().Active()){
                 const std::string root=f6Folder&&*f6Folder?f6Folder:"../screenshots/";
-                if(xmvsf_replay::Current().Start(root))xmvsf_f10::Capture::Get().Start(*port.machine,root);
+                if(xmvsf_replay::Current().Start(root,nativeSelectDiagnostic))xmvsf_f10::Capture::Get().Start(*port.machine,root,nativeSelectDiagnostic);
                 replayKeyEvidence("AUTO SELECT START");
             }
         }
@@ -1653,7 +1653,7 @@ int RunWindowed(Port &port) {
         const uint64_t stageTickBegin=stageTiming?SDL_GetTicksNS():0;
         const bool ran = port.Tick();
         const uint64_t stageTickEnd=stageTiming?SDL_GetTicksNS():0;
-        if(autoSelectStarted&&xmvsf_replay::Current().Active()&&port.machine->ram[0x5000]==8){
+        if(!nativeSelectDiagnostic&&autoSelectStarted&&xmvsf_replay::Current().Active()&&port.machine->ram[0x5000]==8){
             if(++autoCombatFrames>=120){
                 xmvsf_replay::Current().Stop("auto selection completed");
                 xmvsf_f10::Capture::Get().Stop("auto selection completed");
