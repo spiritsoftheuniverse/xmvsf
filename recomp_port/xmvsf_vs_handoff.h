@@ -138,6 +138,15 @@ inline void NoteCombatHudInk(unsigned phase, unsigned frame) {
     CombatHud().NativeInk(phase, frame);
 }
 
+// The native game step can become 08 while FF5000 still holds the
+// previous match's 12h result/transition state. That is a new matchup,
+// not a live round. Captured 15666 -> 15667 -> 15669 (12h -> 00h).
+inline constexpr bool AuthoredHudPhase(unsigned phase){
+    return phase>=6u&&phase<0x12u;
+}
+inline constexpr bool VersusCuePhase(unsigned fight){
+    return fight<8u||fight==0x12u;
+}
 struct State {
     XM20VsEarly::Gate gate{};
     unsigned previousStep = ~0u;
@@ -161,9 +170,13 @@ struct State {
         const auto event = gate.observe(step, p1, p2);
         // Exactly FBNeo Stage87.399: do not fire on the last select
         // button, nor when combat has already started.
-        if (fight < 8u && (event == XM20VsEarly::VS_SCREEN_EDGE ||
+        if (VersusCuePhase(fight) && (event == XM20VsEarly::VS_SCREEN_EDGE ||
                             event == XM20VsEarly::MATCH_SETUP_EDGE)) {
             CombatHud().Reset();
+            // Every matchup gets a fresh concealment/PCM clock even if
+            // a prior result phase left the previous timeline primed.
+            hud.primed=false;
+            hud.armed=false;
             hud.prepareForSong(frame);
             ++sequence;
         }
