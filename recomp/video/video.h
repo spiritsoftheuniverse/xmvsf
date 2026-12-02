@@ -72,7 +72,8 @@ public:
     // centers indexed by side and native team pick, in ABGR overlay pixels.
     void PaintRecoverySparkles(uint32_t *dst, const int (&centers)[2][2][2]) const;
     // Transparent overlay from the live, latched native selection OAM.
-    void PaintSelectionFighters(uint32_t *dst) const;
+    void PaintSelectionFighters(uint32_t *dst,
+        const std::array<std::array<uint16_t,16>,4>& chosenPens,unsigned customBanks) const;
     // 87.489 F9: the actual source records for ON-SCREEN labels.
     // Kind 0 = latched OAM object, 1-3 = CPS scroll map sources.
     // These are source candidates, not claims about occluded pixel ink.
