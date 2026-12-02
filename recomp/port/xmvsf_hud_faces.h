@@ -60,10 +60,10 @@ public:
         if((id&1u)||id>36u||!faces_[id/2].valid)return nullptr;
         return &faces_[id/2];
     }
-    uint32_t Pixel(const Face& face,unsigned side,unsigned id,unsigned nativeBank,unsigned pen)const{
+    uint32_t Pixel(const Face& face,unsigned id,unsigned nativeBank,int matchSlot,unsigned pen)const{
         if(pen==15u)return 0;
         const auto& catalog=xmvsf_select_palette::Current();
-        const auto* chosen=catalog.Get(id,catalog.Selected(side,id));
+        const auto* chosen=matchSlot>=0?catalog.Get(id,unsigned(matchSlot)):nullptr;
         const unsigned mapped=PortraitPenMap[id/2][pen];
         const unsigned rgb=chosen?chosen->pens[mapped]:face.original[nativeBank&1u][mapped];
         return 0xff000000u|((rgb&15u)*17u<<16)|(((rgb>>4)&15u)*17u<<8)|(((rgb>>8)&15u)*17u);
