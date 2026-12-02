@@ -68,10 +68,58 @@ int main(){
     W(m,p+0x10,300);L(m,p+0x1c,0x80000);
     mechanics.after(m,d,rom.size(),11,true);
     assert(ramL(m,p+0x34)==0xea96a+offset&&ramW(m,p+0x3e)==1);
+    // Dash-jump roots are independently resolved: deliberately use a
+    // different relocation from the verified special-move anchors.
+    constexpr unsigned jumpSection=0xe3000, forwardRoot=0xe8342+0x40,
+        backRoot=0xe83d6+0x40;
+    W(d,table+2,jumpSection-table);
+    W(d,jumpSection+2,forwardRoot-jumpSection);
+    W(d,jumpSection+4,backRoot-jumpSection);
+    W(d,forwardRoot+6,0x4fae);W(d,forwardRoot+16+6,0x4fb0);
+    W(d,backRoot+6,0x4fae);
+    W(d,0xeaa3e+offset+6,0x59fa);W(d,0xeab12+offset+6,0x59fa);
+    unsigned frame=20;
+    auto run=[&](unsigned actor,unsigned action,unsigned mode,unsigned step,
+                 unsigned y,unsigned script,unsigned anim,int64_t vx,int64_t vy,unsigned d6){
+        W(m,actor+0x60,action);W(m,actor+0xa0,mode);W(m,actor+8,step);
+        W(m,actor+0x10,y);L(m,actor+0x34,script);W(m,actor+0x42,anim);
+        L(m,actor+0x14,uint32_t(vx));L(m,actor+0x1c,uint32_t(vy));m[actor+0xd6]=uint8_t(d6);
+        mechanics.after(m,d,rom.size(),frame++,true);
+    };
+    for(unsigned actor:{p,q})for(int sign:{-1,1})for(unsigned strength:{0x24u,0x26u,0x28u}){
+        mechanics.reset();
+        W(m,p+0x52,actor==p?0x1e:0x12);W(m,q+0x52,actor==q?0x1e:0x12);
+        const unsigned shot=strength==0x24?0xea8aa:strength==0x26?0xea97e:0xeaa52;
+        // Exact mode observed after native movement and script advance.
+        const int64_t vx=sign*0x000bf000LL,vy=-0x00093400LL;
+        run(actor,0x0202,0x0414,2,290,forwardRoot+16,0x4fb0,vx,vy,0);
+        run(actor,0x2c00+strength,0x2a06,2,280,shot+offset,0x59fa,0x7800,-65536,8);
+        assert(XM87386AirArc::signedFixed(m,actor+0x14)==vx-sign*0x600);
+        assert(XM87386AirArc::signedFixed(m,actor+0x1c)==vy+0x6c00);
+        mechanics.reset();
+        // Missed 0414 snapshot: native ground dash -> airborne 0604.
+        run(actor,0x0400,0x1400,2,300,0,0,0,0,0);
+        run(actor,0x0202,0x0604,2,290,forwardRoot+16,0x4fb0,vx,vy,0);
+        run(actor,0x2c00+strength,0x2a06,2,280,shot+offset,0x59fa,0x7800,-65536,8);
+        assert(XM87386AirArc::signedFixed(m,actor+0x14)==vx-sign*0x600);
+        mechanics.reset();
+        // Backdash jump keeps its own signed native launch speed.
+        const int64_t backVX=sign*0x42000LL;
+        run(actor,0x0204,0x0416,0,300,backRoot,0x4fae,backVX,-0xa0000,0);
+        run(actor,0x2c00+strength,0x2a06,2,290,shot+offset,0x59fa,0x7800,-65536,8);
+        assert(XM87386AirArc::signedFixed(m,actor+0x14)==backVX-sign*0x600);
+        mechanics.reset();
+        // Superjump/air-cancel must retain native hover.
+        run(actor,0x0202,0x0604,2,290,forwardRoot+16,0x4fb0,vx,vy,0);
+        run(actor,0x2c00+strength,0x2a28,2,280,shot+offset,0x59fa,0x7800,-65536,8);
+        assert(ramL(m,actor+0x14)==0x7800);
+    }
+    // End the test on a version-four state with a valid actor.
+    W(m,p+0x52,0x1e);W(m,q+0x52,0x12);
     // A mismatched ROM refuses all writes rather than guessing addresses.
     std::vector<uint8_t> bad=rom;W(bad.data(),0xea8aa+offset+6,0);
     const auto snapshot=ram;
-    mechanics.after(m,bad.data(),bad.size(),12,true);
+    mechanics.after(m,bad.data(),bad.size(),frame++,true);
     assert(!map().ready&&ram==snapshot);
     std::puts("XMVSF Akuma V4 relocated native mechanics smoke PASS");
 }
