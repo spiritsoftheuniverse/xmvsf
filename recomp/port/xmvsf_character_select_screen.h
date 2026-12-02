@@ -187,13 +187,13 @@ class CharacterSelectScreen {
         }
     }
     void DrawGridColors(unsigned p1,unsigned p2,bool showP1,bool showP2,
-                        bool cursorP1,bool cursorP2,unsigned firstP1,unsigned firstP2){
+                        bool cursorP1,bool cursorP2,unsigned firstP1,unsigned firstP2,bool trainingRoster){
         const auto& catalog=xmvsf_select_palette::Current();
         std::array<unsigned,18> choices{};
         for(unsigned cell=0;cell<choices.size();++cell){
             const unsigned id=xmvsf_select::kSlots[cell].rom;
             choices[cell]=catalog.DisplayChoice(id,p1,p2,
-                cursorP1,cursorP2,firstP1,firstP2,showP1,showP2);
+                cursorP1,cursorP2,firstP1,firstP2,showP1,showP2,trainingRoster);
         }
         // Rendering is read-only. X/Y is the sole palette-memory editor;
         // no hover-dependent writes, no per-frame disk churn.
@@ -297,7 +297,8 @@ public:
                        int stageIndex = -1,
                        std::uint16_t firstP1 = 0xFFFFu,
                        std::uint16_t firstP2 = 0xFFFFu,
-                       bool controlsP1 = true, bool controlsP2 = true) {
+                       bool controlsP1 = true, bool controlsP2 = true,
+                       bool trainingRoster = false) {
         if (!renderer || !LoadArt() || !background_.Open(renderer) ||
             !portraitVideo_.Open(renderer)) return nullptr;
         const Image *base = background_.Frame(nativeFrames);
@@ -318,7 +319,7 @@ public:
             const Image &portrait = ColoredPortrait(static_cast<unsigned>(b),xmvsf_select_palette::Current().Selected(1,p2));
             Blit(canvas_.pixels, 384, 224, portrait, {0,0,160,120}, {218,6,160,120});
         }
-        DrawGridColors(p1,p2,showP1,showP2,cursorP1,cursorP2,firstP1,firstP2);
+        DrawGridColors(p1,p2,showP1,showP2,cursorP1,cursorP2,firstP1,firstP2,trainingRoster);
         // This overlay is intentionally ABOVE the character sprites.
         Blit(canvas_.pixels, 384, 224, grid_, {0,0,384,224}, {0,0,384,224});
         const bool ink = (nativeFrames / 4u) % 2u == 0u;
