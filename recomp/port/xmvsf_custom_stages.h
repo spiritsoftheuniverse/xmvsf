@@ -475,6 +475,13 @@ class CustomStage {
             Draw(floor,-x,top,WorldW,WorldH,255,0,pulse);
             DrawSigma(x,y,elapsed);
         }else if(id_==3){
+            // Extend the authored solid top edge of the sky into any
+            // uncovered raster area at maximum vertical camera travel.
+            // No change to layer positions, parallax or source artwork.
+            if(const auto* sky=Find("sky");sky&&sky->image.Valid()){
+                const uint32_t skyTop=sky->image.pixels.front();
+                if(skyTop>>24)std::fill(pixels_.begin(),pixels_.end(),skyTop|0xff000000u);
+            }
             const int center=cropStart_+(WorldW-W)/2;
             const int crop=std::clamp(center+cameraX-296,0,std::max(0,groundW_-W));
             for(const char* role:{"sky","bg","ground"}){
