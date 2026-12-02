@@ -475,12 +475,14 @@ class CustomStage {
             Draw(floor,-x,top,WorldW,WorldH,255,0,pulse);
             DrawSigma(x,y,elapsed);
         }else if(id_==3){
-            // Extend the authored solid top edge of the sky into any
-            // uncovered raster area at maximum vertical camera travel.
-            // No change to layer positions, parallax or source artwork.
+            // Match the requested cyan field above the clouds, while
+            // retaining the dark blue horizon below the sky artwork.
+            constexpr uint32_t skyColor=0xffe4cf04u; // #04CFE4 in RGBA
             if(const auto* sky=Find("sky");sky&&sky->image.Valid()){
-                const uint32_t skyTop=sky->image.pixels.front();
-                if(skyTop>>24)std::fill(pixels_.begin(),pixels_.end(),skyTop|0xff000000u);
+                const uint32_t horizon=sky->image.pixels.back();
+                if(horizon>>24)std::fill(pixels_.begin(),pixels_.end(),horizon|0xff000000u);
+                const int skyY=sky->y-groundY_+H-groundH_+256-y;
+                std::fill_n(pixels_.begin(),size_t(std::clamp(skyY,0,H))*W,skyColor);
             }
             const int center=cropStart_+(WorldW-W)/2;
             const int crop=std::clamp(center+cameraX-296,0,std::max(0,groundW_-W));
@@ -569,7 +571,21 @@ public:
             switch(id){
             case 1:LoadWily();break;
             case 2:Add("finaldestination.png","platform");PrepareFdMask(layers_.front().image);PrepareFdSky();fdVideo_.Start();break;
-            case 3:Manifest("guilestage/extracted/",true);break;
+            case 3:
+                Manifest("guilestage/extracted/",true);
+                // The exported sky contains a solid dark-blue strip at
+                // its top. Recolor only those leading uniform rows in
+                // memory; leave clouds, lower gradient and PNG intact.
+                for(auto& l:layers_)if(l.role=="sky"&&l.image.Valid()){
+                    auto& a=l.image;
+                    const uint32_t padding=a.pixels.front();
+                    for(int yy=0;yy<a.height;++yy){
+                        auto row=a.pixels.begin()+size_t(yy)*a.width;
+                        if(!std::all_of(row,row+a.width,[padding](uint32_t c){return c==padding;}))break;
+                        std::fill(row,row+a.width,0xffe4cf04u);
+                    }
+                }
+                break;
             case 4:
                 Add("sigmastage/sigmastage.png","background");
                 Add("sigmastage/sigmastagefloor.png","ground");
