@@ -76,6 +76,8 @@ public:
     // replace character select. Set only by the XMVSF SDL3 front end.
     // Does not affect the board's effects, voices, or other games.
     bool suppressXmvsfVsMusic = false;
+    // A validated stage stream replaces only native fighter themes.
+    bool customXmvsfStageMusic = false;
 
     // The game has left a request (the shared memory's first sixteen bytes): looked at, and changed when it asks
     // for music the player has a file for
