@@ -65,6 +65,18 @@ int main(){
     for(uint32_t c:{0x002378dcu,0xff808080u,0xffdc7800u,0xff201008u}){
         assert(SigmaGlowColor(c,false)==c&&SigmaGlowColor(c,true)==c);
     }
+    const uint32_t warmControl=0x801ec8dcu;
+    const uint32_t coldSource=0x80c8d220u; // RGBA: 32,210,200,128
+    const auto cold=SigmaColdGlow(coldSource,255);
+    assert(SigmaColdGlow(coldSource,0)==coldSource);
+    assert((cold>>24)==128u&&((cold>>16)&255u)>200u&&((cold>>8)&255u)<210u);
+    for(uint32_t c:{warmControl,orange,0xff808080u,0xffdc7800u,0x00c8d220u,0xff302820u})
+        assert(SigmaColdGlow(c,255)==c);
+    Image cyanPixel;cyanPixel.width=cyanPixel.height=1;cyanPixel.pixels={coldSource};
+    std::vector<uint32_t> coldTarget(1,0xff101010u),coldExpected=coldTarget;
+    StageBlend(coldExpected[0],cold,255,255);
+    StageBlit(coldTarget,1,1,cyanPixel,{0,0,1,1},{0,0,1,1},255,255,false,0,255);
+    assert(coldTarget==coldExpected);
     Image moon;moon.pixels.assign(size_t(moon.width*moon.height),0);
     moon.pixels[2*moon.width+4]=0x20000000;
     moon.pixels[8*moon.width+6]=0xff000000;
