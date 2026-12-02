@@ -86,7 +86,11 @@ int main() {
     assert(HyperHudSource(8,7,2,0x15420,344,200,1,1,false));
     assert(HyperHudSource(8,7,1,0x15b20,8,192,2,1,false));
     assert(HyperHudSource(8,7,1,0x15b22,12,200,2,1,false));
-    assert(HyperHudSource(8,7,1,0x15b20,344,192,2,1,false));
+    // Replay 1075..1990: P2 uses distinct glyph tiles.
+    assert(HyperHudSource(8,7,1,0x15b36,344,192,2,1,false));
+    assert(HyperHudSource(8,7,1,0x15b38,348,200,2,1,false));
+    assert(!HyperHudSource(8,7,1,0x15b20,344,192,2,1,false));
+    assert(!HyperHudSource(8,7,1,0x15b36,8,192,2,1,false));
     assert(!HyperHudSource(8,7,1,0x15b20,8,191,2,1,false));
     assert(!HyperHudSource(8,7,2,0x15420,24,200,1,1,true));
     assert(!HyperHudSource(8,7,2,0x15420,24,20,1,1,false));
