@@ -119,6 +119,27 @@ int main() {
     state.Observe(5, 7, 7, 2, 1201, true);
     assert(state.sequence == 2);
     assert(HudStep(8, 1202) == 0);
+    // Replay 15477..15922: later Arcade matchup retains fight=12h
+    // through its native VS and the first two match-setup frames.
+    state.Observe(8,7,7,8,1400,true);
+    state.Observe(4,0,0,0x12,15477,true);
+    state.Observe(4,0,0,0x12,15666,true);
+    assert(state.sequence==2);
+    state.Observe(8,0,0,0x12,15667,true);
+    assert(state.sequence==3&&clock.primed&&!clock.armed);
+    assert(!AuthoredHudPhase(0x12));
+    assert(!AuthoredHudPhase(0));
+    assert(!AuthoredHudPhase(2));
+    assert(!AuthoredHudPhase(4));
+    assert(AuthoredHudPhase(6)&&AuthoredHudPhase(8)&&AuthoredHudPhase(0x0a));
+    assert(HudStep(8,15667)==0);
+    clock.startWithSong(3,15667);
+    state.Observe(8,0,0,0x12,15668,true);
+    state.Observe(8,0,0,0,15669,true);
+    assert(state.sequence==3&&HudStep(8,15669)==0);
+    NoteCombatHudInk(8,15736);
+    assert(HudStep(8,15846)==0);
+    assert(HudStep(8,15847)==1);
     assert(!XM87392::visible(0, 0, 0));
     assert(XM87392::visible(0, 0, 30));
     return 0;
