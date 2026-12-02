@@ -9,7 +9,7 @@ def export_static(p,g,folder,actor,stage=2):
     pc=table+struct.unpack_from(">H",p,table+2*sub)[0]
     ticks,flags,img=struct.unpack_from(">HHI",p,pc)
     count,attr,dim,ox,oy=struct.unpack_from(">3H2h",p,img)
-    if (ticks,flags)!=(0xffff,0x8000) or not (stage==2 and 6<=sub<=9 or stage==4 and 10<=sub<=11):
+    if (ticks,flags)!=(0xffff,0x8000) or not (stage==2 and 6<=sub<=9 or stage==4 and 10<=sub<=11 or stage==6 and sub==5):
         raise ValueError("Blanka fixed OBJ signature mismatch")
     paired=bool(count&0x8000);count&=0x7fff
     coord=0xa1284+struct.unpack_from(">H",p,0xa1284+2*dim)[0]
@@ -22,11 +22,14 @@ def export_static(p,g,folder,actor,stage=2):
         tiles=[((t&~15)+((t+i)&15)+16*j,attr&255,x+16*i-ox,y+16*j+oy)
                for j in range(ny) for i in range(nx)]
     else:
-        for i in range(count):
+        # Native plain lists count nonzero tiles; zero entries still advance coordinates.
+        for i in range(128 if stage==6 else count):
+            if len(tiles)==count: break
             t=struct.unpack_from(">H",p,img+10+i*(4 if paired else 2))[0]
             a=struct.unpack_from(">H",p,img+12+i*4)[0] if paired else attr
             x,y=struct.unpack_from(">hh",p,coord+4*i)
             if t: tiles.append((t,a,x-ox,y+oy))
+    if stage==6 and len(tiles)!=count: raise ValueError("Incomplete Zangief OBJ list")
     if not tiles or any(t>=0x9000 or not 16<=a&31<=31 or a&0xff00 for t,a,x,y in tiles):
         raise ValueError("Unsupported Blanka OBJ descriptor")
     left=min(t[2] for t in tiles);top=min(t[3] for t in tiles)
