@@ -134,6 +134,30 @@ inline bool AuthoredHudSource(int phase,unsigned priority,unsigned palette,
     const bool faceAtlas=tile>=0x15bb0u&&tile<=0x15c1bu&&palette>=0x0cu&&palette<=0x17u;
     return (panelAtlas||faceAtlas)&&XM87392::objectForPhase(phase,priority,palette,tile,x,y,wide,tall,false,false);
 }
+// Bottom meter source identities from both OAM banks of the cave replay
+// (812 combat frames). Restrict to the meter rows, exact grid positions,
+// priorities, palettes and dedicated atlas bands. Never mask scenery.
+inline bool HyperHudSource(int phase,unsigned priority,unsigned palette,
+                           unsigned tile,int x,int y,unsigned wide,unsigned tall,bool scenery){
+    if(scenery||phase!=8||priority!=7u||tall!=1u)return false;
+    if(wide==1u&&y==200&&x>=24&&x<=344&&(x-24)%16==0){
+        if(palette==3u)return tile>=0x15a49u&&tile<=0x15a4eu;
+        if(palette==2u)return tile==0x15420u||
+                              (tile>=0x15800u&&tile<=0x15960u)||
+                              (tile>=0x15a04u&&tile<=0x15a48u);
+    }
+    // Level glyph and shadow: two 16x16 tiles at the two outside edges.
+    // Replay 3176..3858 confirms palette 1 for level zero, including
+    // 15B20 at y192 and 15B22 at y200, independently of palette 2.
+    if(wide!=2u)return false;
+    const bool upper=y==192&&(x==8||x==344);
+    const bool lower=y==200&&(x==12||x==348);
+    // Replay 1075..1990: P2 has its own mirrored zero atlas.
+    if(palette==1u)return
+        (y==192&&((x==8&&tile==0x15b20u)||(x==344&&tile==0x15b36u)))||
+        (y==200&&((x==12&&tile==0x15b22u)||(x==348&&tile==0x15b38u)));
+    return palette==2u&&tile>=0x15b00u&&tile<=0x15b4bu&&(upper||lower);
+}
 inline unsigned HudStep(unsigned phase, unsigned frame) {
     return CombatHud().Step(phase, frame);
 }
@@ -148,12 +172,26 @@ inline constexpr bool AuthoredHudPhase(unsigned phase){
     return phase>=6u&&phase<0x12u;
 }
 inline constexpr bool VersusCuePhase(unsigned fight){
-    return fight<8u||fight==0x12u;
+    return fight<=8u||fight==0x12u;
 }
 struct State {
     XM20VsEarly::Gate gate{};
     unsigned previousStep = ~0u;
     std::uint64_t sequence = 0;
+
+    // The frontend sees the actual published VS raster while step is
+    // still 04. Share the existing one-shot gate with match-setup fallback.
+    void BeginVersus(unsigned frame){
+        CombatHud().Reset();
+        auto& hud=XM87392::timeline();
+        hud.primed=false;hud.armed=false;
+        hud.prepareForSong(frame);
+        gate.fired=true;
+        ++sequence;
+    }
+    void PublishedVersus(unsigned frame){
+        if(!gate.fired)BeginVersus(frame);
+    }
 
     void Observe(unsigned step, unsigned p1, unsigned p2,
                  unsigned fight, unsigned frame, bool active) {
@@ -175,13 +213,7 @@ struct State {
         // button, nor when combat has already started.
         if (VersusCuePhase(fight) && (event == XM20VsEarly::VS_SCREEN_EDGE ||
                             event == XM20VsEarly::MATCH_SETUP_EDGE)) {
-            CombatHud().Reset();
-            // Every matchup gets a fresh concealment/PCM clock even if
-            // a prior result phase left the previous timeline primed.
-            hud.primed=false;
-            hud.armed=false;
-            hud.prepareForSong(frame);
-            ++sequence;
+            BeginVersus(frame);
         }
     }
 };
