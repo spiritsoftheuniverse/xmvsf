@@ -52,11 +52,11 @@ int main(){
     moon.pixels[2*moon.width+4]=0x20000000;
     moon.pixels[8*moon.width+6]=0xff000000;
     assert(AkumaMoonCenterY2(moon)==10);
-    // Nine-second hold, then one degree per ten seconds, with no abrupt fade.
+    // Nine-second hold, then a 70-second rainbow cycle, with no abrupt fade.
     static_assert(AkumaHueOffset(0)==0&&AkumaHueOffset(539)==0&&AkumaHueOffset(540)==0);
-    static_assert(AkumaHueOffset(540+600)==4&&AkumaHueOffset(540+36000)==256);
-    static_assert(AkumaHueOffset(540+108000)==768&&AkumaHueOffset(540+216000)==0);
-    static_assert(AkumaHueOffset(540+216000-1)==1535&&AkumaHueOffset(540+216000+600)==4);
+    static_assert(AkumaHueOffset(540+600)==219&&AkumaHueOffset(540+700)==256);
+    static_assert(AkumaHueOffset(540+2100)==768&&AkumaHueOffset(540+4200)==0);
+    static_assert(AkumaHueOffset(540+4200-1)==1535&&AkumaHueOffset(540+4200+600)==219);
     const uint32_t teal=0x80787800u;
     assert(AkumaShiftHue(teal,0)==teal);
     assert(AkumaShiftHue(teal,256)==0x80780000u);
@@ -64,7 +64,7 @@ int main(){
     assert(AkumaShiftHue(teal,768)==0x80000078u);
     assert(AkumaShiftHue(0x80777777u,768)==0x80777777u);
     assert(AkumaShiftHue(0x00787800u,384)==0x00787800u);
-    for(unsigned t=1;t<=216540;++t){
+    for(unsigned t=1;t<=4740;++t){
         const int p=AkumaHueOffset(t),prev=AkumaHueOffset(t-1);
         assert((p-prev+1536)%1536<=1);
         const auto c=AkumaShiftHue(teal,p);

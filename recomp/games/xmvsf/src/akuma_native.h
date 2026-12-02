@@ -345,13 +345,24 @@ struct State {
        mode==0x2A06u && d6==8u && step>=2u &&
        nativeScript(rom,romSize,move,script);
    const bool fireball=fireballPose && y<floor;
+   // A dash reversal can advance the native mode before we sample it.
+   // Use the actual consecutive dash action as provenance; the jump
+   // itself still must pass the ROM root, animation, velocity and Y gates.
    const bool priorDash=s.lastId==id && (s.lastAction==0x0400u || s.lastAction==0x0402u) &&
-       ((s.lastMode>>8)==0x14u || (s.lastMode>>8)==0x16u) &&
        s.lastFrame!=~0u && s.lastFrame+1u==frame;
    const bool observedDash=jump && observedDashLaunch(rom,romSize,action,mode,step,y,floor,
        XM87142::ramL(ram,p+0x34u),anim,nativeVX,nativeVY,priorDash);
    const bool launch=jump && XM87142::romW(rom,romSize,script+6u)==anim && normalLaunch(action,mode,step,y,floor,
                                            script,anim,nativeVX,nativeVY);
+   if(jump && priorDash && !launch && !observedDash){
+    const auto root=XM87142::nativeRoot(rom,romSize,0x1eu,0x02u,action&0xffu);
+    std::fprintf(stderr,
+        "XMVSF AKUMA_DASH_GATE frame=%u side=%u prev=%04X/%04X action=%04X mode=%04X step=%u "
+        "script=%06X root=%06X anim=%04X y=%u floor=%u vx=%lld vy=%lld\n",
+        frame,i+1u,s.lastAction,s.lastMode,action,mode,step,
+        XM87142::ramL(ram,p+0x34u),root.script,anim,y,floor,
+        static_cast<long long>(nativeVX),static_cast<long long>(nativeVY));
+   }
    if((launch||observedDash) && !s.ordinaryJump){
     s.ordinaryJump=true;
     s.dashJump=observedDash || mode==0x0414u || mode==0x0416u;
@@ -436,6 +447,12 @@ struct State {
     logEvent(frame,i,
              s.existingProjectileHover?"PROJECTILE_HOVER":"NATIVE_HOVER",
              action,y,floor,nativeVX,nativeVY,nativeVX,nativeVY);
+     // Distinguish a missed launch gate from the intentional projectile limit.
+     std::fprintf(stderr,
+        "XMVSF AKUMA_HOVER_CONTEXT frame=%u side=%u prev_action=%04X prev_mode=%04X "
+        "ordinary=%u dash=%u projectiles=%u cast_script=%06X mode=%04X\n",
+        frame,i+1u,s.lastAction,s.lastMode,unsigned(s.ordinaryJump),
+        unsigned(s.dashJump),s.airFireballCount,XM87142::ramL(ram,p+0x34u),mode);
    }
    if(s.arcActive && fireball && !s.landingArmed){
     // Native movement still owns positions, walls and collision. We

@@ -55,11 +55,11 @@ template<class Image> inline int AkumaMoonCenterY2(const Image& a){
 }
 
 // Stage-entry clock, nominal 60 native frames/sec. After nine seconds,
-// rotate continuously at one degree per ten seconds (one hour per wheel).
-inline constexpr unsigned kAkumaHoldFrames=9u*60u,kAkumaFramesPerDegree=10u*60u;
+// rotate continuously through seven color bands in seventy seconds.
+inline constexpr unsigned kAkumaHoldFrames=9u*60u,kAkumaHueCycleFrames=70u*60u;
 inline constexpr int AkumaHueOffset(unsigned elapsed){
     if(elapsed<=kAkumaHoldFrames)return 0;
-    constexpr unsigned cycle=360u*kAkumaFramesPerDegree;
+    constexpr unsigned cycle=kAkumaHueCycleFrames;
     const unsigned t=(elapsed-kAkumaHoldFrames)%cycle;
     return int(uint64_t(t)*1536u/cycle);
 }

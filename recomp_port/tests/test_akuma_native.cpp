@@ -103,6 +103,24 @@ int main(){
         run(actor,0x2c00+strength,0x2a06,2,280,shot+offset,0x59fa,0x7800,-65536,8);
         assert(XM87386AirArc::signedFixed(m,actor+0x14)==vx-sign*0x600);
         mechanics.reset();
+        // Backdash -> immediate forward dash -> forward dash jump.
+        // A reversal can leave a transitional previous mode in the latch.
+        for(unsigned dashMode:{0x1400u,0x0400u,0x1600u}){
+            mechanics.reset();
+            run(actor,0x0402,0x1600,2,300,0,0,-vx,0,0);
+            run(actor,0x0400,dashMode,2,300,0,0,vx,0,0);
+            run(actor,0x0202,0x0604,2,290,forwardRoot+16,0x4fb0,vx,vy,0);
+            run(actor,0x2c00+strength,0x2a06,2,280,shot+offset,0x59fa,0x7800,-65536,8);
+            assert(XM87386AirArc::signedFixed(m,actor+0x14)==vx-sign*0x600);
+            assert(XM87386AirArc::signedFixed(m,actor+0x1c)==vy+0x6c00);
+        }
+        mechanics.reset();
+        // No actual preceding dash: high speed and the same root alone
+        // cannot turn a normal airborne 0604 snapshot into a dash jump.
+        run(actor,0x0202,0x0604,2,290,forwardRoot+16,0x4fb0,vx,vy,0);
+        run(actor,0x2c00+strength,0x2a06,2,280,shot+offset,0x59fa,0x7800,-65536,8);
+        assert(ramL(m,actor+0x14)==0x7800);
+        mechanics.reset();
         // Backdash jump keeps its own signed native launch speed.
         const int64_t backVX=sign*0x42000LL;
         run(actor,0x0204,0x0416,0,300,backRoot,0x4fae,backVX,-0xa0000,0);
