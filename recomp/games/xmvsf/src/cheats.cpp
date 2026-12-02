@@ -6,6 +6,7 @@
 #include "session.h"
 #include "xmvsf.h"
 #include "frame_data_original.h"
+#include "../../../runtime/state.h"
 #include <algorithm>
 
 namespace cps2recomp {
@@ -22,20 +23,133 @@ namespace {
 
     // Version 4 earns gauge on actual contact, not on move initiation.
     // A team's two character records contain a mirrored native gauge.
-    // Capture the native values before the CPU, keep real hit/block
-    // awards, and reject only a net increase with no contact evidence.
-    // Never reconstruct gauge spending, level rollover, or training refill.
+    // Defer the native startup award instead of destroying it. Pay it
+    // once when that attack actually contacts, not on every subsequent
+    // hit. A missed move's award expires with its action/projectiles.
     struct Gauge {unsigned level=0,bar=0;};
     struct ContactSample {
         unsigned hp=0,stop=0,action=0,combo=0,control=0;
         uint32_t source=0;
     };
     struct WhiffMeterFrame {
-        bool active=false,damage=false;
+        bool active=false,damage[2]{};
         Gauge gauge[2]{};
         ContactSample fighters[4]{};
+        uint32_t projectiles[2][12]{};
     };
     WhiffMeterFrame whiffMeter;
+    struct AttackCredit {
+        unsigned units=0,family=0,action=0,mode=0,identity=0;
+        bool current=false;
+        uint32_t objects[12]{};
+    };
+    // A pending projectile may outlive its owner's next move. Separate
+    // tickets keep unrelated contact from cashing a previous whiff.
+    AttackCredit attackCredit[2][12]{};
+    void SampleProjectiles(unsigned side,uint32_t (&out)[12]){
+        for(unsigned i=0;i<12;++i){
+            const uint32_t obj=Ram32(kThrownList+side*kThrownListSpace-(i+1)*4u)&0xffffffu;
+            if(obj<0xff5000u||obj>0xffff00u)break;
+            out[i]=obj;
+        }
+    }
+    bool Contains(const uint32_t (&list)[12],uint32_t obj){
+        if(!obj)return false;
+        for(auto item:list)if(item==obj)return true;
+        return false;
+    }
+    void AddObject(AttackCredit& credit,uint32_t obj){
+        if(!obj||Contains(credit.objects,obj))return;
+        for(auto& item:credit.objects)if(!item){item=obj;return;}
+    }
+    XM41ActorSample MeterActor(unsigned side){
+        const uint32_t p=Player(side);
+        XM41ActorSample actor{};
+        actor.valid=Ram8(p)!=0;
+        actor.nativeAction=Ram16(p+0x60);
+        actor.mode=Ram16(p+0xa0);
+        actor.attackPhase=Ram8(p+0x64);
+        return actor;
+    }
+    unsigned MeterIdentity(unsigned side){
+        const uint32_t p=Player(side);
+        return Ram16(p+kCharacter)*2u+(Ram8(p+0x220)&1u);
+    }
+    unsigned GaugeUnits(Gauge g){return g.level*kGaugeBarFull+g.bar;}
+    Gauge AddGauge(Gauge g,unsigned units){
+        if(!units||g.level>=kGaugeFull)return g;
+        const unsigned total=std::min(unsigned(kGaugeFull)*kGaugeBarFull,GaugeUnits(g)+units);
+        return {total/kGaugeBarFull,total%kGaugeBarFull};
+    }
+    void WriteGauge(unsigned side,Gauge g){
+        for(unsigned partner=0;partner<2;++partner){
+            const uint32_t p=Player(side)+partner*kPartners;
+            SetRam8(p+kGaugeLevel,static_cast<uint8_t>(g.level));
+            SetRam16(p+kGaugeBar,static_cast<uint16_t>(g.bar));
+        }
+    }
+    AttackCredit* CurrentCredit(unsigned side){
+        for(auto& credit:attackCredit[side])if(credit.units&&credit.current)return &credit;
+        return nullptr;
+    }
+    void UpdateCredits(unsigned side,const XM41ActorSample& actor,
+                       const uint32_t (&objects)[12]){
+        for(auto& credit:attackCredit[side]){
+            if(!credit.units)continue;
+            if(credit.current&&(credit.identity!=MeterIdentity(side)||
+               !xm30SameNativeAttack(actor,credit.family,credit.action,credit.mode)))
+                credit.current=false;
+            // Drop disappeared objects before the ROM can reuse the
+            // address for another projectile in a later frame.
+            for(auto& obj:credit.objects)
+                if(obj&&!Contains(objects,obj)&&!Contains(whiffMeter.projectiles[side],obj))obj=0;
+        }
+    }
+    void AttachNewObjects(unsigned side,const uint32_t (&objects)[12]){
+        auto* current=CurrentCredit(side);
+        if(!current)return;
+        for(auto obj:objects)
+            if(obj&&!Contains(whiffMeter.projectiles[side],obj))AddObject(*current,obj);
+    }
+    void ExpireCredits(unsigned side,const uint32_t (&objects)[12]){
+        for(auto& credit:attackCredit[side]){
+            if(!credit.units)continue;
+            bool alive=false;
+            for(auto& obj:credit.objects){
+                if(obj&&!Contains(objects,obj))obj=0;
+                alive=alive||obj!=0;
+            }
+            if(!credit.current&&!alive)credit={};
+        }
+    }
+    void DeferAward(unsigned side,unsigned units,const XM41ActorSample& actor,
+                    const uint32_t (&objects)[12]){
+        const unsigned family=xm30NativeAttackFamily(actor);
+        if(!family)return; // no move owns this award
+        // Each new startup award begins a new attack tenure. A detached
+        // projectile retains its own old ticket, never the new move's.
+        for(auto& credit:attackCredit[side])credit.current=false;
+        ExpireCredits(side,objects);
+        for(auto& credit:attackCredit[side])if(!credit.units){
+            credit.units=units;credit.family=family;credit.action=actor.nativeAction;
+            credit.mode=actor.mode;credit.identity=MeterIdentity(side);credit.current=true;
+            return;
+        }
+    }
+    unsigned PayContact(unsigned side,uint32_t source){
+        source&=0xffffffu;
+        // Exact linked projectile identity takes precedence over the
+        // actor's current attack, which could now be an unrelated whiff.
+        for(auto& credit:attackCredit[side])
+            if(credit.units&&Contains(credit.objects,source)){
+                const unsigned units=credit.units;credit={};return units;
+            }
+        if(source&&SideOf(source)!=int(side))return 0;
+        if(auto* credit=CurrentCredit(side)){
+            const unsigned units=credit->units;*credit={};return units;
+        }
+        return 0;
+    }
     Gauge ReadGauge(uint32_t p){return {Ram8(p+kGaugeLevel),Ram16(p+kGaugeBar)};}
     bool ValidGauge(Gauge g){return g.level<=kGaugeFull&&g.bar<=kGaugeBarFull;}
     bool Increased(Gauge before,Gauge after){
@@ -46,7 +160,7 @@ namespace {
                 Ram8(p+0x110),Ram16(p+kControl),Ram32(p+0x88)};
     }
     bool ContactOccurred(ContactSample before,ContactSample after){
-        if(after.hp<before.hp||after.combo>before.combo)return true;
+        if(after.hp<before.hp)return true;
         const bool reloaded=after.stop>before.stop&&after.stop>=2u;
         const bool reaction=after.action==kActionGuard||after.action==kActionCrouchGuard||
                             after.action==kActionHit||after.control!=0u;
@@ -72,7 +186,7 @@ namespace {
         // Native D5 is the hypothetical damage before the no-KO, health,
         // or other cheat clamps. Keep scoring even at the dummy's HP floor.
         const int potentialDamage=static_cast<int16_t>(c.d[5]&0xffffu);
-        if(whiffMeter.active&&potentialDamage>0)whiffMeter.damage=true;
+        if(whiffMeter.active&&potentialDamage>0)whiffMeter.damage[side]=true;
         if(!RunningAhead()&&session::InSession()&&Ram8(kFight)==kFighting&&potentialDamage>0)
             xmvsf_frames::data.damageTick(1-side,unsigned(potentialDamage));
         if(side==1 && session::InSession() && !RunningAhead() &&
@@ -98,29 +212,75 @@ namespace {
 
 void XmvsfWhiffMeterBefore(bool enabled){
     whiffMeter={};
-    if(!enabled)return;
+    if(!enabled){
+        for(auto& team:attackCredit)for(auto& credit:team)credit={};
+        return;
+    }
     whiffMeter.active=true;
-    for(unsigned side=0;side<2;++side)whiffMeter.gauge[side]=ReadGauge(xmvsf::Player(side));
+    for(unsigned side=0;side<2;++side){
+        whiffMeter.gauge[side]=ReadGauge(xmvsf::Player(side));
+        SampleProjectiles(side,whiffMeter.projectiles[side]);
+    }
     for(unsigned i=0;i<4;++i)whiffMeter.fighters[i]=SampleContact(xmvsf::Player(i));
 }
 void XmvsfWhiffMeterAfter(){
     if(!whiffMeter.active)return;
     whiffMeter.active=false;
     if(!Ram8(xmvsf::kPlaying)||Ram16(xmvsf::kGameStep)!=xmvsf::kGameMatch)return;
-    bool contact=whiffMeter.damage;
-    for(unsigned i=0;i<4;++i)
-        contact=contact||ContactOccurred(whiffMeter.fighters[i],SampleContact(xmvsf::Player(i)));
-    if(contact)return;
-    // This is before training refill, replay capture and presentation.
-    // Native meter costs remain untouched, including spent full levels.
+    bool contact[2]={whiffMeter.damage[0],whiffMeter.damage[1]};
+    unsigned refund[2]{};
+    ContactSample now[4]{};
+    for(unsigned i=0;i<4;++i){
+        now[i]=SampleContact(xmvsf::Player(i));
+        contact[i&1u]=contact[i&1u]||ContactOccurred(whiffMeter.fighters[i],now[i]);
+        // Combo counter belongs to the attacker, not the defender.
+        if(now[i].combo>whiffMeter.fighters[i].combo)contact[1u-(i&1u)]=true;
+    }
+    uint32_t objects[2][12]{};
     for(unsigned side=0;side<2;++side){
-        const auto before=whiffMeter.gauge[side],after=ReadGauge(xmvsf::Player(side));
-        if(!ValidGauge(before)||!ValidGauge(after)||!Increased(before,after))continue;
-        for(unsigned partner=0;partner<2;++partner){
-            const uint32_t p=xmvsf::Player(side)+partner*xmvsf::kPartners;
-            SetRam8(p+xmvsf::kGaugeLevel,static_cast<uint8_t>(before.level));
-            SetRam16(p+xmvsf::kGaugeBar,static_cast<uint16_t>(before.bar));
+        SampleProjectiles(side,objects[side]);
+        // Preserve the last action until this frame's contact has been
+        // paid (throws and immediate hit-recovery may change controller).
+        AttachNewObjects(side,objects[side]);
+    }
+    for(unsigned victim=0;victim<2;++victim){
+        if(!contact[victim])continue;
+        const unsigned side=1u-victim;
+        for(unsigned i=victim;i<4;i+=2){
+            if(ContactOccurred(whiffMeter.fighters[i],now[i])||
+               (i==victim&&whiffMeter.damage[victim]))
+                refund[side]+=PayContact(side,now[i].source);
         }
+        // Native combo edge can prove a contact even at the HP floor.
+        if(!refund[side]&&now[side].combo>whiffMeter.fighters[side].combo)
+            refund[side]+=PayContact(side,now[victim].source);
+    }
+    for(unsigned side=0;side<2;++side){
+        const auto actor=MeterActor(side);
+        UpdateCredits(side,actor,objects[side]);
+        const auto before=whiffMeter.gauge[side],after=ReadGauge(xmvsf::Player(side));
+        if(!ValidGauge(before)||!ValidGauge(after)){ExpireCredits(side,objects[side]);continue;}
+        Gauge final=after;
+        if(!contact[0]&&!contact[1]&&Increased(before,after)){
+            // Replay 1291 -> 1305: Cyclops earns +5 at beam startup,
+            // then +5 on hit; blocked beams award +2 after startup +5.
+            // Store the removed startup units without granting them yet.
+            DeferAward(side,GaugeUnits(after)-GaugeUnits(before),actor,objects[side]);
+            AttachNewObjects(side,objects[side]);
+            final=before;
+        }
+        final=AddGauge(final,refund[side]);
+        if(final.level!=after.level||final.bar!=after.bar)WriteGauge(side,final);
+        ExpireCredits(side,objects[side]);
+    }
+}
+void XmvsfWhiffMeterState(Archive& ar){
+    // Credits are gameplay state, not transient rendering history.
+    constexpr uint32_t mark=0x574d4334u;
+    if(ar.Saving()||ar.NextMark(mark)){
+        ar.Mark(mark);ar.Pod(attackCredit);
+    }else{
+        for(auto& team:attackCredit)for(auto& credit:team)credit={};
     }
 }
 
