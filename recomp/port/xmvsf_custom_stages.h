@@ -67,7 +67,7 @@ class CustomStage {
             last=elapsed;
         }
     } reaper_;
-    int boomerOffset_=0,boomerSpread_=0;
+    int boomerOffset_=0,boomerSpread_=0,akumaMoonAlignY_=0;
     FdVideo fdVideo_;
     uint64_t fdCombatStart_=~uint64_t(0);
     struct Rail {float x0,y0,x1,y1;unsigned repeat,speed,phase;};
@@ -447,7 +447,10 @@ class CustomStage {
                     if(i==2){
                         const int tw=std::max(1,(w+1)/2),th=std::max(1,(h+1)/2);
                         Tile(a,(WorldW-tw)/2-x*rate/100+int(elapsed/10),top+(WorldH-th)/2+WorldH*30/100,false,tw,th,bank?int(blend):255);
-                    }else Draw(a,(WorldW-w)/2-x*rate/100+(i==1?240:0),H-h+256-y,0,0,bank?int(blend):255);
+                    }else if(i==1){
+                        const auto r=AkumaMoonRect(w,h,x,y,bank?akumaMoonAlignY_:0);
+                        Draw(a,r.x,r.y,0,0,bank?int(blend):255);
+                    }else Draw(a,(WorldW-w)/2-x*rate/100,H-h+256-y,0,0,bank?int(blend):255);
                 }
             }
         }else if(id_==6){
@@ -488,7 +491,7 @@ class CustomStage {
 public:
     unsigned Id()const{return id_;}
     double LastPaintMs()const{return lastPaintMs_;}
-    void Clear(){id_=0;layers_.clear();guileActors_.clear();wily_={};skyFill_={};natural_={};chimney_={};vapor_={};factoryCycle_.clear();factoryCells_.clear();wilyActors_.clear();sigmaFrames_.clear();reaper_=Reaper{};boomerOffset_=boomerSpread_=0;fdVideo_.Clear();fdMask_.clear();fdSky_.clear();fdCombatStart_=~uint64_t(0);camera_={};profileCount_=0;profileSum_=profileMax_=lastPaintMs_=0;painted_=entered_=~uint64_t(0);}
+    void Clear(){id_=0;layers_.clear();guileActors_.clear();wily_={};skyFill_={};natural_={};chimney_={};vapor_={};factoryCycle_.clear();factoryCells_.clear();wilyActors_.clear();sigmaFrames_.clear();reaper_=Reaper{};boomerOffset_=boomerSpread_=akumaMoonAlignY_=0;fdVideo_.Clear();fdMask_.clear();fdSky_.clear();fdCombatStart_=~uint64_t(0);camera_={};profileCount_=0;profileSum_=profileMax_=lastPaintMs_=0;painted_=entered_=~uint64_t(0);}
     bool Select(unsigned id){
         Clear();if(!id)return true;
         try{
@@ -501,6 +504,12 @@ public:
                 for(const char* name:{"sf3akuma1_a1.png","sf3akuma1_a2.png","sf3akuma1_a3.png",
                                       "sf3akuma1_b.png","sf3akuma1_b2.png","sf3akuma1_b3.png"})
                     Add(std::string("sf3akuma/")+name,"layer");
+                // The A/B moons occupy different rows inside equal
+                // transparent canvases. Align their visible alpha centers
+                // once at load, as in the previous FBNeo painter.
+                akumaMoonAlignY_=(AkumaMoonCenterY2(layers_[1].image)-
+                                  AkumaMoonCenterY2(layers_[4].image))/2+
+                                  layers_[4].image.height-layers_[1].image.height;
                 break;
             case 6:Manifest("ryustage/extracted/",false);Add("ryustage/ryustage.png","ground");break;
             case 7:

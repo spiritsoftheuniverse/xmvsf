@@ -37,6 +37,22 @@ inline constexpr int RyuParallaxX(int layerX,int nativeX,int rate){
     return layerX-192-(nativeX-296)*rate/100;
 }
 struct StageRect {int x,y,w,h;};
+// Measured A2 alpha bounds x303..466, y154..314 in 768x471.
+// Old +240 offset hides the disc at the grounded donor camera.
+// Keep the native 55% X rate and Y motion, register the visible
+// silhouette inside the open sky, not the transparent PNG canvas.
+inline constexpr StageRect AkumaMoonRect(int w,int h,int cameraX,int cameraY,int alignY=0){
+    return {(768-w)/2-std::clamp(cameraX,0,384)*55/100-100,
+            224-h+256-std::clamp(cameraY,-14,256)+80+alignY,w,h};
+}
+template<class Image> inline int AkumaMoonCenterY2(const Image& a){
+    int first=a.height,last=-1;
+    for(int y=0;y<a.height;++y)for(int x=0;x<a.width;++x)
+        if((a.pixels[size_t(y)*a.width+x]>>24)>=32u){
+            first=std::min(first,y);last=std::max(last,y);
+        }
+    return last<0?a.height-1:first+last;
+}
 
 inline void StageBlend(uint32_t& dst,uint32_t src,int opacity,int light){
     const int alpha=int(src>>24)*opacity/255;

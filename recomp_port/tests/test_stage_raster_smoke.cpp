@@ -36,6 +36,22 @@ int main(){
     assert(RyuParallaxX(192,296,45)==0);
     assert(RyuParallaxX(192,0,45)==133);
     assert(RyuParallaxX(192,384,45)==-39);
+    // Actual A2/B2 visible bounds; camera moves without pinning the moon.
+    const auto left=AkumaMoonRect(768,471,0,256);
+    const auto right=AkumaMoonRect(768,471,384,256);
+    assert(left.x==-100&&right.x==-311&&left.y==-167);
+    for(int x=0;x<=384;++x){
+        const auto r=AkumaMoonRect(768,471,x,256);
+        assert(r.x+466>=0&&r.x+303<384);
+        assert(r.y+314>=0&&r.y+154<224);
+    }
+    assert(AkumaMoonRect(768,471,192,128).y==left.y+128);
+    assert(AkumaMoonRect(768,471,192,256,6).y+148==
+           AkumaMoonRect(768,471,192,256).y+154);
+    Image moon;moon.pixels.assign(size_t(moon.width*moon.height),0);
+    moon.pixels[2*moon.width+4]=0x20000000;
+    moon.pixels[8*moon.width+6]=0xff000000;
+    assert(AkumaMoonCenterY2(moon)==10);
     std::vector<uint8_t> ram(0x10000);
     auto word=[&](size_t i,int n){ram[i]=uint8_t(unsigned(n)>>8);ram[i+1]=uint8_t(n);};
     ram[0x5000]=8;ram[0x5113]=5;word(0x5104,8);word(0x524c,-64);word(0x5250,256);

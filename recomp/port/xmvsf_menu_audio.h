@@ -172,7 +172,7 @@ class MenuAudio {
 public:
     explicit MenuAudio(bool enabled) {
         if (!enabled) return;
-        music_.LoadOgg("music/guilestage.ogg");
+        music_.LoadOgg("music/mainmenu.ogg");
         if(music_.Empty())music_.Load("xmvsfMenu.wav"); // missing/invalid Ogg fallback
         movement_.Load("menu_movement1.wav");
         selection_.Load("menu_selection1.wav");

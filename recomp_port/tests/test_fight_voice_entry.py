@@ -15,6 +15,8 @@ TEXTURES = (SRC / "xmvsf_menu_textures.h").read_text(encoding="utf-8")
 def main() -> None:
     assert AUDIO == (ROOT / "recomp/port/xmvsf_menu_audio.h").read_text(encoding="utf-8")
     assert (ROOT / "audio/fight!.wav").is_file()
+    assert (ROOT / "audio/music/mainmenu.ogg").is_file()
+    assert 'music_.LoadOgg("music/mainmenu.ogg");' in AUDIO
     assert 'fight_.Load("fight!.wav");' in AUDIO
     assert "SDL_AudioStream *fightStream_ = nullptr;" in AUDIO
     assert "SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK" in AUDIO
