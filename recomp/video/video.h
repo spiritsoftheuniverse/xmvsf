@@ -135,6 +135,7 @@ public:
     // 87.482: native XMVSF upper-HUD shock, controlled only by its SDL3 front end.
     bool hudShock = false;
     bool customCombatHud = false; // keep native HUD hidden when authored art is ready
+    bool customHyperHud = false; // only when all five authored gauge PNGs load
     void* customStageUser = nullptr;
     const uint32_t* (*customStageLine)(void*,int) = nullptr;
     // Camera snapshot travels with the actual CPS-2 latched object list.
@@ -219,6 +220,7 @@ public:
         o.hideP2Selector = hideP2Selector;
         o.hudShock = hudShock;
         o.customCombatHud = customCombatHud;
+        o.customHyperHud = customHyperHud;
         o.customStageUser = customStageUser;
         o.customStageLine = customStageLine;
         o.hudShockFrame = hudShockFrame;
