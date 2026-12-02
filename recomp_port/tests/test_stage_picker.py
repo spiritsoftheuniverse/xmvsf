@@ -77,7 +77,7 @@ def main() -> int:
         assert f'"{name}"' in video
         assert (ROOT / "_art/video" / (name + ".fdb")).is_file()
     for name in ("fd1_start", "fd1_loop", "fd2_start", "fd2_loop", "guilestage",
-                 "sigmastage", "sf3akumastage", "ryustage", "boomer01", "boomer02"):
+                 "sigmastage", "sf3akumastage", "ryustage", "boomer01", "boomer02", "mvc2cavestage"):
         assert f'"{name}.ogg"' in audio
         assert (ROOT / "audio/music" / (name + ".ogg")).is_file()
     assert "DrawFdSky(" in stage and "DrawFdMask(" in stage and "DrawSigma(" in stage
