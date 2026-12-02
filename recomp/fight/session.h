@@ -143,6 +143,8 @@ struct SelectionDebug {
 SelectionDebug SelectionDiagnostics();
 // Called from the native accepted-character routine (XMVSF 00B1E8).
 void CharacterAccepted(int player);
+// Undo the Training P1->dummy input handoff before the next routing pass.
+void RewindTrainingSelection();
 // The stage the machine that is running is to fight on, for the game's choice of stage (0: the game's choice):
 // what a mode wants (alternative.h), else the player's choice on the menu's Stage page (kStageFeature), in a session or
 // out of one
