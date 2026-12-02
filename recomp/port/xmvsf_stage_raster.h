@@ -65,6 +65,20 @@ inline uint32_t SigmaGlowColor(uint32_t c,bool hot){
     return (c&0xff000000u)|mix(r,rr)|(mix(g,gg)<<8)|(mix(b,bb)<<16);
 }
 
+// Only bright, saturated cyan/teal emitters enter the cold pulse.
+inline uint32_t SigmaColdGlow(uint32_t c,int pulse){
+    if(pulse<=0||!(c>>24))return c;
+    const int r=int(c&255u),g=int((c>>8)&255u),b=int((c>>16)&255u);
+    const int hi=std::max(g,b),lo=std::min(g,b);
+    if(hi<100||lo<hi*2/3||lo<=r+24)return c;
+    const int mask=std::clamp(std::min((hi-100)*5,(lo-r-24)*8),0,255);
+    const int a=mask*std::clamp(pulse,0,255)/255;
+    if(!a)return c;
+    const int rr=std::min(255,r+16),gg=g*3/5,bb=std::min(255,hi+55);
+    const auto mix=[&](int s,int d){return uint32_t((s*(255-a)+d*a+127)/255);};
+    return (c&0xff000000u)|mix(r,rr)|(mix(g,gg)<<8)|(mix(b,bb)<<16);
+}
+
 // Measured A2 alpha bounds x303..466, y154..314 in 768x471.
 // Old +240 offset hides the disc at the grounded donor camera.
 // Keep the native 55% X rate and Y motion, register the visible
@@ -114,10 +128,11 @@ inline uint32_t AkumaShiftHue(uint32_t c,int progress){
     return (c&0xff000000u)|uint32_t(rr)|(uint32_t(gg)<<8)|(uint32_t(bb)<<16);
 }
 
-inline void StageBlend(uint32_t& dst,uint32_t src,int opacity,int light,int hue=0){
+inline void StageBlend(uint32_t& dst,uint32_t src,int opacity,int light,int hue=0,int coldPulse=0){
     const int alpha=int(src>>24)*opacity/255;
     if(alpha<1)return;
     if(hue)src=AkumaShiftHue(src,hue);
+    if(coldPulse)src=SigmaColdGlow(src,coldPulse);
     if(alpha==255&&light==255){dst=src;return;}
     const int inv=255-alpha;
     const int sr=int(src&255u)*light/255,sg=int((src>>8)&255u)*light/255,sb=int((src>>16)&255u)*light/255;
@@ -129,7 +144,7 @@ inline void StageBlend(uint32_t& dst,uint32_t src,int opacity,int light,int hue=
 
 template<class Image>
 inline void StageBlit(std::vector<uint32_t>& target,int width,int height,const Image& source,
-                      StageRect crop,StageRect rect,int brightness=255,int opacity=255,bool flip=false,int hue=0){
+                      StageRect crop,StageRect rect,int brightness=255,int opacity=255,bool flip=false,int hue=0,int coldPulse=0){
     if(!source.Valid()||width<1||width>384||height<1||crop.w<=0||crop.h<=0||rect.w<=0||rect.h<=0||opacity<=0)return;
     const int x0=std::max(0,rect.x),y0=std::max(0,rect.y);
     const int x1=std::min(width,rect.x+rect.w),y1=std::min(height,rect.y+rect.h);
@@ -147,9 +162,9 @@ inline void StageBlit(std::vector<uint32_t>& target,int width,int height,const I
         auto* dst=target.data()+size_t(y)*width+x0;
         if(direct){
             const auto* src=row+crop.x+x0-rect.x;
-            for(int x=0;x<x1-x0;++x)StageBlend(dst[x],src[x],opacity,brightness,hue);
+            for(int x=0;x<x1-x0;++x)StageBlend(dst[x],src[x],opacity,brightness,hue,coldPulse);
         }else{
-            for(int x=0;x<x1-x0;++x)StageBlend(dst[x],row[columns[size_t(x)]],opacity,brightness,hue);
+            for(int x=0;x<x1-x0;++x)StageBlend(dst[x],row[columns[size_t(x)]],opacity,brightness,hue,coldPulse);
         }
     }
 }
