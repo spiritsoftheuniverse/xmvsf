@@ -263,6 +263,18 @@ struct SelectionAudioEvidence {
 // the shadow scroll pair FF53C6/FF53C8 reaches the actual CPS-A
 // registers 9/10 at 852. Use that published raster edge, not a timer,
 // the pick count, or the sound queue. Stage/character IDs are irrelevant.
+// Native Arcade replay frame 463 -> 464: FF5140 00 -> 01,
+// FF5149 00 -> 02, FF5113 00 -> 06, CPU picks 0012/0014 -> 0016/0006.
+// Announcement is the cancellation cutoff; the later VS raster still
+// owns the actual screen handoff. Ignore stale data while picks remain.
+inline constexpr bool SelectionAnnouncement(bool picksPending,unsigned transition){
+    return !picksPending&&transition>=1u&&transition<=3u;
+}
+// Replay 464..558: priority 7, separate fighter palette banks:
+// P1 point/reserve 0C/0D, P2 point/reserve 0F/10. No UI/background banks.
+inline constexpr bool SelectionFighterObject(unsigned priority,unsigned palette){
+    return priority==7u&&(palette==12u||palette==13u||palette==15u||palette==16u);
+}
 inline constexpr bool VersusRasterPublished(unsigned transition,unsigned substep,
     unsigned scrollY,unsigned scrollX,unsigned shadowY,unsigned shadowX){
     return transition==3u && substep>=2u &&
