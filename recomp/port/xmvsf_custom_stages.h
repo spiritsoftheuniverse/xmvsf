@@ -513,6 +513,14 @@ class CustomStage {
                 if(l->role=="skytop"||l->role=="skybottom")Tile(l->image,px+(l->role=="skytop"?-1:1)*int(elapsed/15),top+l->y);
                 else Draw(l->image,px,top+l->y);
             }
+        }else if(id_==8){
+            // Back eyes fade A(0004) -> B(0003); water A(0002) -> B(0001).
+            // Both pairs share their layer's exact camera registration.
+            CavePairBlit(pixels_,W,H,layers_[4].image,layers_[3].image,
+                         CaveLayerRect(x,y,30),CaveFade(elapsed,360));
+            CavePairBlit(pixels_,W,H,layers_[2].image,layers_[1].image,
+                         CaveLayerRect(x,y,65),CaveFade(elapsed,120));
+            Draw(layers_[0].image,-x,top); // full native floor/collision camera
         }else if(id_==7){
             const auto& a=layers_[0].image;const auto& b=layers_[1].image;const auto& c=layers_[2].image;
             Tile(c,(WorldW-c.width)/2-x*30/100,top+WorldH-c.height+int(elapsed/5),true);
@@ -572,6 +580,15 @@ public:
                     int yy=0,spread=0;if(in>>yy>>spread){
                         boomerOffset_=std::clamp(yy,-256,256);boomerSpread_=std::clamp(spread,-384,384);
                     }
+                }
+                break;
+            case 8:
+                for(const char* name:{"0000_groundA","0001_middleB","0002_middleA",
+                                      "0003_bgB","0004_bgA"}){
+                    Add(std::string("mvc2cave/extracted/mvc2cave_")+name+".png","layer");
+                    const auto& image=layers_.back().image;
+                    if(image.width!=WorldW||image.height!=WorldH)
+                        throw std::runtime_error("Mystic Cavern layers must be 768x471");
                 }
                 break;
             default:return false;
