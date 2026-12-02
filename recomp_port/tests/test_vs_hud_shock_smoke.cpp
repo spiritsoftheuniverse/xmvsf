@@ -145,6 +145,16 @@ int main() {
     NoteCombatHudInk(8,15736);
     assert(HudStep(8,15846)==0);
     assert(HudStep(8,15847)==1);
+    // New challenger: FF5000 remains 08h through selection and VS wipe.
+    state.Observe(8,7,7,8,16000,true);
+    state.Observe(4,0,1,8,16100,true);
+    state.Observe(4,0,7,8,16423,true);
+    state.PublishedVersus(16423);
+    assert(state.sequence==4&&clock.primed&&!clock.armed);
+    state.Observe(8,0,7,8,16471,true);
+    assert(state.sequence==4); // no duplicate at match setup
+    state.Observe(8,0,7,0,16473,true);
+    assert(state.sequence==4);
     assert(!XM87392::visible(0, 0, 0));
     assert(XM87392::visible(0, 0, 30));
     return 0;
