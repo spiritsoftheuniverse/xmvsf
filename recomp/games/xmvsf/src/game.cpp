@@ -105,6 +105,7 @@ void RegisterChoosing(); // choosing.cpp
 void RegisterColours(); // colours.cpp
 void RegisterBattle(); // battle.cpp
 void ChoosingBeforeFrame(Machine &machine);
+void ChoosingCancelBeforeRouting(Machine &machine);
 void ChoosingLayoutBeforeCpu(Machine &machine);
 void ChoosingLayoutAfterFrame(Machine &machine);
 void ApplySelectionPalettes(Machine &machine);
@@ -174,6 +175,7 @@ void RegisterGame() {
         ChoosingBeforeFrame(machine);
         marvel::WidescreenBeforeFrame(machine);
         const uint16_t physicalP1=machine.players[0];
+        ChoosingCancelBeforeRouting(machine);
         session::BeforeFrame(machine);
         CustomTrainingBefore(machine,physicalP1);
         LocalVersusBootBefore(machine);
