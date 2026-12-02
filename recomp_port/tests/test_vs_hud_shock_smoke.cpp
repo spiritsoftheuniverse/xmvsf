@@ -81,6 +81,15 @@ int main() {
     assert(HyperHudSource(8,7,2,0x158c8,344,200,1,1,false));
     assert(HyperHudSource(8,7,2,0x15b20,8,192,2,1,false));
     assert(HyperHudSource(8,7,2,0x15b3e,348,200,2,1,false));
+    // Replay 3176..3858: previously omitted empty strip and zero glyph.
+    assert(HyperHudSource(8,7,2,0x15420,24,200,1,1,false));
+    assert(HyperHudSource(8,7,2,0x15420,344,200,1,1,false));
+    assert(HyperHudSource(8,7,1,0x15b20,8,192,2,1,false));
+    assert(HyperHudSource(8,7,1,0x15b22,12,200,2,1,false));
+    assert(HyperHudSource(8,7,1,0x15b20,344,192,2,1,false));
+    assert(!HyperHudSource(8,7,1,0x15b20,8,191,2,1,false));
+    assert(!HyperHudSource(8,7,2,0x15420,24,200,1,1,true));
+    assert(!HyperHudSource(8,7,2,0x15420,24,20,1,1,false));
     assert(!HyperHudSource(8,7,0x19,0x1ad50,24,200,1,1,true));
     assert(!HyperHudSource(8,7,2,0x158c8,25,200,1,1,false));
     assert(!HyperHudSource(8,7,2,0x158c8,24,200,1,1,true));
