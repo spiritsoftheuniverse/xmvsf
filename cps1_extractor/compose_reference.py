@@ -13,10 +13,10 @@ def compose(folder):
     folder=Path(folder)
     scene=json.loads((folder/"scene.json").read_text(encoding="utf-8"))
     sid=scene["stage_id"]
-    if sid not in (1,2,4,5,6,7): raise ValueError("Reference composition not implemented for this stage")
+    if sid not in (1,2,4,5,6,7,8): raise ValueError("Reference composition not implemented for this stage")
     # Resting Dhalsim uses Scroll 2 temple and Scroll 3 foreground
     # elephants. Scroll 1 is alternate elephant art, not another pair.
-    layers=[3,2,1] if sid in (1,5,6) else [1,2,3] if sid in (2,4) else [2,3]
+    layers=[3,2,1] if sid in (1,5,6) else [1,2,3] if sid in (2,4) else [2,3,1] if sid==8 else [2,3]
     canvas=bytearray(W*H*4)
     for layer in layers:
         if sid==6 and layer==1: continue
@@ -53,10 +53,10 @@ def compose(folder):
 
 def main():
     ap=argparse.ArgumentParser()
-    ap.add_argument("--stage",choices=("Zangief","Chun_Li","Ken","Blanka","E_Honda","Dhalsim","all"),default="Zangief")
+    ap.add_argument("--stage",choices=("M_Bison","Zangief","Chun_Li","Ken","Blanka","E_Honda","Dhalsim","all"),default="M_Bison")
     ap.add_argument("--root",type=Path,default=Path(__file__).resolve().parent/"exports"/"sf2hf"/"stages")
     args=ap.parse_args()
-    names={"Zangief":"06_Zangief","Chun_Li":"05_Chun_Li","Ken":"04_Ken","Blanka":"02_Blanka","E_Honda":"01_E_Honda","Dhalsim":"07_Dhalsim"}
+    names={"M_Bison":"08_M_Bison","Zangief":"06_Zangief","Chun_Li":"05_Chun_Li","Ken":"04_Ken","Blanka":"02_Blanka","E_Honda":"01_E_Honda","Dhalsim":"07_Dhalsim"}
     for stage in names.values() if args.stage=="all" else (names[args.stage],):
         compose(args.root/stage)
 if __name__=="__main__":
