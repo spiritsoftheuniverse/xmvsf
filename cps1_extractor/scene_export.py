@@ -83,8 +83,19 @@ def extract_editable_scenes(p,g,out):
         original={l:png_pixels(folder/f"scroll{l}.png")[2] for l in maps}
         obj=bytearray(W*H*4)
         scene_actors=[]; static=[]
+        isolated_scenery={}; pixel_coverage={}
+        elephant_ids=set()
+        if sid==7:
+            from elephant_pixels import extract_elephants
+            isolated,isolated_scenery,pixel_coverage=extract_elephants(folder,actors,maps,entries,original,g)
+            scene_actors.extend(isolated)
+            elephant_ids={a["actor"] for a in isolated}
+            totals["detached_actors"]+=len(isolated)
+            totals["scroll_frames"]+=sum(a["frame_count"] for a in isolated)
+            totals["scroll_clips"]+=sum(len(a["clips"]) for a in isolated)
         for actor in actors:
             i=actor["index"]; clips=actor["clips"]
+            if i in elephant_ids: continue
             # Static OBJ geometry is kept in-place and as an individual PNG.
             if actor.get("classification")=="static_verified" and "static" in clips:
                 if actor["pool"]!=8 or not (actor["selector"]==0x19 or (actor["selector"]==0x33 and actor["subselector"]<5)) or not actor.get("static_evidence"):
@@ -136,15 +147,15 @@ def extract_editable_scenes(p,g,out):
                     end=src+size*4
                     d=((y*size-by+yy)*bw+x*size-bx)*4
                     base[d:d+size*4]=original[layer][src:end]
-            save(dest/"initial.png",base,bw,bh)
-            totals["detached_actors"]+=1
-            totals["detached_tiles"]+=len(match)
+            # A native patch is not an isolated character. Save it for
+            # inspection, but do not erase its rectangle from scenery.
+            save(dest/"raw_patch.png",base,bw,bh)
             scene_actors.append(dict(actor=i,layer=layer,depth=actor["depth"],
                 native_x=actor["x"],native_y=actor["y"],scroll_attachment=actor["scroll"],
-                x=bx,y=by,width=bw,height=bh,file=f"actors/{i:03d}/initial.png",
-                matched_tiles=len(match),classification="stateful",status="initial pose detached",
+                x=bx,y=by,width=bw,height=bh,raw_patch=f"actors/{i:03d}/raw_patch.png",
+                matched_tiles=len(match),classification="stateful",status="mixed tile patch; pixel ownership unresolved",
                 transition=actor.get("transition"),parent=actor.get("parent"),
-                clip_source="actors.json",rendering="tile replacements; preserve underlying alpha and native attributes",
+                clip_source="actors.json",rendering="raw native tile replacements, not isolated sprites; do not composite as actors",
                 fight_patch_origin_px=[origin[0]*size,origin[1]*size]))
             palette=maps[layer]["palette_words"]
             for state,clip in clips.items():
@@ -162,28 +173,26 @@ def extract_editable_scenes(p,g,out):
                     for x,y,t,a in frame_tiles(frame,layer,anchor,entries[layer]):
                         stamp(pix,fw,fh,tile_rgba(g,layer,t,a,palette),size,size,x*size,y*size)
                         writes.append([x,y,t,a])
-                    name=f"{state}_{f:03d}.png"
+                    name=f"raw_{state}_{f:03d}.png"
                     save(dest/name,pix,fw,fh)
                     manifest["frames"].append(dict(file=name,pc=frame["pc"],ticks=frame["ticks"],
                         flags=frame["flags"],next=frame["next"],width=fw,height=fh,tile_writes=writes))
                     totals["scroll_frames"]+=1
-                write_json(dest/f"{state}.json",manifest)
-        unresolved=[a["actor"] for a in scene_actors if a.get("status")!="initial pose detached" and a.get("classification")!="controller"]
+                manifest["rendering"]="raw tile patches; may include static scenery"
+                write_json(dest/f"raw_{state}.json",manifest)
+        unresolved=[a["actor"] for a in scene_actors if a.get("status")!="full pose isolated by pixel ownership" and a.get("classification")!="controller"]
         totals["unresolved_actors"]+=len(unresolved)
         totals["per_stage"].append(dict(stage_id=sid,name=stage["name"],actor_records=len(actors),
-            static_verified=len(static),detached=sum(a.get("status")=="initial pose detached" for a in scene_actors),
+            static_verified=len(static),detached=sum(a.get("status")=="full pose isolated by pixel ownership" for a in scene_actors),
             unresolved=unresolved))
         layers=[]
         for layer in (1,2,3):
-            size=SIZE[layer]; pix=bytearray(original[layer])
-            for x,y in removed[layer]:
-                for yy in range(size):
-                    d=((y*size+yy)*W+x*size)*4
-                    pix[d:d+size*4]=bytes(size*4)
+            pix=isolated_scenery.get(layer,original[layer])
             filename=f"scenery_scroll{layer}.png"
             save(folder/filename,pix,W,H)
             layers.append(dict(layer=layer,file=filename,original=f"scroll{layer}.png",
-                               removed_tiles=len(removed[layer])))
+                               removed_tiles=0,pixel_ownership=pixel_coverage.get(layer),
+                               separation_status="pixel-audited" if layer in isolated_scenery else "original preserved; mixed actor patches unresolved"))
         save(folder/"static_objects.png",obj,W,H)
         minx,maxx,miny,maxy=struct.unpack_from(">4H",p,0xa5846+sid*8)
         ground=struct.unpack_from(">H",p,0xa58c6+sid*2)[0]
@@ -200,9 +209,10 @@ def extract_editable_scenes(p,g,out):
             scenery=layers,static_objects=dict(file="static_objects.png",objects=static),
             actors=scene_actors,actor_source="actors.json",
             static_merge_policy="Only native verified stationary OBJ; never merge stateful, interactive or unresolved actors",
+            pixel_ownership=pixel_coverage,
             unresolved_actor_ids=unresolved,
             completeness="Partial: unresolved actors may still be embedded in source scroll layers; hidden scenery, row scroll and priority composition pending")
         write_json(folder/"scene.json",scene)
-        print(f"{stage['name']}: detached {sum(len(x) for x in removed.values())} native actor tiles, {len(static)} placed OBJ assets")
+        print(f"{stage['name']}: {len(elephant_ids)} pixel-isolated actors, {len(static)} static OBJ assets; {len(unresolved)} unresolved")
     write_json(out/"scene_report.json",totals)
     return totals
