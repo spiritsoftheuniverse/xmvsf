@@ -20,6 +20,16 @@ int main(int argc,char** argv){
     assert(c.Cycle(0,0,-1));assert(c.Get(0,c.Selected(0,0)));
     assert(!c.Cycle(0,39,1));
     assert(c.gridOwner[0]==0&&c.gridOwner[1]==1);
+    assert(c.GridSelected(0)==c.Selected(0,0)&&c.GridSelected(2)==1);
+    // Old owner-only preferences and new explicit shared-grid slot
+    // restore ALL cells independently of the cursor's first visit.
+    Catalog restored;assert(restored.Parse(json.str()));
+    std::istringstream oldChoices("0 0 1\n1 1 1\n2 1 1\n1 9 1\n");
+    restored.ReadChoices(oldChoices);
+    assert(restored.GridSelected(0)==1&&restored.GridSelected(2)==1&&restored.GridSelected(18)==1);
+    std::istringstream newChoices("0 9 0\n1 9 1\n2 9 1\n3 9 2\n");
+    restored.ReadChoices(newChoices);
+    assert(restored.Selected(0,18)==0&&restored.Selected(1,18)==1&&restored.GridSelected(18)==2);
     Slot base{},changed{};
     base.pens.fill(0x111);changed.pens.fill(0x234);
     assert(ProjectRGB(0x111111,base,base)==0x111111);
@@ -35,6 +45,31 @@ int main(int argc,char** argv){
     assert(ProjectProfileRGB(2,0x334455,cyclops,cyclops)==0x334455);
     const auto& ryu=*c.Get(0x12,0);const auto& ryuK=*c.Get(0x12,1);
     assert(ProjectProfileRGB(0x12,0xffffff,ryu,ryuK)==0xffffff);
+    // Ryu's actual large and grid source colors share white between
+    // cloth and eye. The authored pixel locations resolve that collision.
+    assert(ProjectSelectorPortraitPixel(18,0xfff0f0f0,60,65,ryu,ryuK)==0xff555544);
+    assert(ProjectSelectorPortraitPixel(18,0xfff0f0f0,73,20,ryu,ryuK)==0xfff0f0f0);
+    assert(ProjectGridPixel(18,0xfff8f8f8,8,19,ryu,ryuK)==0xff555544);
+    assert(ProjectGridPixel(18,0xfff8f8f8,18,11,ryu,ryuK)==0xfff8f8f8);
+    uint16_t clothBank[16]={0xa111,0xafff,0xaced,0xabcb,0xa9a9,0xa787};
+    uint16_t eyeBank[16]={0xa111,0xafff,0xafc9,0xafa7};
+    ProjectVersusBank(18,clothBank,ryu,ryuK);
+    ProjectVersusBank(18,eyeBank,ryu,ryuK);
+    assert(clothBank[1]==0xa455&&clothBank[2]==0xa334&&eyeBank[1]==0xafff);
+    // Check representative actual source colors for every grid cell.
+    const unsigned sample[][3]={{0,0xeeee00,3},{2,0x2222ff,1},{4,0xccccdd,3},
+        {6,0x116622,13},{8,0xc09040,3},{10,0xf0d000,5},{12,0xaa4422,8},
+        {14,0xff1111,3},{18,0xc8e8d8,9},{20,0xd00000,9},{22,0x4090f0,9},
+        {24,0x802010,4},{26,0xf6d594,2},{28,0xee0000,2},{30,0x440077,8},
+        {32,0xf09020,8},{34,0x60a0c0,8},{36,0x0058f0,7}};
+    for(auto& item:sample){
+        assert(GridSourcePen(item[0],item[1])==int(item[2]));
+        const auto& a=*c.Get(item[0],0);const auto& b=*c.Get(item[0],1);
+        const uint32_t pixel=WithPixelRGB(0xff000000,item[1]);
+        assert(ProjectGridPixel(item[0],pixel,0,0,a,a)==pixel);
+        assert(ProjectGridPixel(item[0],pixel,0,0,a,b)==WithPixelRGB(pixel,
+            ApplyAuthoredPortraitPen(item[1],a,b,{int(item[2]),100})));
+    }
     assert((ProjectProfileWord(2,0xa22d,cyclops,alternate)&0xf000u)==0xa000u);
     // Source-exact authored shade -> material ownership. In particular,
     // Juggernaut helmet colors must never land in the skin ramp.

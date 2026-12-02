@@ -19,7 +19,8 @@ struct Slot {
 struct Catalog {
     std::array<std::array<Slot,9>,19> rows{};
     std::array<std::array<unsigned,19>,2> choices{};
-    std::array<unsigned,19> gridOwner{}; // last player to cycle this shared grid cell
+    std::array<unsigned,19> gridOwner{}; // legacy owner and last player to cycle
+    std::array<unsigned,19> gridChoices{}; // actual shared display slot, persisted independently
     std::string choicePath;
     bool loaded=false;
     static int Hex(char c) {
@@ -144,13 +145,32 @@ struct Catalog {
         }
         if(loaded){
             std::ifstream f(choicePath);
-            unsigned side,id,slot;
-            while(f>>side>>id>>slot){
-                if(side<2&&id<19&&slot<9&&rows[id][slot].valid)choices[side][id]=slot;
-                if(side==2&&id<19&&slot<2)gridOwner[id]=slot;
-            }
+            ReadChoices(f);
         }
         return loaded;
+    }
+    // Load the entire remembered roster before the first selector frame.
+    // Old files store the grid owner only; migrate them without resetting
+    // either player's individual palette selection.
+    void ReadChoices(std::istream& f){
+        choices={};gridOwner={};gridChoices={};
+        std::array<bool,19> ownerSeen{},gridSeen{};
+        unsigned side,id,slot;
+        while(f>>side>>id>>slot){
+            if(id>=19)continue;
+            if(side<2&&slot<9&&rows[id][slot].valid)choices[side][id]=slot;
+            if(side==2&&slot<2){gridOwner[id]=slot;ownerSeen[id]=true;}
+            if(side==3&&slot<9&&rows[id][slot].valid){gridChoices[id]=slot;gridSeen[id]=true;}
+        }
+        for(unsigned id=0;id<19;++id){
+            if(!ownerSeen[id]&&choices[0][id]==0&&choices[1][id]!=0)gridOwner[id]=1;
+            if(!gridSeen[id])gridChoices[id]=choices[gridOwner[id]][id];
+        }
+    }
+    unsigned GridSelected(unsigned rom)const {
+        if(!ValidId(rom))return 0;
+        const unsigned slot=gridChoices[rom/2];
+        return Get(rom,slot)?slot:0;
     }
     void Save()const {
         if(choicePath.empty())return;
@@ -158,7 +178,10 @@ struct Catalog {
         if(!f)return;
         for(unsigned side=0;side<2;++side)for(unsigned id=0;id<19;++id)
             f<<side<<' '<<id<<' '<<choices[side][id]<<'\n';
-        for(unsigned id=0;id<19;++id)f<<2<<' '<<id<<' '<<gridOwner[id]<<'\n';
+        for(unsigned id=0;id<19;++id){
+            f<<2<<' '<<id<<' '<<gridOwner[id]<<'\n';
+            f<<3<<' '<<id<<' '<<gridChoices[id]<<'\n';
+        }
     }
     static bool ValidId(unsigned rom){return rom<=36u&&!(rom&1u);}
     unsigned Selected(unsigned side,unsigned rom)const {
@@ -173,7 +196,7 @@ struct Catalog {
         auto& v=choices[side][rom/2];
         for(unsigned i=1;i<=9;++i){
             const unsigned next=(v+9u+(direction>0?i:9u-i))%9u;
-            if(Get(rom,next)){if(v==next)return false;v=next;gridOwner[rom/2]=side;Save();return true;}
+            if(Get(rom,next)){if(v==next)return false;v=next;gridOwner[rom/2]=side;gridChoices[rom/2]=next;Save();return true;}
         }
         return false;
     }
@@ -605,6 +628,410 @@ inline uint16_t ProjectProfileWord(unsigned rom,uint16_t word,const Slot& origin
     const unsigned c=ProjectProfileRGB(rom,rgb,original,wanted);
     return uint16_t((word&0xf000u)|((((c>>16)&255u)+8u)/17u<<8)|
         ((((c>>8)&255u)+8u)/17u<<4)|((c&255u)+8u)/17u);
+}
+// The 384x224 Characters.png contains 18 small independently authored
+// cells. Their exact source colors differ from the 160x120 portraits
+// (including mixed 4-bit expansion rules). Never use large portrait
+// shade calibration to guess a small cell's material ownership.
+inline int GridSourcePen(unsigned rom,unsigned rgb){
+    switch(rom){
+    case 0u:
+        switch(rgb){
+        case 0x000000u:return 0;
+        case 0xeeee00u:return 3;
+        case 0x0044bbu:return 8;
+        case 0x0088ddu:return 9;
+        case 0x773311u:return 14;
+        case 0xcc8800u:return 5;
+        case 0x000066u:return 7;
+        case 0xeebb00u:return 4;
+        case 0xaa6600u:return 13;
+        case 0xeeaa66u:return 12;
+        case 0xffff88u:return 2;
+        case 0x00bbffu:return 10;
+        case 0xffffffu:return 6;
+        case 0xffcc88u:return 11;
+        default:return -1;
+        }
+    case 2u:
+        switch(rgb){
+        case 0x2222ffu:return 1;
+        case 0x2222ddu:return 2;
+        case 0x0077ffu:return 0;
+        case 0x995500u:return 9;
+        case 0x222299u:return 3;
+        case 0x222222u:return 14;
+        case 0xffee22u:return 6;
+        case 0xffff22u:return 5;
+        case 0xffbb22u:return 7;
+        case 0xbb7711u:return 8;
+        case 0xff2222u:return 13;
+        case 0xeecc99u:return 11;
+        case 0xffeebbu:return 10;
+        case 0x222266u:return 4;
+        case 0xccaa77u:return 12;
+        default:return -1;
+        }
+    case 4u:
+        switch(rgb){
+        case 0xccccddu:return 3;
+        case 0xeeeeffu:return 2;
+        case 0xffffffu:return 1;
+        case 0xbb7744u:return 11;
+        case 0xaaaabbu:return 4;
+        case 0x777788u:return 5;
+        case 0x000000u:return 0;
+        case 0x555566u:return 6;
+        case 0xffcc00u:return 9;
+        case 0x995522u:return 12;
+        case 0xff0000u:return 8;
+        case 0xdd9900u:return 10;
+        case 0x333344u:return 7;
+        case 0x773300u:return 13;
+        case 0x551100u:return 14;
+        default:return -1;
+        }
+    case 6u:
+        switch(rgb){
+        case 0x442200u:return 5;
+        case 0x116622u:return 13;
+        case 0xffeeaau:return 1;
+        case 0x995500u:return 4;
+        case 0xffff22u:return 6;
+        case 0xffffffu:return 0;
+        case 0x11aa44u:return 11;
+        case 0xeeaa77u:return 2;
+        case 0xffbb00u:return 8;
+        case 0x224411u:return 13;
+        case 0xffdd00u:return 7;
+        case 0xcc8822u:return 3;
+        case 0xcc8800u:return 8;
+        case 0x882211u:return 5;
+        case 0xee0000u:return 14;
+        default:return -1;
+        }
+    case 8u:
+        switch(rgb){
+        case 0x805030u:return 5;
+        case 0xc09040u:return 3;
+        case 0xc04050u:return 7;
+        case 0x801030u:return 8;
+        case 0xf0d032u:return 2;
+        case 0x311020u:return 8;
+        case 0x503000u:return 6;
+        case 0x000090u:return 12;
+        case 0x0050d0u:return 11;
+        case 0x7093f0u:return 10;
+        case 0x000070u:return 13;
+        case 0xb07040u:return 4;
+        case 0xe0a070u:return 1;
+        case 0xf0e090u:return 0;
+        case 0x90e0e0u:return 9;
+        case 0xf0f0f0u:return -1;
+        default:return -1;
+        }
+    case 10u:
+        switch(rgb){
+        case 0xf0d000u:return 5;
+        case 0xb03000u:return 11;
+        case 0x101000u:return 14;
+        case 0xe0d0c0u:return 1;
+        case 0xf0f0f0u:return 0;
+        case 0x800000u:return 12;
+        case 0xe0a000u:return 6;
+        case 0x600000u:return 13;
+        case 0xe09050u:return 3;
+        case 0xd0c0b0u:return 2;
+        case 0xc07030u:return 4;
+        case 0x805000u:return 9;
+        case 0xb07000u:return 7;
+        case 0x503000u:return 10;
+        case 0xa06000u:return 8;
+        case 0x000000u:return 14;
+        default:return -1;
+        }
+    case 12u:
+        switch(rgb){
+        case 0xaa4422u:return 8;
+        case 0xdd6622u:return 7;
+        case 0xffaa77u:return 6;
+        case 0x883322u:return 9;
+        case 0x111111u:return 0;
+        case 0x551100u:return 10;
+        case 0xdd9933u:return 4;
+        case 0xaa6611u:return 5;
+        case 0xffeeaau:return 2;
+        case 0xffbb77u:return 3;
+        case 0xffffffu:return 1;
+        default:return -1;
+        }
+    case 14u:
+        switch(rgb){
+        case 0xff1111u:return 3;
+        case 0x111111u:return 0;
+        case 0xdd1111u:return 4;
+        case 0xaa66eeu:return 12;
+        case 0x7733aau:return 13;
+        case 0xaa1111u:return 5;
+        case 0xbb88ffu:return 11;
+        case 0xddaaffu:return 10;
+        case 0x661188u:return 14;
+        case 0xff8877u:return 2;
+        case 0xaa5511u:return 9;
+        case 0xdd8877u:return 8;
+        case 0xffaa88u:return 7;
+        case 0xffffffu:return 1;
+        case 0xffdd99u:return 6;
+        default:return -1;
+        }
+    case 18u:
+        switch(rgb){
+        case 0xc8e8d8u:return 9;
+        case 0xf8a870u:return 2;
+        case 0xe88850u:return 3;
+        case 0xf8c898u:return 1;
+        case 0xf8f8f8u:return 8;
+        case 0xb86040u:return 4;
+        case 0x883000u:return 5;
+        case 0xb80000u:return 14;
+        case 0xa80000u:return 7;
+        case 0xb8c8b8u:return 10;
+        case 0xf80000u:return 13;
+        case 0x98a898u:return 11;
+        case 0x101010u:return 0;
+        default:return -1;
+        }
+    case 20u:
+        switch(rgb){
+        case 0xf0d020u:return 13;
+        case 0xd00000u:return 9;
+        case 0xf0f0c0u:return 1;
+        case 0xf04000u:return 8;
+        case 0xe09000u:return 14;
+        case 0xf0d090u:return 2;
+        case 0xe0a060u:return 3;
+        case 0xb07040u:return 4;
+        case 0xb00000u:return 10;
+        case 0x900000u:return 11;
+        case 0x905020u:return 5;
+        case 0x101010u:return 0;
+        case 0xf0f0a0u:return 7;
+        case 0x700000u:return 12;
+        case 0xf0f0f0u:return 6;
+        default:return -1;
+        }
+    case 22u:
+        switch(rgb){
+        case 0xf0a070u:return 2;
+        case 0x4090f0u:return 9;
+        case 0xf0e0a0u:return 1;
+        case 0x0030a0u:return 11;
+        case 0x0060d0u:return 10;
+        case 0xe08060u:return 3;
+        case 0xb05030u:return 4;
+        case 0x803010u:return 5;
+        case 0x502000u:return 6;
+        case 0xf0f0f0u:return 0;
+        case 0xf0f020u:return 13;
+        case 0x70c0f0u:return 8;
+        case 0xa0f0f0u:return 7;
+        case 0x001070u:return 12;
+        case 0x904020u:return 14;
+        default:return -1;
+        }
+    case 24u:
+        switch(rgb){
+        case 0x802010u:return 4;
+        case 0xa05020u:return 3;
+        case 0xe0d0d0u:return 12;
+        case 0x906070u:return 14;
+        case 0xc0a0b0u:return 13;
+        case 0xd09060u:return 1;
+        case 0xc07050u:return 2;
+        case 0x101010u:return 0;
+        case 0xf00000u:return 6;
+        case 0xd0a000u:return 8;
+        case 0x601000u:return 5;
+        case 0xb08000u:return 9;
+        case 0x705000u:return 11;
+        case 0x907000u:return 10;
+        case 0xf0d000u:return 7;
+        default:return -1;
+        }
+    case 26u:
+        switch(rgb){
+        case 0xf6d594u:return 2;
+        case 0xe6a462u:return 3;
+        case 0x733100u:return 6;
+        case 0xb47341u:return 4;
+        case 0x412000u:return 0;
+        case 0x945220u:return 5;
+        case 0xf6f6c5u:return 1;
+        case 0xa4b4a4u:return 12;
+        case 0xf6f6f6u:return 11;
+        default:return -1;
+        }
+    case 28u:
+        switch(rgb){
+        case 0xee0000u:return 2;
+        case 0xcc0000u:return 3;
+        case 0x446655u:return 9;
+        case 0xff4400u:return 1;
+        case 0x002222u:return 0;
+        case 0x990000u:return 4;
+        case 0xeebb77u:return 11;
+        case 0x223322u:return 10;
+        case 0xbb8844u:return 12;
+        case 0x774422u:return 14;
+        case 0x996611u:return 13;
+        case 0xaaccbbu:return 7;
+        case 0x660000u:return 5;
+        case 0x779988u:return 8;
+        case 0xddffeeu:return 6;
+        default:return -1;
+        }
+    case 30u:
+        switch(rgb){
+        case 0x111111u:return 0;
+        case 0xff0000u:return 6;
+        case 0x882200u:return 3;
+        case 0x661100u:return 4;
+        case 0x440000u:return 5;
+        case 0xbb0000u:return 7;
+        case 0x330066u:return 9;
+        case 0x440077u:return 8;
+        case 0xaa4422u:return 2;
+        case 0x220055u:return 10;
+        case 0x551199u:return 8;
+        default:return -1;
+        }
+    case 32u:
+        switch(rgb){
+        case 0xf0c0a0u:return 1;
+        case 0xe0a070u:return 2;
+        case 0xc07050u:return 3;
+        case 0xf09020u:return 8;
+        case 0xf0f0a0u:return 6;
+        case 0xf0c040u:return 7;
+        case 0xc06010u:return 9;
+        case 0x603000u:return 5;
+        case 0x905020u:return 4;
+        case 0x006040u:return 11;
+        case 0x004020u:return 13;
+        case 0x008050u:return 10;
+        case 0x005030u:return 12;
+        case 0x002010u:return 14;
+        case 0xf0f0f0u:return 0;
+        default:return -1;
+        }
+    case 34u:
+        switch(rgb){
+        case 0x60a0c0u:return 8;
+        case 0x408090u:return 9;
+        case 0xf05000u:return 12;
+        case 0x60c0f0u:return 7;
+        case 0x804020u:return 5;
+        case 0xf0b080u:return 2;
+        case 0xf0d0a0u:return 1;
+        case 0x502000u:return 6;
+        case 0xc06040u:return 4;
+        case 0xe09060u:return 3;
+        case 0xf0f000u:return 14;
+        case 0x206060u:return 10;
+        case 0xf0f0b0u:return 13;
+        case 0x004040u:return 11;
+        case 0x101010u:return 0;
+        default:return -1;
+        }
+    case 36u:
+        switch(rgb){
+        case 0xf0e0a0u:return 1;
+        case 0xf0b880u:return 2;
+        case 0xe08058u:return 3;
+        case 0x0058f0u:return 7;
+        case 0x0098f0u:return 6;
+        case 0xb84828u:return 4;
+        case 0x681808u:return 5;
+        case 0xe0a000u:return 14;
+        case 0xf0f018u:return 13;
+        case 0x0028d0u:return 8;
+        case 0x000038u:return 12;
+        case 0x001880u:return 10;
+        case 0x000858u:return 11;
+        case 0x0018a0u:return 9;
+        case 0xf0f0f0u:return 0;
+        default:return -1;
+        }
+    default:return -1;
+    }
+}
+inline unsigned PixelRGB(uint32_t pixel){
+    return ((pixel&255u)<<16)|(pixel&0xff00u)|((pixel>>16)&255u);
+}
+inline uint32_t WithPixelRGB(uint32_t pixel,unsigned rgb){
+    return (pixel&0xff000000u)|((rgb&255u)<<16)|(rgb&0xff00u)|((rgb>>16)&255u);
+}
+inline uint32_t ProjectGridPixel(unsigned rom,uint32_t pixel,unsigned x,unsigned y,
+                                 const Slot& base,const Slot& wanted){
+    if(!(pixel>>24))return pixel;
+    const unsigned rgb=PixelRGB(pixel);
+    int pen=GridSourcePen(rom,rgb);
+    // Source cell Ryu: the single white eye pixel is (18,11).
+    // The other 79 pixels of the same RGB are cloth highlights.
+    if(rom==0x12u&&rgb==0xf8f8f8u&&x==18u&&y==11u)pen=6;
+    if(pen<0)return pixel; // preserve authored ink and unknown colors
+    return WithPixelRGB(pixel,ApplyAuthoredPortraitPen(rgb,base,wanted,{pen,100}));
+}
+// Ryu's source large portrait contains two identical white eye pixels at
+// (73,20)/(74,20); all other white components touch the cloth ramp.
+// Keep ownership separate even though Original P body pens 6/8 are equal.
+inline int RyuGiPen(unsigned rgb){
+    const unsigned k=(((rgb>>20)&15u)<<8)|(((rgb>>12)&15u)<<4)|((rgb>>4)&15u);
+    switch(k){
+    case 0xfffu:return 8;
+    case 0xdedu:case 0xcedu:return 9;
+    case 0xbcbu:return 10;
+    case 0x9a9u:return 11;
+    case 0x787u:case 0x565u:return 12;
+    default:return -1;
+    }
+}
+inline uint32_t ProjectSelectorPortraitPixel(unsigned rom,uint32_t pixel,unsigned x,unsigned y,
+                                             const Slot& base,const Slot& wanted){
+    if(!(pixel>>24))return pixel;
+    if(rom==0x12u){
+        const unsigned rgb=PixelRGB(pixel);
+        int pen=RyuGiPen(rgb);
+        if(pen==8&&y==20u&&(x==73u||x==74u))pen=6;
+        if(pen>=0)return WithPixelRGB(pixel,ApplyAuthoredPortraitPen(rgb,base,wanted,
+            {pen, rgb==0x506050u?70u:100u}));
+    }
+    return ProjectProfilePixel(rom,pixel,base,wanted);
+}
+// Native versus portraits have five separate source palette banks. A
+// white word in a bank carrying Ryu's recognizable cloth ramp belongs
+// to that ramp; white in an unrelated bank remains the original ink.
+inline void ProjectVersusBank(unsigned rom,uint16_t* row,const Slot& base,const Slot& wanted){
+    bool ryuCloth=false;
+    if(rom==0x12u)for(unsigned pen=0;pen<15;++pen){
+        const unsigned w=row[pen]&0xfffu;
+        if(w==0xdedu||w==0xcedu||w==0xbcbu||w==0x9a9u||w==0x787u||w==0x565u)ryuCloth=true;
+    }
+    for(unsigned pen=0;pen<15;++pen){
+        const uint16_t original=row[pen];
+        const unsigned w=original&0xfffu;
+        if(rom==0x12u&&w==0xfffu){
+            if(ryuCloth)row[pen]=uint16_t((original&0xf000u)|wanted.pens[8]);
+            continue;
+        }
+        if(rom==0x12u&&ryuCloth){
+            const int idx=RyuGiPen(((w>>8)&15u)*17u*65536u+((w>>4)&15u)*17u*256u+(w&15u)*17u);
+            if(idx>=0){if(base.pens[unsigned(idx)]!=wanted.pens[unsigned(idx)])
+                row[pen]=uint16_t((original&0xf000u)|wanted.pens[unsigned(idx)]);
+                continue;}
+        }
+        row[pen]=ProjectProfileWord(rom,original,base,wanted);
+    }
 }
 inline bool MatchesRow(const uint16_t* row,const Slot& palette,unsigned line){
     for(unsigned pen=0;pen<15;++pen)if((row[pen]&0xfffu)!=palette.pens[line*16+pen])return false;
