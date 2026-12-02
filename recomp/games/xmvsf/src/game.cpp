@@ -88,6 +88,8 @@ void RegisterCoins(); // coins.cpp
 void CoinsFrame(Machine &machine);
 void RegisterCheats();
 void XmvsfHudCountersBefore(Machine& machine); // cheats.cpp
+void XmvsfWhiffMeterBefore(bool enabled);
+void XmvsfWhiffMeterAfter();
 void RegisterTitle(); // title.cpp
 void TitleFrame(Machine &machine);
 void RegisterBoard(); // board.cpp
@@ -190,6 +192,7 @@ void RegisterGame() {
         xmvsf_frames::Before(machine);
         akumaMechanics.before(machine.ram.data(),machine.cpu.rom,machine.cpu.romSize,
             static_cast<unsigned>(machine.frame+1),AkumaV4Live());
+        XmvsfWhiffMeterBefore(AkumaV4Live());
         xmvsf_f10::Capture::Get().BeforeCpu(machine);
     };
     // (the training aids see what the frame did before the cheats put things back)
@@ -202,6 +205,7 @@ void RegisterGame() {
             Ram8(xmvsf::kChoosing + xmvsf::kChoosingSize),
             Ram8(xmvsf::kFight), static_cast<unsigned>(machine.frame),
             Ram8(xmvsf::kPlaying) != 0 && machine.video.hudShock);
+        XmvsfWhiffMeterAfter(); // before replay, HUD and training refill
         xmvsf_frames::After(machine); // sample native results before training and V4 host writes
         akumaMechanics.after(machine.ram.data(),machine.cpu.rom,machine.cpu.romSize,
             static_cast<unsigned>(machine.frame),AkumaV4Live());
