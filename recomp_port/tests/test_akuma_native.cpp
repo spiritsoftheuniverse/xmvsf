@@ -77,7 +77,7 @@ int main(){
     W(d,jumpSection+4,backRoot-jumpSection);
     W(d,forwardRoot+6,0x4fae);W(d,forwardRoot+16+6,0x4fb0);
     W(d,backRoot+6,0x4fae);
-    W(d,0xeaa3e+offset+6,0x59fa);W(d,0xeab12+offset+6,0x59fa);
+    W(d,0xeaa3e + offset + 6,0x59fa);W(d,0xeab12 + offset + 6,0x59fa);
     unsigned frame=20;
     auto run=[&](unsigned actor,unsigned action,unsigned mode,unsigned step,
                  unsigned y,unsigned script,unsigned anim,int64_t vx,int64_t vy,unsigned d6){
