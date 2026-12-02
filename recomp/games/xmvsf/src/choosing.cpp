@@ -36,6 +36,13 @@ namespace {
     unsigned g_paletteHeld[2]{};
     uint16_t g_paletteTeam[2][2]={{0xffffu,0xffffu},{0xffffu,0xffffu}};
     unsigned g_palettePick[2][2]{};
+    // Match costumes are owned by the joined player, not by a chooser
+    // instance. A challenger can enter while BOTH chooser phases are zero.
+    bool g_paletteChooserOpened[2]{};
+    void ClearMatchPalette(unsigned side){
+        g_paletteTeam[side][0]=g_paletteTeam[side][1]=0xffffu;
+        g_palettePick[side][0]=g_palettePick[side][1]=0u;
+    }
     // The accepted character and slot form one immutable selection.
     unsigned g_committedPalette[2][2]{};
     bool g_ryuNativeVsLogged[2][2]{};
@@ -395,6 +402,15 @@ void ChoosingBeforeFrame(Machine &machine) {
 // ownership routing so the active dummy receives the same new grid.
 void ChoosingLayoutBeforeCpu(Machine &machine) {
     g_audioFrame=machine.frame+1;
+    // Departed players must never color an Arcade CPU that replaces them.
+    // Clear on session exit or loss of ownership, not on a new grid.
+    const unsigned joined=Ram8(kPlayersIn);
+    for(unsigned side=0;side<2u;++side){
+        if(!machine.video.hudShock||!Ram8(kPlaying)||!(joined&(1u<<side))){
+            ClearMatchPalette(side);
+            g_paletteChooserOpened[side]=false;
+        }
+    }
     // Only the native XMVSF custom frontend owns this layout. Do not change
     // arcade-replay/headless/online default ROM selection when it is off.
     const bool choosing = machine.video.hudShock &&
@@ -425,6 +441,7 @@ void ChoosingLayoutBeforeCpu(Machine &machine) {
             g_earlySecond[n] = 0xFFFFu;
         }
         g_layoutRunning = false;
+        g_paletteChooserOpened[0]=g_paletteChooserOpened[1]=false;
         g_cancelGridOpen=false;g_cancelHandoff=false;
         g_accepted[0] = g_accepted[1] = 0;
         return;
@@ -443,12 +460,10 @@ void ChoosingLayoutBeforeCpu(Machine &machine) {
             g_aHeld[n] = g_bHeld[n] = g_confirmQueued[n] = false;
             g_earlySecond[n] = 0xFFFFu;
             g_paletteHeld[n]=0;
-            // Retain the accepted costume of an incumbent Arcade team.
-            // A challenger still gets a completely fresh selection.
-            const unsigned phase=Ram8(kChoosing+n*kChoosingSize);
-            const unsigned other=Ram8(kChoosing+(1u-n)*kChoosingSize);
-            if(!port::xmvsf_select::RetainedTeam(Ram8(kPlayersIn),n,phase,other,Ram8(kFight)))
-                g_paletteTeam[n][0]=g_paletteTeam[n][1]=0xffffu;
+            // Do not discard either team's accepted palette here.
+            // The first actual chooser activation below invalidates only
+            // the newly selecting side; a zero-phase incumbent survives.
+            g_paletteChooserOpened[n]=false;
         }
         g_layoutRunning = true;
         g_cancelGridOpen=true;g_cancelHandoff=false;
@@ -475,6 +490,10 @@ void ChoosingLayoutBeforeCpu(Machine &machine) {
         // MUST retain real directional input (87.477 regression lesson).
         unsigned phase = Ram8(record);
         const unsigned count = Ram8(record + 3u);
+        if((joined&(1u<<n))&&phase>=1u&&phase<=3u&&!g_paletteChooserOpened[n]){
+            g_paletteChooserOpened[n]=true;
+            ClearMatchPalette(unsigned(n));
+        }
         // The previous CPU frame has committed the first pick and the
         // custom layout has already advanced to the second cell. Its
         // original phase-02 animation timer must not own input readiness.
@@ -715,7 +734,17 @@ void ChoosingLayoutAfterFrame(Machine &machine) {
                 g_layout.index[n] = port::xmvsf_select::NextTeamIndex(g_layout.index[n]);
             }
         }
-        if (accepted == 2u && g_accepted[n] < 2u) g_commitPending = true;
+        if (accepted == 2u && g_accepted[n] < 2u) {
+            g_commitPending = true;
+            // Commit costumes when the second real pick is accepted,
+            // before any stage hook or chooser reset can lose them.
+            if((Ram8(kPlayersIn)&(1u<<n))&&g_committed[n][0]!=0xffffu&&g_committed[n][1]!=0xffffu){
+                for(unsigned pick=0;pick<2u;++pick){
+                    g_paletteTeam[n][pick]=g_committed[n][pick];
+                    g_palettePick[n][pick]=g_committedPalette[n][pick];
+                }
+            }
+        }
         g_accepted[n] = accepted;
         // A grant may outlive this CPU frame ONLY if the game actually
         // accepted it. End-of-frame expiry prevents any ghost dummy pick
@@ -806,7 +835,8 @@ uint16_t ChoosingVisualCharacterId(unsigned side) {
 // a custom costume for the same character ID on this side.
 int ChoosingMatchPalette(unsigned side,unsigned pick,unsigned id){
     if(side>=2u||pick>=2u||!(Ram8(xmvsf::kPlayersIn)&(1u<<side)))return -1;
-    if(g_layoutRunning&&g_committed[side][pick]==id)return int(g_committedPalette[side][pick]);
+    if(g_layoutRunning&&g_soundAccepted[side]>pick&&g_committed[side][pick]==id)
+        return int(g_committedPalette[side][pick]);
     if(g_paletteTeam[side][pick]==id)return int(g_palettePick[side][pick]);
     return -1;
 }
@@ -814,7 +844,7 @@ int ChoosingMatchPalette(unsigned side,unsigned pick,unsigned id){
 void ApplyCustomTeamPicksBeforeMatch() {
     if (!g_commitPending) return;
     for (int n = 0; n < 2; ++n) {
-        if (n == 1 && (Ram8(kPlayersIn) & 2u) == 0u) continue;
+        if (!(Ram8(kPlayersIn) & (1u<<n))) continue;
         if (g_committed[n][0] == 0xFFFFu || g_committed[n][1] == 0xFFFFu)
             continue;
         for (unsigned pick = 0; pick < 2u; ++pick) {
@@ -884,21 +914,34 @@ static void TransformSelectionPalette(native_video::PaletteUpload& upload){
         const unsigned group=auxiliary?0u:(bank-0x0c)/3;
         const unsigned side=group&1u;
         const unsigned expected=auxiliary?0u:(bank-0x0c)%3u;
-        unsigned preferred=0xffffu;
+        // The palette bank's live native record must belong to a human.
+        // No matching RGB pattern may override that ownership decision.
+        const unsigned joined=Ram8(kPlayersIn)&3u;
+        if(!auxiliary&&!(joined&(1u<<side)))continue;
+        // Shared effect banks have no unambiguous side pointer. Leave them
+        // native in CPU matches rather than risk tinting a CPU effect.
+        if(auxiliary&&joined!=3u)continue;
+        unsigned preferred=0xffffu,preferredPick=2u;
         if(!auxiliary){
             for(unsigned slot=0;slot<2;++slot){
                 const unsigned record=Player(side)+slot*kPartners;
-                if((Ram32(record+kPalette)&0xffffffu)==kPaletteBuffer+(0x0cu+group*3u)*32u)
+                if((Ram32(record+kPalette)&0xffffffu)==kPaletteBuffer+(0x0cu+group*3u)*32u){
                     preferred=Ram16(record+kCharacter);
+                    preferredPick=Ram8(record+0x220u)&1u;
+                }
             }
+            if(preferredPick>=2u||ChoosingMatchPalette(side,preferredPick,preferred)<0)continue;
         }
         auto* row=colors+bank*16;
         Candidate best;
         for(unsigned team=0;team<2;++team){
-            if(!auxiliary&&team!=side)continue;
+            if(!(joined&(1u<<team))||(!auxiliary&&team!=side))continue;
             for(unsigned pick=0;pick<2;++pick){
-                const unsigned id=g_paletteTeam[team][pick],choice=g_palettePick[team][pick];
-                if(!Catalog::ValidId(id))continue;
+                const unsigned id=g_paletteTeam[team][pick];
+                if(!auxiliary&&(pick!=preferredPick||id!=preferred))continue;
+                const int accepted=ChoosingMatchPalette(team,pick,id);
+                if(!Catalog::ValidId(id)||accepted<0)continue;
+                const unsigned choice=unsigned(accepted);
                 const auto* p=catalog.Get(id,0);const auto* k=catalog.Get(id,1);
                 const auto* wanted=catalog.Get(id,choice);
                 if(!p||!k||!wanted)continue;
@@ -924,11 +967,13 @@ static void TransformSelectionPalette(native_video::PaletteUpload& upload){
             const Slot *wanted=nullptr,*originalP=nullptr,*originalK=nullptr;
             bool ambiguous=false;
             for(unsigned team=0;team<2;++team){
-                if(!auxiliary&&team!=side)continue;
+                if(!(joined&(1u<<team))||(!auxiliary&&team!=side))continue;
                 for(unsigned pick=0;pick<2;++pick){
                     if(g_paletteTeam[team][pick]!=0x02u)continue;
-                    if(!auxiliary&&preferred!=0x02u)continue;
-                    const auto* slot=catalog.Get(2,g_palettePick[team][pick]);
+                    if(!auxiliary&&(preferred!=0x02u||pick!=preferredPick))continue;
+                    const int accepted=ChoosingMatchPalette(team,pick,2u);
+                    if(accepted<0)continue;
+                    const auto* slot=catalog.Get(2,unsigned(accepted));
                     if(!slot)continue;
                     if(wanted&&wanted->pens!=slot->pens)ambiguous=true;
                     wanted=slot;originalP=catalog.Get(2,0);originalK=catalog.Get(2,1);
