@@ -5,6 +5,8 @@
 #include "../video/video.h"
 #include "xmvsf_stun_bar.h"
 #include "xmvsf_hud_faces.h"
+#include "xmvsf_film_edge_dither.h"
+#include <cmath>
 #include <array>
 #include <vector>
 #include <algorithm>
@@ -25,7 +27,11 @@ struct Actor {unsigned id=0,pick=0,hp=0,red=0,nativeBank=0;};
 struct Team {Actor point,reserve;unsigned oldPick=0;uint64_t swap=0;bool seeded=false;};
 enum class Mode {Arcade,Training,Versus};
 class Hud {
-    Image bars_,braces_,timerBox_,timer_,tiny_,examples_;
+    Image bars_,braces_,timerBox_,timer_,tiny_,examples_,hcBrace_;
+    std::array<Image,4> hcDigits_{};
+    std::array<unsigned,2> hcLevel_{},hcGain_{};
+    std::array<int,2> hcFirst_{},hcLast_{};
+    bool hcReady_=false;
     xmvsf_home::Font points_;
     std::array<Rect,10> digits_{};
     std::vector<uint32_t> overlay_;
@@ -265,6 +271,74 @@ class Hud {
         }
         // No separate per-hit stun-damage number in gameplay.
     }
+    // The chromatic cyan/magenta paint in the authored brace is the
+    // gain mask. Preserve the original white border, gray brace and shadow.
+    static bool hcMask(uint32_t c){
+        if(!(c>>24))return false;
+        const unsigned r=c&255u,g=(c>>8)&255u,b=(c>>16)&255u;
+        return std::min(b,std::max(r,g))>48u &&
+            std::max(r,g)>std::min(r,g)+36u &&
+            b>std::min(r,g)+24u;
+    }
+    bool loadHyperArt(){
+        hcBrace_=xmvsf_home::LoadPng("combathud/layers/HCMeter Brace.png");
+        hcDigits_[0]=xmvsf_home::LoadPng("combathud/layers/HCMeter0.png");
+        for(unsigned n=1;n<=3;++n){
+            const auto path="combathud/layers/HCMeter "+std::to_string(n)+".png";
+            hcDigits_[n]=xmvsf_home::LoadPng(path.c_str());
+        }
+        if(!canvas(hcBrace_))return false;
+        for(const auto& digit:hcDigits_)if(!canvas(digit))return false;
+        hcFirst_.fill(W);hcLast_.fill(-1);
+        for(int y=180;y<H;++y)for(int x=0;x<W;++x){
+            if(!hcMask(hcBrace_.pixels[size_t(y)*W+x]))continue;
+            const unsigned side=x>=W/2;
+            const int distance=side?W-1-x:x;
+            hcFirst_[side]=std::min(hcFirst_[side],distance);
+            hcLast_[side]=std::max(hcLast_[side],distance);
+        }
+        return hcLast_[0]>hcFirst_[0]&&hcLast_[1]>hcFirst_[1];
+    }
+    static uint32_t hcInk(unsigned tier,int distance,int y,uint64_t frame,unsigned side,uint32_t mask){
+        const uint32_t base[]={rgba(64,64,64),rgba(255,231,0),rgba(0,248,246),rgba(233,0,225)};
+        const uint32_t accent[]={base[0],rgba(255,169,70),rgba(0,180,192),rgba(255,99,248)};
+        if(!tier)return (mask&0xff000000u)|(base[0]&0xffffffu);
+        // Advect a two-octave scalar field along a divergence-free curl,
+        // with the same outward-to-inward travel on both player sides.
+        using Noise=xmvsf_home::FilmEdgeDither;
+        const double t=double(frame%216000u)/60.0;
+        const double u=distance/13.0-t*1.6,v=(y-190)/4.0;
+        const uint64_t seed=0xa4d782f1u+side*0x13ae91u;
+        const auto curl=Noise::PotentialGradient(u,v,seed);
+        const auto detail=Noise::PotentialGradient(u+curl.dy*0.55,v-curl.dx*0.55,seed^0x9e3779b9u);
+        const double wave=std::clamp(0.50+0.28*curl.dy+0.22*detail.dx,0.0,1.0);
+        const unsigned mix=unsigned(wave*100.0);
+        const uint32_t color=portraitMix(base[tier],accent[tier],mix);
+        const double pulse=0.92+0.13*std::sin(t*2.8);
+        const unsigned inkValue=std::max({mask&255u,(mask>>8)&255u,(mask>>16)&255u});
+        // Keep the source mask's dark lower edge as the gain's shadow.
+        const double shade=pulse*double(inkValue)/255.0;
+        const auto channel=[&](unsigned shift){return unsigned(std::clamp(double((color>>shift)&255u)*shade,0.0,255.0));};
+        return (mask&0xff000000u)|channel(0)|(channel(8)<<8)|(channel(16)<<16);
+    }
+    void hyper(){
+        if(!hcReady_)return;
+        for(int y=180;y<H;++y)for(int x=0;x<W;++x){
+            uint32_t c=hcBrace_.pixels[size_t(y)*W+x];
+            const unsigned side=x>=W/2;
+            if(hcMask(c)){
+                const int distance=side?W-1-x:x;
+                const unsigned level=hcLevel_[side];
+                const int span=hcLast_[side]-hcFirst_[side]+1;
+                const int filled=int((unsigned(span)*hcGain_[side]+143u)/144u);
+                const bool next=distance-hcFirst_[side]<filled;
+                const unsigned tier=level==3?3u:level+unsigned(next);
+                c=hcInk(tier,distance,y,frame_,side,c);
+            }
+            pixel(x,y,c);
+            pixel(x,y,hcDigits_[hcLevel_[side]].pixels[size_t(y)*W+x]);
+        }
+    }
     void timer(){
         const unsigned hp=std::min(teams_[0].point.hp,teams_[1].point.hp);
         const bool low=hp*100u<=144u*30u;
@@ -322,6 +396,8 @@ public:
             ready_=n==10;
             if(ready_){
                 overlay_.resize(W*H);
+                hcReady_=loadHyperArt();
+                std::fprintf(stderr,"XMVSF HYPER_HUD %s\n",hcReady_?"READY":"NATIVE FALLBACK");
                 // Require the updated authored layers before replacing the
                 // standalone meter; old artwork still has a safe fallback.
                 stunArtReady_=(bars_.pixels[42*W+88]>>24)!=0 &&
@@ -346,9 +422,10 @@ public:
     }
     bool Ready()const{return ready_;}
     bool HasStunArt()const{return ready_&&stunArtReady_;}
+    bool HasHyperArt()const{return ready_&&hcReady_;}
     bool Active()const{return active_;}
     void SetMode(Mode mode){mode_=mode;wins_[0]=wins_[1]=0;Reset();}
-    void Reset(){teams_[0]={};teams_[1]={};active_=round_=awarded_=false;frame_=0;clock_=99;pulsePhase_=0;trainingPoints_=0;}
+    void Reset(){teams_[0]={};teams_[1]={};active_=round_=awarded_=false;frame_=0;clock_=99;pulsePhase_=0;trainingPoints_=0;hcLevel_={};hcGain_={};}
     void Observe(const std::vector<uint8_t>& r,uint64_t frame,bool allow,unsigned displayClock,unsigned trainingPoints){
         if(!ready_||!allow||r.size()<65536||r[0x5100]==0||word(r,0x5104)!=8){Reset();return;}
         if(active_&&frame<frame_)Reset();
@@ -368,6 +445,10 @@ public:
             if(phase==6)t.swap=0;
             else if(t.seeded&&t.oldPick!=p.pick&&phase==8)t.swap=frame;
             t.point=p;t.reserve=q;t.oldPick=p.pick;t.seeded=true;
+            // Shared native team gauge: byte +214, big-endian word +212.
+            const unsigned base=0x4000+side*0x400;
+            hcLevel_[side]=std::min(3u,unsigned(r[base+0x214]));
+            hcGain_[side]=std::min(144u,word(r,base+0x212));
         }
         const unsigned hp=std::min(teams_[0].point.hp,teams_[1].point.hp);
         if(hp*100u<=144u*30u){
@@ -390,6 +471,7 @@ public:
         for(unsigned side=0;side<2;++side)tagBars(side,teams_[side]);
         if(HasStunArt()&&meter.Active())for(unsigned side=0;side<2;++side)stun(side,meter.Reading(side));
         timer();
+        hyper();
         // Training points are awarded at the native damage hook. Arcade
         // scoring is still separate from the practice score.
         if(mode_==Mode::Versus){
@@ -406,7 +488,9 @@ public:
             points_.Text(overlay_,W,H,"NEW HERO",178,10,1.f,255,2);
         }
         video.PaintRecoverySparkles(overlay_.data(),sparkleCenters_);
-        for(int y=0;y<60;++y)for(int x=0;x<W;++x){
+        for(int y=0;y<H;++y){
+            if(y>=60&&y<180)continue;
+            for(int x=0;x<W;++x){
             const auto n=size_t(y)*W+x;uint32_t c=overlay_[n];
             if(!(c>>24)||(!XM87392::visible(x,y,step)&&!XM87392::shineCore(x,y,step)))continue;
             // Only actor/effect ink, never stage-owned scenery, is in
@@ -418,6 +502,7 @@ public:
                 c=(c&0xff000000u)|((glow&255u)<<16)|(glow&0xff00u)|((glow>>16)&255u);
             }
             xmvsf_home::Blend(dst[size_t(y)*width+inset+unsigned(x)],c);
+        }
         }
         return true;
     }
