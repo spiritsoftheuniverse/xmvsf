@@ -37,6 +37,10 @@ def main():
     assert "gate.observe(step, p1, p2)" in bridge
     assert "hud.prepareForSong(frame);" in bridge
     assert "VersusCuePhase(fight)" in bridge
+    assert "PublishedVersus(" not in bridge and "PublishedVersus(" not in front
+    assert "xmvsf_vs::NoteCombatHudInk(8u,static_cast<unsigned>(port.machine->frame));" in front
+    assert "if (shown && liveHp && !customCombatHud)" in video
+    assert "if (shown && liveHp && !options.customCombatHud)" in native
     assert "struct CombatHudClock" in bridge
     assert "if (phase != 8u || firstInkSeen" in bridge
     # Behavior is exercised by the compiled C++ smoke below. Do not
