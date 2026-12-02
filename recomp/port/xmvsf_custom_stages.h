@@ -18,6 +18,8 @@ class CustomStage {
     static constexpr int W=384,H=224,WorldW=768,WorldH=471;
     struct Layer { Image image; std::string role,group; int x=0,y=0; };
     struct Cell { int x=0,y=0,w=16,h=16,state=-1; };
+    struct FactoryCell { Cell cell; std::array<int,28> states; };
+    std::vector<FactoryCell> factoryCells_;
     struct Atlas { Image base,sheet; int x=0,y=0,columns=1; std::vector<Cell> cells; };
     struct WilyLayer { double xs=1,ys=1,xoff=0,yoff=0; std::array<Atlas,3> atlas; };
     std::vector<Layer> layers_;
@@ -161,7 +163,7 @@ class CustomStage {
     StageCamera camera_{};
     uint64_t frame_=0,painted_=~uint64_t(0),entered_=~uint64_t(0);
     unsigned profileCount_=0;
-    double profileSum_=0,profileMax_=0;
+    double profileSum_=0,profileMax_=0,lastPaintMs_=0;
     int groundX_=-81,groundY_=0,groundW_=1106,groundH_=471,cropStart_=205;
     static std::vector<std::string> Fields(const std::string& s,char sep='\t'){
         std::vector<std::string> fields;std::istringstream in(s);std::string f;
@@ -246,6 +248,15 @@ class CustomStage {
             auto f=Fields(line);if(f.size()!=3||f[0].empty()||f[0][0]=='#')continue;
             auto states=Ints(f[2]);if(states.size()==28)factoryCycle_[{std::stoi(f[0]),std::stoi(f[1])}]=std::move(states);
         }
+        // Resolve factory cell animation lookup once, not in each paint.
+        for(const auto& c:wily_[0].atlas[2].cells){
+            const auto it=factoryCycle_.find({c.x,c.y});
+            if(it==factoryCycle_.end())continue;
+            FactoryCell f{c,{}};
+            std::copy(it->second.begin(),it->second.end(),f.states.begin());
+            factoryCells_.push_back(f);
+        }
+        factoryCycle_.clear();
         LoadPose(root,"chimney_cycle.tsv",chimney_);
         LoadPose(root,"foreground_pose_cycle.tsv",vapor_);
         for(const auto& l:wily_)for(const auto& a:l.atlas)
@@ -351,7 +362,7 @@ class CustomStage {
         StageBlit(pixels_,W,H,p.image,{0,n*p.h,p.w,p.h},{p.x-sx,p.y-sy,p.w,p.h});
     }
     void DrawWily(int x,int y,unsigned elapsed){
-        x=std::clamp(x,-64,317);y=std::clamp(y,-14,256);
+        x=WilyCameraX(x);y=std::clamp(y,-14,256);
         for(size_t i=0;i<wily_.size();++i){
             const auto& l=wily_[i];
             const int sx=int(std::lround(l.xs*(i==0?std::min(x,222):x)+l.xoff));
@@ -362,11 +373,12 @@ class CustomStage {
             }
             for(const auto& a:l.atlas){
                 Draw(a.base,a.x-sx,a.y-sy);
-                for(const auto& c:a.cells){
-                    if(c.state<0||!a.sheet.Valid())continue;
+                if(a.sheet.Valid())for(const auto& c:a.cells){
+                    const int dx=a.x+c.x-sx,dy=a.y+c.y-sy;
+                    if(c.state<0||dx>=W||dy>=H||dx+c.w<=0||dy+c.h<=0)continue;
                     const int tx=(c.state%a.columns)*16,ty=(c.state/a.columns)*16;
                     if(tx<0||ty<0||tx+c.w>a.sheet.width||ty+c.h>a.sheet.height)continue;
-                    StageBlit(pixels_,W,H,a.sheet,{tx,ty,c.w,c.h},{a.x+c.x-sx,a.y+c.y-sy,c.w,c.h});
+                    StageBlit(pixels_,W,H,a.sheet,{tx,ty,c.w,c.h},{dx,dy,c.w,c.h});
                 }
             }
             if(i==0){
@@ -377,14 +389,15 @@ class CustomStage {
                     const int cap=std::clamp(328-upper.y,0,upper.base.height);
                     if(cap)StageBlit(pixels_,W,H,upper.base,{0,0,upper.base.width,cap},
                         {upper.x-sx,upper.y-sy,upper.base.width,cap},255,alpha);
-                    for(const auto& c:a.cells){
-                        auto it=factoryCycle_.find({c.x,c.y});if(it==factoryCycle_.end())continue;
-                        const int state=it->second[elapsed%28u];
-                        if(state<0||!a.sheet.Valid())continue;
+                    if(a.sheet.Valid())for(const auto& f:factoryCells_){
+                        const auto& c=f.cell;
+                        const int dx=a.x+c.x-sx,dy=a.y+c.y-256-sy;
+                        if(dx>=W||dy>=H||dx+c.w<=0||dy+c.h<=0)continue;
+                        const int state=f.states[elapsed%28u];
+                        if(state<0)continue;
                         const int tx=(state%a.columns)*16,ty=(state/a.columns)*16;
                         if(tx+c.w>a.sheet.width||ty+c.h>a.sheet.height)continue;
-                        StageBlit(pixels_,W,H,a.sheet,{tx,ty,c.w,c.h},
-                            {a.x+c.x-sx,a.y+c.y-256-sy,c.w,c.h},255,alpha);
+                        StageBlit(pixels_,W,H,a.sheet,{tx,ty,c.w,c.h},{dx,dy,c.w,c.h},255,alpha);
                     }
                 }
             }
@@ -441,7 +454,7 @@ class CustomStage {
             for(const char* role:{"skytop","skybottom","roof3","roof2","roof","ground"}){
                 const auto* l=Find(role);if(!l)continue;
                 int rate=l->role=="roof"?45:l->role=="roof2"?27:l->role=="roof3"?13:l->role=="skytop"?20:l->role=="skybottom"?28:100;
-                int px=l->x-192-(x-192)*rate/100;
+                int px=RyuParallaxX(l->x,cameraX,rate);
                 if(l->role=="ground")px=-x;
                 if(l->role=="skytop"||l->role=="skybottom")Tile(l->image,px+(l->role=="skytop"?-1:1)*int(elapsed/15),top+l->y);
                 else Draw(l->image,px,top+l->y);
@@ -462,7 +475,7 @@ class CustomStage {
             Paint(camera_.x,camera_.y);painted_=frame_;
             if(profile){
                 const double ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
-                profileSum_+=ms;profileMax_=std::max(profileMax_,ms);
+                lastPaintMs_=ms;profileSum_+=ms;profileMax_=std::max(profileMax_,ms);
                 if(++profileCount_==120){
                     std::fprintf(stderr,"XMVSF_STAGE_PROFILE id=%u frame=%llu paint_avg_ms=%.3f paint_max_ms=%.3f camera=%d,%d\n",
                         id_,static_cast<unsigned long long>(frame_),profileSum_/profileCount_,profileMax_,camera_.x,camera_.y);
@@ -474,7 +487,8 @@ class CustomStage {
     }
 public:
     unsigned Id()const{return id_;}
-    void Clear(){id_=0;layers_.clear();guileActors_.clear();wily_={};skyFill_={};natural_={};chimney_={};vapor_={};factoryCycle_.clear();wilyActors_.clear();sigmaFrames_.clear();reaper_=Reaper{};boomerOffset_=boomerSpread_=0;fdVideo_.Clear();fdMask_.clear();fdSky_.clear();fdCombatStart_=~uint64_t(0);camera_={};profileCount_=0;profileSum_=profileMax_=0;painted_=entered_=~uint64_t(0);}
+    double LastPaintMs()const{return lastPaintMs_;}
+    void Clear(){id_=0;layers_.clear();guileActors_.clear();wily_={};skyFill_={};natural_={};chimney_={};vapor_={};factoryCycle_.clear();factoryCells_.clear();wilyActors_.clear();sigmaFrames_.clear();reaper_=Reaper{};boomerOffset_=boomerSpread_=0;fdVideo_.Clear();fdMask_.clear();fdSky_.clear();fdCombatStart_=~uint64_t(0);camera_={};profileCount_=0;profileSum_=profileMax_=lastPaintMs_=0;painted_=entered_=~uint64_t(0);}
     bool Select(unsigned id){
         Clear();if(!id)return true;
         try{
@@ -509,7 +523,7 @@ public:
     // Capture by value: never re-read live work RAM halfway through a picture.
     void Prepare(const uint8_t* ram,size_t size,uint64_t frame){
         camera_=StageCamera::Read(ram,size);
-        frame_=frame;painted_=~uint64_t(0);
+        frame_=frame;painted_=~uint64_t(0);lastPaintMs_=0;
         if(!camera_.active)entered_=fdCombatStart_=~uint64_t(0);
     }
     static void Latch(void* self,const uint8_t* ram,size_t size,uint64_t frame){

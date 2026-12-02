@@ -711,6 +711,11 @@ int RunWindowed(Port &port) {
     int zoomRow = port.zoom.Choice();
     const double kFrameNs = 1e9 / Machine::kFramesPerSecond;
     uint64_t nextFrame = SDL_GetTicksNS();
+    const bool profileStage = std::getenv("XMVSF_STAGE_PROFILE")!=nullptr;
+    unsigned priorDizzyMask=0;
+    uint64_t lastStageSlow=0;
+    double stageTickMax=0,stagePresentMax=0;
+    unsigned stageProfileFrames=0;
     bool running = true;
     while (running && !port.quit && (port.opt.frames == 0 || port.frame < port.opt.frames)) {
         SDL_Event ev;
@@ -1637,7 +1642,10 @@ int RunWindowed(Port &port) {
                 replayKeyEvidence("AUTO SELECT START");
             }
         }
+        const bool stageTiming=profileStage&&customStage.Id()!=0;
+        const uint64_t stageTickBegin=stageTiming?SDL_GetTicksNS():0;
         const bool ran = port.Tick();
+        const uint64_t stageTickEnd=stageTiming?SDL_GetTicksNS():0;
         if(autoSelectStarted&&xmvsf_replay::Current().Active()&&port.machine->ram[0x5000]==8){
             if(++autoCombatFrames>=120){
                 xmvsf_replay::Current().Stop("auto selection completed");
@@ -1977,6 +1985,34 @@ int RunWindowed(Port &port) {
         }
 
         finishF6();
+
+        if(stageTiming&&ran&&port.machine->ram[0x5000]==8u){
+            const auto& ram=port.machine->ram;
+            unsigned dizzyMask=0;
+            for(unsigned side=0;side<2;++side){
+                const unsigned b=0x4000u+side*0x400u;
+                const unsigned act=unsigned(ram[b+0x60])*256u+ram[b+0x61];
+                if(ram[b+0x135]==0xffu&&(act==0x1c38u||act==0x1c3au||act==0x1c36u))dizzyMask|=1u<<side;
+            }
+            const double tickMs=double(stageTickEnd-stageTickBegin)/1e6;
+            const double afterTickMs=double(SDL_GetTicksNS()-stageTickEnd)/1e6;
+            const auto frame=port.machine->frame;
+            stageTickMax=std::max(stageTickMax,tickMs);
+            stagePresentMax=std::max(stagePresentMax,afterTickMs);
+            const bool edge=dizzyMask!=priorDizzyMask;
+            const bool slow=(tickMs+afterTickMs)>1000.0/Machine::kFramesPerSecond;
+            const bool report=++stageProfileFrames>=120;
+            if(edge||report||(slow&&(frame<lastStageSlow||frame-lastStageSlow>=30))){
+                std::fprintf(stderr,"XMVSF_STAGE_TIMING id=%u frame=%llu dizzy=%u edge=%u replay=%u tick_ms=%.3f paint_ms=%.3f after_tick_ms=%.3f tick_max_ms=%.3f after_tick_max_ms=%.3f\n",
+                    customStage.Id(),static_cast<unsigned long long>(frame),dizzyMask,unsigned(edge),
+                    unsigned(xmvsf_replay::Current().Active()),tickMs,customStage.LastPaintMs(),afterTickMs,stageTickMax,stagePresentMax);
+                if(slow)lastStageSlow=frame;
+                if(report){stageProfileFrames=0;stageTickMax=stagePresentMax=0;}
+            }
+            priorDizzyMask=dizzyMask;
+        }else if(!stageTiming||port.machine->ram[0x5000]!=8u){
+            priorDizzyMask=0;stageProfileFrames=0;stageTickMax=stagePresentMax=0;
+        }
 
         if (!port.opt.unthrottled && !FastForward()) {
             nextFrame += static_cast<uint64_t>(kFrameNs);

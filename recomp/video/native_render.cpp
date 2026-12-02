@@ -314,9 +314,6 @@ void Raster::DrawObjects(int rasterLine, const Layers &layers, const PictureOpti
         if (at + 8 > (t.extra && m_extraGraphics ? m_extraGraphicsSize : m_graphicsSize)) {
             continue;
         }
-        uint8_t pixels[16];
-        Unpack(&graphics[at], pixels);
-        Unpack(&graphics[at + 4], pixels + 8);
         // Retain entry-level identity after the native renderer expands
         // multi-tile objects. The original HUD classifier must see the
         // full ROM object, NOT each 16px fragment as an independent sprite.
@@ -334,6 +331,11 @@ void Raster::DrawObjects(int rasterLine, const Layers &layers, const PictureOpti
             t.entry, t.entryTile, t.attributes, t.level, across, down});
         const bool scenerySource = stun_depth::Scenery(t.level,t.entryTile,t.attributes & 0x1Fu,wallSource);
         if(customStage && scenerySource)continue;
+        // Donor scenery is never shown on a custom stage. Reject it before
+        // unpacking the two four-plane tile rows, not after doing that work.
+        uint8_t pixels[16];
+        Unpack(&graphics[at], pixels);
+        Unpack(&graphics[at + 4], pixels + 8);
         const bool hudSource = options.hudShock && !wallSource &&
             (options.customCombatHud
                 ? xmvsf_vs::AuthoredHudSource(nativeHudPhase,t.level,t.attributes & 0x1Fu,

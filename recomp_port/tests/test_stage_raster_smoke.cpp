@@ -24,6 +24,18 @@ static void reference(std::vector<uint32_t>& target,int width,int height,const I
     }
 }
 int main(){
+    // Exact historical Wily camera registration, including the previously
+    // frozen right corner and the missing left-world offset.
+    assert(WilyCameraX(0)==-64&&WilyCameraX(384)==317);
+    assert(WilyCameraX(-1)==-64&&WilyCameraX(385)==317);
+    assert(WilyCameraX(317)<WilyCameraX(384));
+    for(int x=1;x<=384;++x){
+        const int delta=WilyCameraX(x)-WilyCameraX(x-1);
+        assert(delta>=0&&delta<=1);
+    }
+    assert(RyuParallaxX(192,296,45)==0);
+    assert(RyuParallaxX(192,0,45)==133);
+    assert(RyuParallaxX(192,384,45)==-39);
     std::vector<uint8_t> ram(0x10000);
     auto word=[&](size_t i,int n){ram[i]=uint8_t(unsigned(n)>>8);ram[i+1]=uint8_t(n);};
     ram[0x5000]=8;ram[0x5113]=5;word(0x5104,8);word(0x524c,-64);word(0x5250,256);

@@ -26,6 +26,16 @@ struct StageCamera {
         return out;
     }
 };
+// Original FBNeo 86.49 painter: captured Wily artwork spans -64..317,
+ // not the donor camera's 0..384. Map the entire native range, don't clamp
+ // native X directly to the artwork bounds (which loses the right 67 pixels).
+inline constexpr int WilyCameraX(int nativeX){
+    return -64+(std::clamp(nativeX,0,384)*381+192)/384;
+}
+// Original 87.326 Ryu artwork registration: parallax uses RAW native X.
+inline constexpr int RyuParallaxX(int layerX,int nativeX,int rate){
+    return layerX-192-(nativeX-296)*rate/100;
+}
 struct StageRect {int x,y,w,h;};
 
 inline void StageBlend(uint32_t& dst,uint32_t src,int opacity,int light){
@@ -47,14 +57,15 @@ inline void StageBlit(std::vector<uint32_t>& target,int width,int height,const I
     const int x0=std::max(0,rect.x),y0=std::max(0,rect.y);
     const int x1=std::min(width,rect.x+rect.w),y1=std::min(height,rect.y+rect.h);
     if(x0>=x1||y0>=y1)return;
+    const bool direct=!flip&&crop.w==rect.w&&crop.x+x0-rect.x>=0&&crop.x+x1-rect.x<=source.width;
+    const bool directY=crop.h==rect.h&&crop.y+y0-rect.y>=0&&crop.y+y1-rect.y<=source.height;
     std::array<int,384> columns;
-    for(int x=x0;x<x1;++x){
+    if(!direct)for(int x=x0;x<x1;++x){
         const int sx=int(int64_t(x-rect.x)*crop.w/rect.w);
         columns[size_t(x-x0)]=std::clamp(crop.x+(flip?crop.w-1-sx:sx),0,source.width-1);
     }
-    const bool direct=!flip&&crop.w==rect.w&&crop.x+x0-rect.x>=0&&crop.x+x1-rect.x<=source.width;
     for(int y=y0;y<y1;++y){
-        const int sy=std::clamp(crop.y+int(int64_t(y-rect.y)*crop.h/rect.h),0,source.height-1);
+        const int sy=directY?crop.y+y-rect.y:std::clamp(crop.y+int(int64_t(y-rect.y)*crop.h/rect.h),0,source.height-1);
         const auto* row=source.pixels.data()+size_t(sy)*source.width;
         auto* dst=target.data()+size_t(y)*width+x0;
         if(direct){
