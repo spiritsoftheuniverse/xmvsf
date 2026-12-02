@@ -30,40 +30,39 @@ int main(int argc,char** argv){
     std::istringstream newChoices("0 9 0\n1 9 1\n2 9 1\n3 9 2\n");
     restored.ReadChoices(newChoices);
     assert(restored.Selected(0,18)==0&&restored.Selected(1,18)==1&&restored.GridSelected(18)==1);
-    // Shared grid memory must not substitute the other player's choice
-    // when a cursor is displaying this character's own saved palette.
+    // Two active cursors: each hovered cell previews its own choice,
+    // while non-hovered cells retain explicit shared-grid edit memory.
     assert(restored.DisplayChoice(18,18,2,true,true,0xffff,0xffff,true,true)==0);
     assert(restored.DisplayChoice(18,2,18,true,true,0xffff,0xffff,true,true)==1);
     assert(restored.DisplayChoice(18,2,4,true,true,0xffff,0xffff,true,true)==1);
-    assert(restored.DisplayChoice(18,2,4,true,true,18,0xffff,true,true)==0);
+    assert(restored.DisplayChoice(18,2,4,true,true,18,0xffff,true,true)==1);
     std::istringstream damaged("0 9 1\ninvalid row\n1 9 1\n3 9 2\n");
     restored.ReadChoices(damaged);
     assert(restored.Selected(0,18)==1&&restored.Selected(1,18)==1&&restored.GridSelected(18)==1);
-    // Hover a remembered K, then leave without a color edit: the grid
-    // must retain the last visible K rather than returning to default.
-    std::istringstream stale("0 9 1\n1 9 0\n2 9 0\n3 9 0\n");
-    restored.ReadChoices(stale);
-    assert(restored.GridSelected(18)==1);
-    assert(restored.RememberGridPreview(18,0));
-    assert(restored.gridOwner[9]==1);
-    const auto visible=restored.DisplayChoice(18,18,2,true,true,0xffff,0xffff,true,true);
-    assert(visible==1&&restored.RememberGridPreview(18,visible));
-    assert(!restored.RememberGridPreview(18,visible));
-    assert(restored.gridOwner[9]==0);
-    assert(restored.DisplayChoice(18,2,4,true,true,0xffff,0xffff,true,true)==1);
-    assert(restored.Selected(0,18)==1&&restored.Selected(1,18)==0);
-    // Akuma: stale nonzero grid cache must never override the saved
-    // owner. Test before the cursor visits him, after hover, and reload.
-    std::istringstream akumaStale("0 15 0\n1 15 1\n2 15 0\n3 15 2\n");
-    restored.ReadChoices(akumaStale);
-    assert(restored.GridSelected(30)==0);
-    assert(restored.DisplayChoice(30,2,4,true,true,0xffff,0xffff,true,true)==0);
-    assert(restored.DisplayChoice(30,2,30,true,true,0xffff,0xffff,true,true)==1);
-    assert(restored.RememberGridPreview(30,1));
-    assert(restored.gridOwner[15]==1&&restored.GridSelected(30)==1);
-    std::istringstream akumaReload("0 15 0\n1 15 1\n2 15 1\n3 15 1\n");
-    restored.ReadChoices(akumaReload);
-    assert(restored.GridSelected(30)==1&&restored.Selected(0,30)==0&&restored.Selected(1,30)==1);
+    // Replay regression: every cell must show the sole active player's
+    // stored slot BEFORE visiting it, WHILE hovering, and AFTER leaving.
+    // Deliberately conflict P1/P2 choices and legacy grid ownership for
+    // every ROM identity, including both Chun-Li variants.
+    std::ostringstream conflicting;
+    for(unsigned id=0;id<19;++id){
+        conflicting<<0<<' '<<id<<" 1\n"<<1<<' '<<id<<" 0\n"
+                   <<2<<' '<<id<<" 1\n"<<3<<' '<<id<<" 0\n";
+    }
+    std::istringstream preferences(conflicting.str());
+    restored.ReadChoices(preferences);
+    const auto saved=restored.choices;
+    const auto savedOwners=restored.gridOwner;
+    const auto savedGrid=restored.gridChoices;
+    for(unsigned hover=0;hover<=36;hover+=2)for(unsigned rom=0;rom<=36;rom+=2){
+        assert(restored.DisplayChoice(rom,hover,30,true,true,0xffff,0xffff,true,false)==1);
+        // P2 handoff, P1's frozen first/second picks cannot override it.
+        assert(restored.DisplayChoice(rom,18,hover,false,true,18,0xffff,true,true)==0);
+        assert(restored.DisplayChoice(rom,hover,hover,true,true,0xffff,0xffff,true,true)==0);
+    }
+    assert(restored.choices==saved&&restored.gridOwner==savedOwners&&restored.gridChoices==savedGrid);
+    // Explicit X/Y remains the only operation that updates saved colors.
+    assert(restored.Cycle(1,18,1));
+    assert(restored.Selected(1,18)==1&&restored.GridSelected(18)==1);
     static_assert(Catalog::NativeRyuK(18,1));
     static_assert(!Catalog::NativeRyuK(18,0)&&!Catalog::NativeRyuK(18,2)&&!Catalog::NativeRyuK(20,1));
     Slot base{},changed{};
