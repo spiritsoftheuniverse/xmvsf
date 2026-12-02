@@ -2,6 +2,7 @@
 // CPU background at CPS2 pixel resolution. No changes to the collision map.
 #pragma once
 #include "xmvsf_home.h"
+#include "xmvsf_fd_video.h"
 #include <array>
 #include <cmath>
 #include <map>
@@ -61,6 +62,88 @@ class CustomStage {
         }
     } reaper_;
     int boomerOffset_=0,boomerSpread_=0;
+    FdVideo fdVideo_;
+    uint64_t fdCombatStart_=~uint64_t(0);
+    struct Rail {float x0,y0,x1,y1;unsigned repeat,speed,phase;};
+    static constexpr Rail Rails[]{
+        {42,316,228,283,99,5,0},{372,283,558,316,101,5,31},
+        {56,316,544,316,119,6,53},{10,356,178,341,91,5,17},
+        {422,341,590,356,89,5,69},{178,293,421,293,103,6,41},
+        {98,358,502,358,113,6,81}
+    };
+    struct RailPixel {int16_t along=0,normal=0;uint8_t lane=0,alpha=0;};
+    std::vector<RailPixel> fdMask_;
+    static void AddColor(uint32_t& dst,unsigned r,unsigned g,unsigned b){
+        dst=0xff000000u|std::min(255u,(dst&255u)+r)|
+            (std::min(255u,((dst>>8)&255u)+g)<<8)|
+            (std::min(255u,((dst>>16)&255u)+b)<<16);
+    }
+    void PrepareFdMask(const Image& a){
+        fdMask_.assign(a.pixels.size(),{});
+        for(int y=0;y<a.height;++y)for(int x=0;x<a.width;++x){
+            const size_t index=size_t(y)*a.width+x;const uint32_t c=a.pixels[index];
+            const int r=int(c&255u),g=int((c>>8)&255u),b=int((c>>16)&255u);
+            const int magenta=std::min(r-g,b-g);
+            if(!(c>>24)||r<95||b<95||magenta<40)continue;
+            auto& p=fdMask_[index];p.alpha=uint8_t((c>>24)*unsigned(std::clamp((magenta-32)*5,0,255))/255u);
+            const float fx=float(x)*600/a.width,fy=float(y)*368/a.height;
+            float best=1.0e30f;
+            for(unsigned n=0;n<7;++n){
+                const auto& l=Rails[n];const float dx=l.x1-l.x0,dy=l.y1-l.y0,len=std::sqrt(dx*dx+dy*dy);
+                const float ax=fx-l.x0,ay=fy-l.y0;
+                const float along=(ax*dx+ay*dy)/len,normal=(ay*dx-ax*dy)/len;
+                const float outside=along-std::clamp(along,0.f,len),distance=normal*normal+outside*outside*4;
+                if(distance<best){best=distance;p.lane=uint8_t(n);p.along=int16_t(std::lround(along));p.normal=int16_t(std::lround(normal));}
+            }
+        }
+    }
+    void DrawFdMask(const Image& a,int x,int y,int h,unsigned elapsed){
+        if(fdMask_.size()!=a.pixels.size()||h<=0)return;
+        for(int py=std::max(0,y);py<std::min(H,y+h);++py)for(int px=std::max(0,x);px<std::min(W,x+WorldW);++px){
+            const int sx=int(int64_t(px-x)*a.width/WorldW),sy=int(int64_t(py-y)*a.height/h);
+            const size_t i=size_t(sy)*a.width+sx;const auto& p=fdMask_[i];if(!p.alpha)continue;
+            const auto& lane=Rails[p.lane];const int cross=std::clamp(int(p.normal),-20,20);
+            const int advance=int((elapsed/lane.speed+lane.phase)%lane.repeat);
+            const int pos=Mod(p.along-advance-cross/2,int(lane.repeat));
+            const int front=std::max(0,5+cross/3),back=std::max(front+1,37+cross/2);
+            if(pos<front||pos>=back)continue;
+            const unsigned glow=unsigned(std::clamp(45+std::min(pos-front,back-1-pos)*38,0,255));
+            const unsigned alpha=unsigned(p.alpha)*glow/255u,c=a.pixels[i];
+            AddColor(pixels_[size_t(py)*W+px],(c&255u)*30u*alpha/25500u,
+                ((c>>8)&255u)*30u*alpha/25500u,((c>>16)&255u)*30u*alpha/25500u);
+        }
+    }
+    void DrawFdSky(int cameraX,int cameraY,unsigned elapsed){
+        for(int y=0;y<H;++y)for(int x=0;x<W;++x){
+            const int blue=std::max(0,100-std::abs(x-238)*100/270);
+            const int red=std::max(0,100-std::abs(x-82)*100/190);
+            pixels_[size_t(y)*W+x]=0xff000000u|unsigned(3+red/15+y/110)|
+                (unsigned(4+blue/25)<<8)|(unsigned(13+blue/9+(H-y)/90)<<16);
+        }
+        const unsigned status=ram_[0x5000];
+        if(status<8u)fdCombatStart_=~uint64_t(0);
+        else if(fdCombatStart_==~uint64_t(0)||frame_<fdCombatStart_)fdCombatStart_=frame_;
+        if(fdCombatStart_!=~uint64_t(0))fdVideo_.Paint(frame_-fdCombatStart_,pixels_);
+        unsigned seed=0xf1a1d357u;const auto next=[&](){seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;return seed;};
+        const auto dot=[&](int x,int y,unsigned r,unsigned g,unsigned b,unsigned strength){
+            if(x>=0&&x<W&&y>=0&&y<H)AddColor(pixels_[size_t(y)*W+x],r*strength/255,g*strength/255,b*strength/255);
+        };
+        for(int depth=0;depth<3;++depth)for(int i=0;i<(depth==0?180:depth==1?125:85);++i){
+            const int wx=int(next()%1152u),wy=int(next()%H);
+            const unsigned choice=next()%100u,phase=next()%251u;
+            const int parallax=1<<depth,drift=int(elapsed/(depth==0?480u:depth==1?290u:175u));
+            const int x=Mod(wx-cameraX*parallax/8-drift,1152);
+            if(x>=W)continue;
+            const int y=Mod(wy-(cameraY-256)*parallax/16,H);
+            const unsigned period=46+phase%91,t=(elapsed+phase*11)%period;
+            const unsigned triangle=t<period/2?t*2:(period-t)*2;
+            const unsigned core=std::min(255u,56u+triangle*185u/period+(depth==2?40u:0u));
+            const unsigned r=choice<48?87u:choice<91?255u:224u,g=choice<48?143u:choice<91?68u:222u,b=choice>=48&&choice<91?119u:255u;
+            if(depth>=1){dot(x-1,y,r,g,b,core/5);dot(x+1,y,r,g,b,core/5);dot(x,y-1,r,g,b,core/5);dot(x,y+1,r,g,b,core/5);}
+            if(depth==2){dot(x-2,y,r,g,b,core/12);dot(x+2,y,r,g,b,core/12);}
+            dot(x,y,r,g,b,core);
+        }
+    }
     static std::vector<int> Ints(const std::string& row){
         std::vector<int> out;for(const auto& n:Fields(row,','))out.push_back(std::stoi(n));return out;
     }
@@ -316,17 +399,10 @@ class CustomStage {
         pixels_.assign(W*H,id_==2?0xff170b09u:0xff1b1109u);
         if(id_==1)DrawWily(cameraX,y,elapsed);
         else if(id_==2||id_==4){
-            if(id_==2){
-                // Deterministic three-depth star field behind the original platform.
-                unsigned rng=0x52c213u;
-                for(unsigned i=0;i<260;++i){
-                    rng=rng*1664525u+1013904223u;const int px=Mod(int(rng%1152u)-x*int(i%3+1)/4-int(elapsed/5),1152);
-                    rng=rng*1664525u+1013904223u;const int py=Mod(int(rng%224u)-(y-256)*int(i%3+1)/16,H);
-                    if(px<W)pixels_[size_t(py)*W+px]=i%3==0?0xffb977e3u:i%3==1?0xffe0b888u:0xff594566u;
-                }
-            }
+            if(id_==2)DrawFdSky(x,y,elapsed);
             const auto& a=layers_.front().image;const int h=(a.height*WorldW+a.width/2)/a.width;
             Draw(a,-x,H-h+256-y,WorldW,h);
+            if(id_==2)DrawFdMask(a,-x,H-h+256-y,h,elapsed);
             if(id_==4)DrawSigma(x,y,elapsed);
         }else if(id_==3){
             const int center=cropStart_+(WorldW-W)/2;
@@ -382,20 +458,20 @@ class CustomStage {
         if(!id_||!ram_||ramSize_<=0x5251u||line<0||line>=H)return nullptr;
         const unsigned phase=ram_[0x5000],step=unsigned(ram_[0x5104])*256u+ram_[0x5105];
         // Same stage-05 camera and lifecycle as the original SDL2 scenes.
-        if(ram_[0x5113]!=5u||phase<2u||phase>12u||step<5u||step>8u){entered_=~uint64_t(0);return nullptr;}
+        if(ram_[0x5113]!=5u||phase<2u||phase>12u||step<5u||step>8u){entered_=fdCombatStart_=~uint64_t(0);return nullptr;}
         if(entered_==~uint64_t(0)||frame_<entered_)entered_=frame_;
         if(painted_!=frame_){Paint(Word(0x524c)+64,Word(0x5250));painted_=frame_;}
         return canvas_.data()+size_t(line)*W;
     }
 public:
     unsigned Id()const{return id_;}
-    void Clear(){id_=0;layers_.clear();wily_={};skyFill_={};natural_={};chimney_={};vapor_={};factoryCycle_.clear();wilyActors_.clear();sigmaFrames_.clear();reaper_=Reaper{};boomerOffset_=boomerSpread_=0;ram_=nullptr;painted_=entered_=~uint64_t(0);}
+    void Clear(){id_=0;layers_.clear();wily_={};skyFill_={};natural_={};chimney_={};vapor_={};factoryCycle_.clear();wilyActors_.clear();sigmaFrames_.clear();reaper_=Reaper{};boomerOffset_=boomerSpread_=0;fdVideo_.Clear();fdMask_.clear();fdCombatStart_=~uint64_t(0);ram_=nullptr;painted_=entered_=~uint64_t(0);}
     bool Select(unsigned id){
         Clear();if(!id)return true;
         try{
             switch(id){
             case 1:LoadWily();break;
-            case 2:Add("finaldestination.png","platform");break;
+            case 2:Add("finaldestination.png","platform");PrepareFdMask(layers_.front().image);fdVideo_.Start();break;
             case 3:Manifest("guilestage/extracted/",true);break;
             case 4:Add("sigmastage/sigmastage.png","base");LoadSigma();break;
             case 5:
