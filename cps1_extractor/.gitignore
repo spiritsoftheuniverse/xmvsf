@@ -1,0 +1,12 @@
+/roms/
+/captures/
+/exports/
+/build/
+/FBNeo/roms/
+/FBNeo/obj/
+/FBNeo/savestates/
+/FBNeo/nvram/
+*.exe
+*.dll
+*.xmr
+*.fs
