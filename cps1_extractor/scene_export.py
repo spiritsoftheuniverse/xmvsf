@@ -67,10 +67,12 @@ def frame_tiles(frame,layer,origin,map_entries):
             attr=data[idx+1] if attrs else map_entries[pos][1]
             yield x,y,code+TILE_BASE[layer],attr
 
-def extract_editable_scenes(p,g,out):
+def extract_editable_scenes(p,g,out,stage_ids=None):
     from stage_extract import tile_rgba
     out=Path(out)
     index=load_json(out/"index.json")
+    if stage_ids is not None:
+        index=[stage for stage in index if stage["id"] in stage_ids]
     totals=dict(detached_actors=0,detached_tiles=0,static_obj_images=0,scroll_clips=0,scroll_frames=0,actor_records=0,unresolved_actors=0,per_stage=[])
     for stage in index:
         folder=out/stage["path"]
@@ -213,6 +215,9 @@ def extract_editable_scenes(p,g,out):
             pixel_ownership=pixel_coverage,
             unresolved_actor_ids=unresolved,
             completeness="Partial: unresolved actors may still be embedded in source scroll layers; hidden scenery, row scroll and priority composition pending")
+        if sid==1:
+            from honda_stage import export_honda
+            scene['honda_native_effects']=export_honda(p,g,folder,maps,entries,original,actors)
         write_json(folder/"scene.json",scene)
         print(f"{stage['name']}: {len(elephant_ids)} resolved native actors/regions, {len(static)} static OBJ assets; {len(unresolved)} unresolved")
     write_json(out/"scene_report.json",totals)
