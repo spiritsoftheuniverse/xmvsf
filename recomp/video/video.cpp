@@ -350,7 +350,8 @@ void Video::PaintRecoverySparkles(uint32_t *dst, const int (&centers)[2][2][2]) 
 // Reuse the actual latched object list and palette. No color keying,
 // reconstructed portraits, screenshot crops, or extra guest rendering.
 void Video::PaintSelectionFighters(uint32_t *dst,
-    const std::array<std::array<uint16_t,16>,4>& chosenPens,unsigned customBanks) const {
+    const std::array<std::array<uint16_t,16>,4>& chosenPens,unsigned customBanks,
+    const std::array<unsigned,2>& coverage) const {
     if(!dst||!m_src.graphics||!m_src.objectRegs||hudShockGameStep!=4u)return;
     const int xo=64-m_src.objectRegs[kObjXOffset],yo=16-m_src.objectRegs[kObjYOffset];
     // Native order: later OAM entries cover earlier ones.
@@ -359,6 +360,8 @@ void Video::PaintSelectionFighters(uint32_t *dst,
         const unsigned pal=attr&31u;
         if(!port::xmvsf_select::SelectionFighterObject(xw>>13,pal))continue;
         const unsigned pick=pal<15u?pal-12u:2u+pal-15u;
+        const unsigned reveal=coverage[pick/2u];
+        if(!reveal)continue;
         const unsigned code=m_objects[i+2]+((yw&0x6000u)<<3);
         const int x=int(xw)+xo+((attr&0x80u)?m_src.objectRegs[kObjXOffset]:0);
         const int y=int(yw)+yo+((attr&0x80u)?m_src.objectRegs[kObjYOffset]:0);
@@ -381,7 +384,8 @@ void Video::PaintSelectionFighters(uint32_t *dst,
                 uint8_t pens[16];Unpack(gfx+at,pens);Unpack(gfx+at+4,pens+8);
                 for(int col=0;col<16;++col){
                     const int dx=left+col;const unsigned pen=pens[fx?15-col:col];
-                    if(dx>=0&&dx<kWidth&&pen!=15u){
+                    if(dx>=0&&dx<kWidth&&pen!=15u&&
+                       XM87392::Bayer8[(dy&7)*8+(dx&7)]<reveal){
                         uint32_t rgb=m_palette[pal*16u+pen];
                         if(customBanks&(1u<<pick)){
                             const unsigned c=chosenPens[pick][pen];
