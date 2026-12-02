@@ -291,9 +291,9 @@ class CustomStage {
         // Optional scenery actor: malformed exports never disable the stage.
         if(sigmaFrames_.size()!=19)sigmaFrames_.clear();
     }
-    void Draw(const Image& a,int x,int y,int w=0,int h=0,int opacity=255,int hue=0){
+    void Draw(const Image& a,int x,int y,int w=0,int h=0,int opacity=255,int hue=0,int coldPulse=0){
         if(!a.Valid())return;
-        StageBlit(pixels_,W,H,a,{0,0,a.width,a.height},{x,y,w?w:a.width,h?h:a.height},255,opacity,false,hue);
+        StageBlit(pixels_,W,H,a,{0,0,a.width,a.height},{x,y,w?w:a.width,h?h:a.height},255,opacity,false,hue,coldPulse);
     }
     void Flip(const Image& a,int x,int y,bool flip,int w=0,int h=0){
         if(!a.Valid())return;
@@ -467,11 +467,12 @@ class CustomStage {
             const auto& floor=layers_[1].image;
             const int h=std::max(WorldH,(bg.height*WorldW+bg.width/2)/bg.width);
             const auto r=SigmaBackgroundRect(WorldW,h,x,y);
-            Draw(bg,r.x,r.y,r.w,r.h);
-            Draw(sigmaHot_,r.x,r.y,r.w,r.h,SigmaPulse(elapsed));
+            const int pulse=SigmaPulse(elapsed);
+            Draw(bg,r.x,r.y,r.w,r.h,255,0,pulse);
+            Draw(sigmaHot_,r.x,r.y,r.w,r.h,pulse,0,pulse);
             // Transparent foreground uses the same full-speed, bottom-
             // anchored donor camera as the original floor; no collision edit.
-            Draw(floor,-x,top,WorldW,WorldH);
+            Draw(floor,-x,top,WorldW,WorldH,255,0,pulse);
             DrawSigma(x,y,elapsed);
         }else if(id_==3){
             const int center=cropStart_+(WorldW-W)/2;
