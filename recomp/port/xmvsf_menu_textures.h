@@ -366,13 +366,14 @@ public:
                                         bool trainingRoster = false,
                                         bool announcement = false, bool cpuOpponent = false,
                                         const uint32_t* nativeFighters = nullptr,
-                                        unsigned gridCoverage = 64u) {
+                                        unsigned gridCoverage = 64u,
+                                        bool retainedP1 = false,bool retainedP2 = false) {
         if (!Init(r)) return nullptr;
         return characterSelect_.Build(r, nativeFrames, p1, p2, showP1,
                                       showP2, cursorP1, cursorP2,
                                       menu_.selectionLarge_, false, -1,
                                       firstP1, firstP2, controlsP1, controlsP2, trainingRoster,
-                                      announcement, cpuOpponent, nativeFighters, gridCoverage);
+                                      announcement, cpuOpponent, nativeFighters, gridCoverage, retainedP1, retainedP2);
     }
 
     // Source-exact SF2 large text, reserved for the custom native
