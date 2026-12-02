@@ -1026,9 +1026,12 @@ inline void ProjectVersusBank(unsigned rom,uint16_t* row,const Slot& base,const 
         }
         if(rom==0x12u&&ryuCloth){
             const int idx=RyuGiPen(((w>>8)&15u)*17u*65536u+((w>>4)&15u)*17u*256u+(w&15u)*17u);
-            if(idx>=0){if(base.pens[unsigned(idx)]!=wanted.pens[unsigned(idx)])
-                row[pen]=uint16_t((original&0xf000u)|wanted.pens[unsigned(idx)]);
-                continue;}
+            if(idx>=0){
+                if(base.pens[unsigned(idx)]!=wanted.pens[unsigned(idx)]){
+                    row[pen]=uint16_t((original&0xf000u)|wanted.pens[unsigned(idx)]);
+                }
+                continue;
+            }
         }
         row[pen]=ProjectProfileWord(rom,original,base,wanted);
     }
