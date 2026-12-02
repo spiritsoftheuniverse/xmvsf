@@ -4,6 +4,17 @@ This repository develops a native Windows X-Men vs. Street Fighter
 application with its own SDL boot menu, Training, Versus, Arcade,
 Tournament rules, DHC research tools, and full-state replay testing.
 
+## Recomp development workflow
+
+The current recomp is a checked-in implementation, not a sequence of
+per-build source migrations. Use [the consolidated build workflow](recomp_port/BUILD_WORKFLOW.md):
+normal `RECOMP_BUILD.bat` for warm incremental builds,
+`RECOMP_BUILD.bat check` for a full regression checkpoint,
+`RECOMP_BUILD.bat repair` only for intentional legacy integration repair,
+and `RECOMP_BUILD.bat refresh` only for translation/configuration changes.
+Use `RECOMP_RUN.bat` for local playback. Do not reintroduce the
+historical preflight suite into every build or invalidate the warm cache.
+
 ## Read first: native camera and custom-stage contract
 
 **Before editing, importing, or rendering ANY custom level**, read
