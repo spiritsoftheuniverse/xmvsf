@@ -28,6 +28,18 @@ Reference sources (do not substitute other revisions' addresses or third-party r
 
 Next: complete native actor/image coverage, including all animation types (scroll patches, OBJ clips, child actors, interactive props), then camera/row-scroll composition and a state-selectable stage/character viewer. Validate completeness against the original ROM and use ripped images as visual comparisons only.
 
+## Editable scene contract
+
+Never bake moving people, fighters, animals, or state-dependent objects into final scenery. Preserve their own transparent images, original frame durations, event transitions, and native anchors. Static OBJ geometry belongs in the scene at the correct native position, while remaining separately editable. No scaling of characters or gameplay geometry when adding height to the stage. Keep the floor fixed and extend upward. Native viewport 384×224; native stage camera range 256..640 X, 0..16 Y, ground plane 40 Y-up. Each stage's actual initial scroll coordinates and layer order are read from the ROM. Export the full 1024×512 native block atlases as immutable references, plus:
+
+- `scenery_scroll1/2/3.png`: source maps with only confirmed actor tiles detached.
+- `static_objects.png`: native-coordinate static OBJ overlay; individual source PNGs retained.
+- `actors/NNN/initial.png`: original actor pixels, with position in scene.json; fight and round-over frame PNGs/manifests preserve native tile writes and anchors.
+- `scene.json`: editable scene registration, camera/ground metadata, object placement, explicit unresolved actor status.
+- `stages/scene_report.json`: measured export coverage.
+
+The actor detachment deliberately leaves transparent holes where source tiles were overwritten. Do not fabricate hidden artwork, erase unmatched scenery, or flatten actors into background. Row scroll, exact native layer priority/occlusion, other OBJ actor clips, and fighter action tables still require verification. Extended height is authoring space, not an assertion that the ROM contains extra scenery. No gameplay or capture is required.
+
 ## Optional runtime reference capture
 
 ROM: `F:\xmvsf-recomp\rom\sf2hf.zip` (local only). Use the same UCRT64 toolchain as the existing project.
