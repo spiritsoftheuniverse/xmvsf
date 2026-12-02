@@ -1,3 +1,4 @@
+#include <cstdlib>
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tommy McLeroy. Part of cps2recomp.
 //
@@ -458,6 +459,18 @@ int RunWindowed(Port &port) {
     SoundFilter soundFilter; // (the menu's Sound filter: sound_filter.h)
     port.menu.muted = port.opt.mute;
     bool silent = false;
+    float nativeStreamGain = 1.0f;
+    // Custom stage music has a separate unity-gain stream. Allow a bounded
+    // native-SFX balance test without rewriting songs or changing native stages.
+    float customStageSfxGain = 1.0f;
+    if (const char* value = std::getenv("XMVSF_CUSTOM_STAGE_SFX_GAIN")) {
+        char* end = nullptr;
+        const float parsed = std::strtof(value, &end);
+        if (end != value && *end == '\0' && parsed >= 0.0f && parsed <= 1.0f)
+            customStageSfxGain = parsed;
+        else
+            std::fprintf(stderr, "XMVSF invalid custom stage SFX gain; expected 0..1\n");
+    }
     {
         const SDL_AudioSpec spec{SDL_AUDIO_S16, 2, QSound::kSampleRate};
         audio = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
@@ -1775,9 +1788,15 @@ int RunWindowed(Port &port) {
         const unsigned stageStatus=port.machine->ram[0x5000];
         const bool stageScene=customStage.Id()&&port.machine->ram[0x5113]==5u&&step>=5u&&step<=8u&&stageStatus>=2u&&stageStatus<=12u;
         stageAudio.Step(stageStatus==8u,stageScene,ran&&!port.paused&&!FastForward()&&!port.hurry,port.menu.muted||audioLog);
-        if (audio && silent != (port.menu.muted || audioLog)) {
+        if (audio) {
             silent = port.menu.muted || audioLog;
-            SDL_SetAudioStreamGain(audio, silent ? 0.0f : 1.0f);
+            const bool customMusicScene = stageScene && stageAudio.Ready();
+            const float wantedGain = silent ? 0.0f : customMusicScene ? customStageSfxGain : 1.0f;
+            if (nativeStreamGain != wantedGain && SDL_SetAudioStreamGain(audio, wantedGain)) {
+                nativeStreamGain = wantedGain;
+                std::fprintf(stderr, "XMVSF native audio gain=%.3f custom_music=%u muted=%u\n",
+                    double(wantedGain), unsigned(customMusicScene), unsigned(silent));
+            }
         }
         std::vector<int16_t> &made = port.machine->audio;
         // Quiet the native QSound Fight! tail on the first visible selection
