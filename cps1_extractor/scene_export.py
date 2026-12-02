@@ -95,6 +95,13 @@ def extract_editable_scenes(p,g,out,stage_ids=None):
             totals["detached_actors"]+=sum(not a.get("contains_background",False) for a in isolated)
             totals["scroll_frames"]+=sum(a["frame_count"] for a in isolated)
             totals["scroll_clips"]+=sum(len(a["clips"]) for a in isolated)
+        if sid==4:
+            from ken_stage import export_ken
+            regions=export_ken(p,g,folder,maps,entries,original,actors)
+            scene_actors.extend(regions)
+            elephant_ids.update(a["actor"] for a in regions)
+            totals["scroll_frames"]+=sum(a["frame_count"] for a in regions)
+            totals["scroll_clips"]+=sum(len(a["clips"]) for a in regions)
         if sid==2:
             from blanka_stage import export_regions
             regions=export_regions(p,g,folder,maps,entries,original,actors)
@@ -107,7 +114,7 @@ def extract_editable_scenes(p,g,out,stage_ids=None):
             if i in elephant_ids: continue
             # Static OBJ geometry is kept in-place and as an individual PNG.
             if actor.get("classification")=="static_verified" and "static" in clips:
-                if actor["pool"]!=8 or not (actor["selector"]==0x19 or (actor["selector"]==0x33 and actor["subselector"]<5) or (sid==2 and actor["selector"]==1 and 6<=actor["subselector"]<=9)) or not actor.get("static_evidence"):
+                if actor["pool"]!=8 or not (actor["selector"]==0x19 or (actor["selector"]==0x33 and actor["subselector"]<5) or (sid==2 and actor["selector"]==1 and 6<=actor["subselector"]<=9) or (sid==4 and actor["selector"]==1 and 10<=actor["subselector"]<=11)) or not actor.get("static_evidence"):
                     raise ValueError("Static merge attempted without native proof")
                 data=clips["static"]
                 w,h,pixels=png_pixels(folder/data["file"])
@@ -189,7 +196,7 @@ def extract_editable_scenes(p,g,out,stage_ids=None):
                     totals["scroll_frames"]+=1
                 manifest["rendering"]="raw tile patches; may include static scenery"
                 write_json(dest/f"raw_{state}.json",manifest)
-        unresolved=[a["actor"] for a in scene_actors if a.get("status") not in ("full pose isolated by pixel ownership","native mixed background region") and a.get("classification")!="controller"]
+        unresolved=[a["actor"] for a in scene_actors if a.get("status") not in ("full pose isolated by pixel ownership","native mixed background region","native independent OBJ and scroll motion") and a.get("classification")!="controller"]
         totals["unresolved_actors"]+=len(unresolved)
         totals["per_stage"].append(dict(stage_id=sid,name=stage["name"],actor_records=len(actors),
             static_verified=len(static),detached=sum(a.get("status")=="full pose isolated by pixel ownership" for a in scene_actors),
