@@ -71,7 +71,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--rom", type=Path, default=Path(r"F:\xmvsf-recomp\rom\sf2hf.zip"))
     ap.add_argument("--out", type=Path, default=Path(__file__).resolve().parent/"exports"/"sf2hf")
+    from stage_extract import NAMES
+    ap.add_argument('--stage', choices=(*NAMES,'all'), default='E_Honda', help='Extract only this stage; default E_Honda')
     args = ap.parse_args()
+    stage_ids=tuple(range(len(NAMES))) if args.stage=='all' else (NAMES.index(args.stage),)
     with zipfile.ZipFile(args.rom) as z:
         roms = [read_chip(z, *item) for item in PROGRAM + GRAPHICS]
     # FBNeo's NO_BYTESWAP designation describes host memory storage,
@@ -96,15 +99,16 @@ def main():
     print(f"SF2HF verified: {len(roms)} chips, {len(program):#x} program bytes, {len(graphics):#x} decoded graphics bytes")
     print(f"Candidate hardware writes: {len(leads)}")
     from stage_extract import extract_stages
-    extract_stages(program, graphics, args.out / 'stages')
-    report['stage_descriptors_verified'] = 12
-    report['scroll_atlases_exported'] = 36
+    extract_stages(program, graphics, args.out / 'stages', stage_ids)
+    report['selected_stages'] = [NAMES[i] for i in stage_ids]
+    report['stage_descriptors_verified'] = len(stage_ids)
+    report['scroll_atlases_exported'] = 3*len(stage_ids)
     from scene_export import extract_editable_scenes
-    coverage = extract_editable_scenes(program, graphics, args.out / 'stages')
+    coverage = extract_editable_scenes(program, graphics, args.out / 'stages', stage_ids)
     report['stage_layout'] = 'Native block atlases plus editable scenery, independent actors and static OBJ placement'
     report['stage_actor_records'] = coverage['actor_records']
     report['editable_scene_coverage'] = coverage
-    report['actor_coverage'] = 'Static-only merge; elephant child states and expanded stage scroll clips; see per-stage unresolved actor audit'
+    report['actor_coverage'] = 'Selected stage only; native-format effects and per-stage unresolved actor audit'
     (args.out/'report.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
     print(f"Send report.json from {args.out}. Keep ROM-derived binaries local.")
 
