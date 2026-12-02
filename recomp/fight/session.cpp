@@ -257,6 +257,16 @@ void CharacterAccepted(int player) {
     ++g_p1Accepted;
 }
 
+void RewindTrainingSelection(){
+    if(!InSession()||!d.handoffAfterSecondPick)return;
+    g_choosingTwo=false;
+    g_heldOver=0;
+    g_p1Accepted=1;
+    g_p1AutoFrames=0;
+    g_p1AutoFallback=false;
+    if(g_fastP1Tail){g_fastP1Tail=false;SetFastForward(false);}
+}
+
 int WantedStage() {
     const int wanted = modes::Wanted().stage;
     if (wanted) {
