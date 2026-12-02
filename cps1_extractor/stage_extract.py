@@ -67,13 +67,15 @@ def tile_rgba(g,layer,tile,attr,palette):
             pix[i:i+4]=bytes((((rgb>>8)&15)*17,((rgb>>4)&15)*17,(rgb&15)*17,255))
     return bytes(pix)
 
-def extract_stages(p,g,out):
+def extract_stages(p,g,out,stage_ids=None):
+    stage_ids=tuple(range(len(NAMES))) if stage_ids is None else tuple(stage_ids)
     if hashlib.sha256(p).hexdigest()!=EXPECTED:
         raise ValueError("Stage addresses are verified only for SF2HF World 921209")
     out=Path(out)
     out.mkdir(parents=True,exist_ok=True)
     index=[]
-    for stage,name in enumerate(NAMES):
+    for stage in stage_ids:
+        name=NAMES[stage]
         folder=out/f"{stage:02d}_{name}"
         folder.mkdir(exist_ok=True)
         meta={"stage_id":stage,"name":name,"layout":"ROM block atlas, not camera composite","layers":[]}
@@ -109,7 +111,11 @@ def extract_stages(p,g,out):
         (folder/"stage.json").write_text(json.dumps(meta,indent=2),encoding="utf-8")
         index.append({"name":name,"path":folder.name,"id":stage})
         print(f"Stage {stage:02d}: {name} — 3 native scroll atlases")
-    (out/"index.json").write_text(json.dumps(index,indent=2),encoding="utf-8")
+    index_path=out/"index.json"
+    previous=json.loads(index_path.read_text(encoding="utf-8")) if index_path.exists() else []
+    merged={item["id"]:item for item in previous}
+    merged.update({item["id"]:item for item in index})
+    index_path.write_text(json.dumps([merged[i] for i in sorted(merged)],indent=2),encoding="utf-8")
     from stage_actors import extract_actors
-    extract_actors(p,g,out)
-    print("12 stage maps, 36 scroll PNGs, actor registry, Guile jet OBJ images. Camera alignment pending.")
+    extract_actors(p,g,out,stage_ids)
+    print(f"{len(stage_ids)} selected stage maps, {3*len(stage_ids)} scroll PNGs and actor registries.")
