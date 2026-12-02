@@ -1154,6 +1154,38 @@ inline void ApplyAnimationRow(uint16_t* row,const AnimationRowMatch& m,const Slo
             row[pen]=uint16_t((row[pen]&0xf000u)|wanted.pens[at]);
     }
 }
+// Cyclops's jacket/optic intro uploads darkened BODY palette rows.
+// Replay 1048..1118: both native P and K rows use these eight exact
+// per-channel nibble transforms. Recognize every visible pen before
+// applying the same lighting to the accepted costume. Never touch
+// the jacket's separate ink, other palette banks or CPU ownership.
+struct CyclopsIntroShade {unsigned subtract,extraAt;};
+inline constexpr std::array<CyclopsIntroShade,8> CyclopsIntroShades{{
+    {1,16},{1,9},{2,16},{2,10},{3,16},{4,16},{4,12},{3,11}
+}};
+inline constexpr uint16_t ShadeCyclopsIntro(uint16_t rgb,CyclopsIntroShade shade){
+    unsigned result=0;
+    for(unsigned shift=0;shift<12;shift+=4){
+        const unsigned v=(rgb>>shift)&15u;
+        const unsigned delta=shade.subtract+unsigned(v>=shade.extraAt);
+        result|=(v>delta?v-delta:0u)<<shift;
+    }
+    return uint16_t(result);
+}
+inline bool ApplyCyclopsIntroShade(uint16_t* row,const Slot& p,const Slot& k,const Slot& wanted){
+    for(const auto shade:CyclopsIntroShades)for(const Slot* original:{&p,&k}){
+        bool exact=true;
+        for(unsigned pen=0;pen<15;++pen)
+            if((row[pen]&0xfffu)!=ShadeCyclopsIntro(original->pens[pen],shade)){
+                exact=false;break;
+            }
+        if(!exact)continue;
+        for(unsigned pen=0;pen<15;++pen)
+            row[pen]=uint16_t((row[pen]&0xf000u)|ShadeCyclopsIntro(wanted.pens[pen],shade));
+        return true;
+    }
+    return false;
+}
 // A scripted intro can use a differently ordered costume palette. Unlike
 // the normal combat rows, matching pen positions is not sufficient.
 // Require a recognizable ORIGINAL body ramp, then substitute its colors
