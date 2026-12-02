@@ -336,6 +336,8 @@ void Raster::DrawObjects(int rasterLine, const Layers &layers, const PictureOpti
         uint8_t pixels[16];
         Unpack(&graphics[at], pixels);
         Unpack(&graphics[at + 4], pixels + 8);
+        if(options.customHyperHud && xmvsf_vs::HyperHudSource(nativeHudPhase,t.level,t.attributes & 0x1Fu,
+            t.entryTile,sourceX,sourceY,across,down,scenerySource))continue;
         const bool hudSource = options.hudShock && !wallSource &&
             (options.customCombatHud
                 ? xmvsf_vs::AuthoredHudSource(nativeHudPhase,t.level,t.attributes & 0x1Fu,
