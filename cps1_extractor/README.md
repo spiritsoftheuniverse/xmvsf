@@ -2,9 +2,15 @@
 
 Dedicated local FBNeo workspace, independent of XMVSF recomp and its stable FBNeo tree.
 
-## Current target: Blanka only
+## Current target: Ken only
 
-`OFFLINE.bat` defaults to Blanka and generates `02_Blanka/assembled_preview.png` automatically. `COMPOSE.bat` defaults to Blanka; use `--stage E_Honda` or `--stage Dhalsim` for earlier stages, or `--stage all` for these three previews. Other exports are untouched.
+`OFFLINE.bat` defaults to Ken and automatically generates `04_Ken/assembled_preview.png` (768×288 native atlas crop). `COMPOSE.bat` also defaults to Ken. Other stage directories remain untouched. The existing `--stage` override is retained.
+
+Arcade comparison: https://www.spriters-resource.com/arcade/streetfighter2/asset/27200/ . Native source: SF2HF World 921209, not the ripped reference sheet. Ken has 14 spawn records: four fixed selector 01 OBJ placements (subselectors 10/11), eight selector 05 crowd/flag regions (16 clips, 68 frames), selector 03 boat effect (eight 24-byte action records, 0x1DDC6–0x1DE6E; native YOff flags 0/1/2/3/4/3/2/1; randomized action ticking), and one unresolved pool-6 breakable prop. The boat's scroll-layer motion and OBJ frames are separate, never merged into static geometry. All native frame rectangles and OBJ descriptors were checked against the supplied program/graphics data. Preserve all scroll-layer pixels; no masking, invented ceiling, or third-party artwork. Preview is resting orthographic registration, not live hardware row-scroll/boat motion. The interactive prop still needs extraction and local end-to-end verification.
+
+## Previous target: Blanka
+
+`OFFLINE.bat --stage Blanka` generates `02_Blanka/assembled_preview.png` automatically. `COMPOSE.bat --stage Blanka` selects Blanka; use `--stage E_Honda` or `--stage Dhalsim` for earlier stages, or `--stage all` for all supported previews. Other exports are untouched.
 
 Reference: https://www.spriters-resource.com/arcade/streetfighter2/asset/246370/ (comparison only).
 Native 18 records: nine selector 08 crowd regions, eight stationary OBJ pieces (selector 01 variants 6–9 and selector 33 variant 3), one pool-6 interactive prop unresolved. All 75 crowd frame records and four additional OBJ image records decoded against the supplied HF program/graphics data. Preserve mixed background regions as positioned RGBA replacements, not cutout sprites. Preview uses scroll 1/2/3 and static OBJ overlay, 768×288 atlas crop. It is an orthographic reference, not live row-scroll emulation; upper transparent area and outstanding prop are not synthesized. Ceiling strip is exclusively user-authored.
