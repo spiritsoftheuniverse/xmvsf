@@ -301,7 +301,8 @@ public:
                        bool trainingRoster = false,
                        bool announcement = false, bool cpuOpponent = false,
                        const uint32_t* nativeFighters = nullptr,
-                       unsigned gridCoverage = 64u) {
+                       unsigned gridCoverage = 64u,
+                       bool retainedP1 = false,bool retainedP2 = false) {
         if (!renderer || !LoadArt() || !background_.Open(renderer) ||
             !portraitVideo_.Open(renderer)) return nullptr;
         const Image *base = background_.Frame(nativeFrames);
@@ -355,13 +356,13 @@ public:
         // never the ROM's transient native cursor or pending pick RAM.
         const int fixedP1 = xmvsf_select::Find(firstP1);
         const int fixedP2 = xmvsf_select::Find(firstP2);
-        if (!announcement && showP1 && fixedP1 >= 0 && (cursorP1 || fixedP1 != a))
+        if (!announcement && !retainedP1 && showP1 && fixedP1 >= 0 && (cursorP1 || fixedP1 != a))
             Cursor(p1Cursor_, 9, fixedP1);
-        if (!announcement && showP2 && fixedP2 >= 0 && (cursorP2 || fixedP2 != b))
+        if (!announcement && !retainedP2 && showP2 && fixedP2 >= 0 && (cursorP2 || fixedP2 != b))
             Cursor(p2Cursor_, 8, fixedP2);
-        if (!announcement && showP1 && a >= 0 && (!cursorP1 || ink))
+        if (!announcement && !retainedP1 && showP1 && a >= 0 && (!cursorP1 || ink))
             Cursor(p1Cursor_, 9, a);
-        if (!announcement && showP2 && b >= 0 && (!cursorP2 || ink))
+        if (!announcement && !retainedP2 && showP2 && b >= 0 && (!cursorP2 || ink))
             Cursor(p2Cursor_, 8, b);
         if (showP1 && pa >= 0)
             font.Text(canvas_.pixels, 384, 224,
