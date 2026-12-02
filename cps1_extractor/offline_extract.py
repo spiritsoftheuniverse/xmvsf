@@ -99,12 +99,12 @@ def main():
     extract_stages(program, graphics, args.out / 'stages')
     report['stage_descriptors_verified'] = 12
     report['scroll_atlases_exported'] = 36
-    report['stage_layout'] = 'ROM block atlas plus actor registry; camera alignment pending'
+    from scene_export import extract_editable_scenes
+    coverage = extract_editable_scenes(program, graphics, args.out / 'stages')
+    report['stage_layout'] = 'Native block atlases plus editable scenery, independent actors and static OBJ placement'
     report['stage_actor_records'] = 123
-    report['static_obj_images_exported'] = 2
-    report['scroll_animation_clips_decoded'] = 22
-    report['scroll_animation_frame_records'] = 80
-    report['actor_coverage'] = 'Guile selector 00 and 19; Balrog selector 06; remaining actors and fighters unresolved'
+    report['editable_scene_coverage'] = coverage
+    report['actor_coverage'] = 'Seven native scroll action selectors, two static Guile OBJ assets; other actors and fighters unresolved'
     (args.out/'report.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
     print(f"Send report.json from {args.out}. Keep ROM-derived binaries local.")
 
