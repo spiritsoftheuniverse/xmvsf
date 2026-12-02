@@ -1900,7 +1900,8 @@ int RunWindowed(Port &port) {
                     cps2recomp::ChoosingVisualCommittedId(0u, 0u),
                     cps2recomp::ChoosingVisualCommittedId(1u, 0u),
                     (ram[0x5101u]&1u)!=0u&&ram[0x5180u]>=1u&&ram[0x5180u]<=3u,
-                    (ram[0x5101u]&2u)!=0u&&ram[0x51A0u]>=1u&&ram[0x51A0u]<=3u)) {
+                    (ram[0x5101u]&2u)!=0u&&ram[0x51A0u]>=1u&&ram[0x51A0u]<=3u,
+                    session::InSession()&&!localVersus)) {
                 presenter.UseClassicMenuCanvas(false);
                 if(xmvsf_replay::Current().Active()){
                     // Read the completed machine framebuffer directly. Windowed()
