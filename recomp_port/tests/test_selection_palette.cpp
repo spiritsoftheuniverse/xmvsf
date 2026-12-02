@@ -32,10 +32,10 @@ int main(int argc,char** argv){
     assert(restored.Selected(0,18)==0&&restored.Selected(1,18)==1&&restored.GridSelected(18)==1);
     // Two active cursors: each hovered cell previews its own choice,
     // while non-hovered cells retain explicit shared-grid edit memory.
-    assert(restored.DisplayChoice(18,18,2,true,true,0xffff,0xffff,true,true)==0);
-    assert(restored.DisplayChoice(18,2,18,true,true,0xffff,0xffff,true,true)==1);
-    assert(restored.DisplayChoice(18,2,4,true,true,0xffff,0xffff,true,true)==1);
-    assert(restored.DisplayChoice(18,2,4,true,true,18,0xffff,true,true)==1);
+    assert(restored.DisplayChoice(18,18,2,true,true,0xffff,0xffff,true,true,true)==0);
+    assert(restored.DisplayChoice(18,2,18,true,true,0xffff,0xffff,true,true,true)==1);
+    assert(restored.DisplayChoice(18,2,4,true,true,0xffff,0xffff,true,true,true)==1);
+    assert(restored.DisplayChoice(18,2,4,true,true,18,0xffff,true,true,true)==1);
     std::istringstream damaged("0 9 1\ninvalid row\n1 9 1\n3 9 2\n");
     restored.ReadChoices(damaged);
     assert(restored.Selected(0,18)==1&&restored.Selected(1,18)==1&&restored.GridSelected(18)==1);
@@ -54,11 +54,25 @@ int main(int argc,char** argv){
     const auto savedOwners=restored.gridOwner;
     const auto savedGrid=restored.gridChoices;
     for(unsigned hover=0;hover<=36;hover+=2)for(unsigned rom=0;rom<=36;rom+=2){
-        assert(restored.DisplayChoice(rom,hover,30,true,true,0xffff,0xffff,true,false)==1);
+        assert(restored.DisplayChoice(rom,hover,30,true,true,0xffff,0xffff,true,false,true)==1);
         // P2 handoff, P1's frozen first/second picks cannot override it.
-        assert(restored.DisplayChoice(rom,18,hover,false,true,18,0xffff,true,true)==0);
-        assert(restored.DisplayChoice(rom,hover,hover,true,true,0xffff,0xffff,true,true)==0);
+        assert(restored.DisplayChoice(rom,18,hover,false,true,18,0xffff,true,true,true)==0);
+        assert(restored.DisplayChoice(rom,hover,hover,true,true,0xffff,0xffff,true,true,true)==0);
     }
+    // Arcade/Versus: original art until hovered, even with one joined
+    // player. Sweep the entire roster, including both Chun-Li variants.
+    for(unsigned hover=0;hover<=36;hover+=2)for(unsigned rom=0;rom<=36;rom+=2){
+        assert(restored.DisplayChoice(rom,hover,30,true,true,0xffff,0xffff,true,false,false)==unsigned(rom==hover));
+        assert(restored.DisplayChoice(rom,hover,30,false,true,hover,0xffff,true,true,false)==0u);
+        const unsigned other=(hover+2u)%38u;
+        assert(restored.DisplayChoice(rom,hover,other,true,true,0xffff,0xffff,true,true,false)==unsigned(rom==hover));
+        assert(restored.DisplayChoice(rom,hover,other,false,false,hover,other,true,true,false)==0u);
+    }
+    // P2 can independently preview a remembered non-default color.
+    assert(restored.Cycle(1,30,1));
+    assert(restored.DisplayChoice(30,18,30,true,true,0xffff,0xffff,true,true,false)==1u);
+    assert(restored.DisplayChoice(30,18,28,true,true,0xffff,0xffff,true,true,false)==0u);
+    assert(restored.Cycle(1,30,-1));
     assert(restored.choices==saved&&restored.gridOwner==savedOwners&&restored.gridChoices==savedGrid);
     // Explicit X/Y remains the only operation that updates saved colors.
     assert(restored.Cycle(1,18,1));
