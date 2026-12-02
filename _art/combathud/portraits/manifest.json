@@ -1,0 +1,320 @@
+{
+  "source": "CPS2 original health HUD",
+  "size": [
+    48,
+    32
+  ],
+  "excluded_groups": [
+    16
+  ],
+  "program_tables": [],
+  "known_count": 18,
+  "portraits": [
+    {
+      "group": 0,
+      "character": "Wolverine",
+      "rom_id": "0x00",
+      "identity_source": "native-OAM",
+      "tiles": [
+        "0x15BB0",
+        "0x15BB1",
+        "0x15BB2"
+      ],
+      "decoded_offsets": [
+        "0xADD800",
+        "0xADD880",
+        "0xADD900"
+      ],
+      "file": "00_wolverine.png"
+    },
+    {
+      "group": 1,
+      "character": "Cyclops",
+      "rom_id": "0x02",
+      "identity_source": "visual-atlas",
+      "tiles": [
+        "0x15BB3",
+        "0x15BB4",
+        "0x15BB5"
+      ],
+      "decoded_offsets": [
+        "0xADD980",
+        "0xADDA00",
+        "0xADDA80"
+      ],
+      "file": "02_cyclops.png"
+    },
+    {
+      "group": 2,
+      "character": "Storm",
+      "rom_id": "0x04",
+      "identity_source": "native-OAM",
+      "tiles": [
+        "0x15BB6",
+        "0x15BB7",
+        "0x15BB8"
+      ],
+      "decoded_offsets": [
+        "0xADDB00",
+        "0xADDB80",
+        "0xADDC00"
+      ],
+      "file": "04_storm.png"
+    },
+    {
+      "group": 3,
+      "character": "Magneto",
+      "rom_id": "0x0E",
+      "identity_source": "native-OAM",
+      "tiles": [
+        "0x15BB9",
+        "0x15BBA",
+        "0x15BBB"
+      ],
+      "decoded_offsets": [
+        "0xADDC80",
+        "0xADDD00",
+        "0xADDD80"
+      ],
+      "file": "0E_magneto.png"
+    },
+    {
+      "group": 4,
+      "character": "Juggernaut",
+      "rom_id": "0x0C",
+      "identity_source": "native-OAM",
+      "tiles": [
+        "0x15BBC",
+        "0x15BBD",
+        "0x15BBE"
+      ],
+      "decoded_offsets": [
+        "0xADDE00",
+        "0xADDE80",
+        "0xADDF00"
+      ],
+      "file": "0C_juggernaut.png"
+    },
+    {
+      "group": 5,
+      "character": "Rogue",
+      "rom_id": "0x06",
+      "identity_source": "native-OAM",
+      "tiles": [
+        "0x15BBF",
+        "0x15BD0",
+        "0x15BD1"
+      ],
+      "decoded_offsets": [
+        "0xADDF80",
+        "0xADE800",
+        "0xADE880"
+      ],
+      "file": "06_rogue.png"
+    },
+    {
+      "group": 6,
+      "character": "Gambit",
+      "rom_id": "0x08",
+      "identity_source": "native-OAM",
+      "tiles": [
+        "0x15BD2",
+        "0x15BD3",
+        "0x15BD4"
+      ],
+      "decoded_offsets": [
+        "0xADE900",
+        "0xADE980",
+        "0xADEA00"
+      ],
+      "file": "08_gambit.png"
+    },
+    {
+      "group": 7,
+      "character": "Sabretooth",
+      "rom_id": "0x0A",
+      "identity_source": "visual-atlas",
+      "tiles": [
+        "0x15BD5",
+        "0x15BD6",
+        "0x15BD7"
+      ],
+      "decoded_offsets": [
+        "0xADEA80",
+        "0xADEB00",
+        "0xADEB80"
+      ],
+      "file": "0A_sabretooth.png"
+    },
+    {
+      "group": 8,
+      "character": "M. Bison",
+      "rom_id": "0x1C",
+      "identity_source": "native-pen-layout-visual",
+      "tiles": [
+        "0x15BD8",
+        "0x15BD9",
+        "0x15BDA"
+      ],
+      "decoded_offsets": [
+        "0xADEC00",
+        "0xADEC80",
+        "0xADED00"
+      ],
+      "file": "1C_m_bison.png"
+    },
+    {
+      "group": 9,
+      "character": "Ryu",
+      "rom_id": "0x12",
+      "identity_source": "visual-atlas",
+      "tiles": [
+        "0x15BDB",
+        "0x15BDC",
+        "0x15BDD"
+      ],
+      "decoded_offsets": [
+        "0xADED80",
+        "0xADEE00",
+        "0xADEE80"
+      ],
+      "file": "12_ryu.png"
+    },
+    {
+      "group": 10,
+      "character": "Ken",
+      "rom_id": "0x14",
+      "identity_source": "visual-atlas",
+      "tiles": [
+        "0x15BDE",
+        "0x15BDF",
+        "0x15BF0"
+      ],
+      "decoded_offsets": [
+        "0xADEF00",
+        "0xADEF80",
+        "0xADF800"
+      ],
+      "file": "14_ken.png"
+    },
+    {
+      "group": 11,
+      "character": "Chun-Li (Alpha)",
+      "rom_id": "0x24",
+      "identity_source": "visual-atlas",
+      "tiles": [
+        "0x15BF1",
+        "0x15BF2",
+        "0x15BF3"
+      ],
+      "decoded_offsets": [
+        "0xADF880",
+        "0xADF900",
+        "0xADF980"
+      ],
+      "file": "24_chun_li_alpha.png"
+    },
+    {
+      "group": 12,
+      "character": "Charlie",
+      "rom_id": "0x20",
+      "identity_source": "visual-atlas",
+      "tiles": [
+        "0x15BF4",
+        "0x15BF5",
+        "0x15BF6"
+      ],
+      "decoded_offsets": [
+        "0xADFA00",
+        "0xADFA80",
+        "0xADFB00"
+      ],
+      "file": "20_charlie.png"
+    },
+    {
+      "group": 13,
+      "character": "Cammy",
+      "rom_id": "0x22",
+      "identity_source": "visual-atlas",
+      "tiles": [
+        "0x15BF7",
+        "0x15BF8",
+        "0x15BF9"
+      ],
+      "decoded_offsets": [
+        "0xADFB80",
+        "0xADFC00",
+        "0xADFC80"
+      ],
+      "file": "22_cammy.png"
+    },
+    {
+      "group": 14,
+      "character": "Dhalsim",
+      "rom_id": "0x18",
+      "identity_source": "visual-atlas",
+      "tiles": [
+        "0x15BFA",
+        "0x15BFB",
+        "0x15BFC"
+      ],
+      "decoded_offsets": [
+        "0xADFD00",
+        "0xADFD80",
+        "0xADFE00"
+      ],
+      "file": "18_dhalsim.png"
+    },
+    {
+      "group": 15,
+      "character": "Zangief",
+      "rom_id": "0x1A",
+      "identity_source": "visual-atlas",
+      "tiles": [
+        "0x15BFD",
+        "0x15BFE",
+        "0x15BFF"
+      ],
+      "decoded_offsets": [
+        "0xADFE80",
+        "0xADFF00",
+        "0xADFF80"
+      ],
+      "file": "1A_zangief.png"
+    },
+    {
+      "group": 17,
+      "character": "Akuma",
+      "rom_id": "0x1E",
+      "identity_source": "visual-atlas",
+      "tiles": [
+        "0x15C13",
+        "0x15C14",
+        "0x15C15"
+      ],
+      "decoded_offsets": [
+        "0xAE0980",
+        "0xAE0A00",
+        "0xAE0A80"
+      ],
+      "file": "1E_akuma.png"
+    },
+    {
+      "group": 18,
+      "character": "Chun-Li",
+      "rom_id": "0x16",
+      "identity_source": "visual-atlas",
+      "tiles": [
+        "0x15C16",
+        "0x15C17",
+        "0x15C18"
+      ],
+      "decoded_offsets": [
+        "0xAE0B00",
+        "0xAE0B80",
+        "0xAE0C00"
+      ],
+      "file": "16_chun_li.png"
+    }
+  ]
+}

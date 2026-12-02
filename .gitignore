@@ -25,6 +25,7 @@
 *.temp
 *.part
 *.zip
+*.wav
 
 # Preserve XMVSF_Stable.exe and the wily75/runtime stage assets.
 /runtime/stable/*.log
