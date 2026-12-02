@@ -969,6 +969,18 @@ static void TransformSelectionPalette(native_video::PaletteUpload& upload){
             if(preferredPick>=2u||ChoosingMatchPalette(side,preferredPick,preferred)<0)continue;
         }
         auto* row=colors+bank*16;
+        // Both players can select Cyclops with different costumes.
+        // Only the verified live owner of this BODY bank is eligible.
+        // The native intro temporarily darkens all 15 pens, so ordinary
+        // pen matching cannot recognize the row until the lighting ends.
+        if(!results&&!auxiliary&&expected==0u&&preferred==0x02u&&
+           Ram8(kFight)<kFighting){
+            const int choice=ChoosingMatchPalette(side,preferredPick,preferred);
+            const auto* p=catalog.Get(2u,0u);
+            const auto* k=catalog.Get(2u,1u);
+            const auto* wanted=choice>=0?catalog.Get(2u,unsigned(choice)):nullptr;
+            if(p&&k&&wanted&&ApplyCyclopsIntroShade(row,*p,*k,*wanted))continue;
+        }
         Candidate best;
         for(unsigned team=0;team<2;++team){
             if(!(joined&(1u<<team))||(!auxiliary&&team!=side))continue;
