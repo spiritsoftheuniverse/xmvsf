@@ -46,8 +46,18 @@ namespace {
     // The accepted character and slot form one immutable selection.
     unsigned g_committedPalette[2][2]{};
     bool g_ryuNativeVsLogged[2][2]{};
+    void RememberAcceptedTeam(unsigned side){
+        if(RunningAhead()||!(Ram8(kPlayersIn)&(1u<<side))||
+           g_committed[side][0]==0xffffu||g_committed[side][1]==0xffffu)return;
+        for(unsigned pick=0;pick<2u;++pick){
+            g_paletteTeam[side][pick]=g_committed[side][pick];
+            g_palettePick[side][pick]=g_committedPalette[side][pick];
+        }
+    }
     void CapturePickPalette(unsigned side,unsigned pick){
         g_committedPalette[side][pick]=port::xmvsf_select_palette::Current().Selected(side,g_committed[side][pick]);
+        // Second accepted pick may publish a match in the same CPU frame.
+        if(pick==1u)RememberAcceptedTeam(side);
     }
 
     // 87.519: NO extra per-player/pick voice queue and NO direct QSound
@@ -738,12 +748,7 @@ void ChoosingLayoutAfterFrame(Machine &machine) {
             g_commitPending = true;
             // Commit costumes when the second real pick is accepted,
             // before any stage hook or chooser reset can lose them.
-            if((Ram8(kPlayersIn)&(1u<<n))&&g_committed[n][0]!=0xffffu&&g_committed[n][1]!=0xffffu){
-                for(unsigned pick=0;pick<2u;++pick){
-                    g_paletteTeam[n][pick]=g_committed[n][pick];
-                    g_palettePick[n][pick]=g_committedPalette[n][pick];
-                }
-            }
+            RememberAcceptedTeam(unsigned(n));
         }
         g_accepted[n] = accepted;
         // A grant may outlive this CPU frame ONLY if the game actually
