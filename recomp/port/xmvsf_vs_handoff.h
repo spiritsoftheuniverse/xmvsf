@@ -179,8 +179,9 @@ struct State {
     unsigned previousStep = ~0u;
     std::uint64_t sequence = 0;
 
-    // The frontend sees the actual published VS raster while step is
-    // still 04. Share the existing one-shot gate with match-setup fallback.
+    // Keep the calibrated song cue on the native game-step handoff.
+    // Replay latest(3): VS raster publishes at 570, match setup at 639.
+    // The raster is a presentation signal, never a music trigger.
     void BeginVersus(unsigned frame){
         CombatHud().Reset();
         auto& hud=XM87392::timeline();
@@ -188,9 +189,6 @@ struct State {
         hud.prepareForSong(frame);
         gate.fired=true;
         ++sequence;
-    }
-    void PublishedVersus(unsigned frame){
-        if(!gate.fired)BeginVersus(frame);
     }
 
     void Observe(unsigned step, unsigned p1, unsigned p2,
