@@ -70,8 +70,15 @@ int main(){
     assert(ramL(m,p+0x34)==0xea96a+offset&&ramW(m,p+0x3e)==1);
     // Dash-jump roots are independently resolved: deliberately use a
     // different relocation from the verified special-move anchors.
-    constexpr unsigned jumpSection=0xe3000, neutralRoot=0xe82ce+0x20, forwardRoot=0xe8342+0x40,
-        backRoot=0xe83d6+0x40;
+    constexpr unsigned jumpSection = 0xe3000;
+    constexpr unsigned neutralRoot = 0xe82ce + 0x20;
+    constexpr unsigned forwardRoot = 0xe8342 + 0x40;
+    constexpr unsigned backRoot = 0xe83d6 + 0x40;
+    static_assert(neutralRoot == 0xe82ee);
+    static_assert(forwardRoot == 0xe8382);
+    static_assert(backRoot == 0xe8416);
+    static_assert(neutralRoot > jumpSection && forwardRoot > jumpSection && backRoot > jumpSection);
+    static_assert(backRoot - jumpSection < 0x10000);
     W(d,table+2,jumpSection-table);
     W(d,jumpSection,neutralRoot-jumpSection);
     W(d,neutralRoot+6,0x4fae);W(d,neutralRoot+16+6,0x4fb0);
