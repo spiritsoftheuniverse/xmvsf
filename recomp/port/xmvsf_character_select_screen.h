@@ -259,10 +259,12 @@ class CharacterSelectScreen {
                 if (!line.empty()) stageNames_.push_back(line);
             }
         }
-        if(valid_)std::array<unsigned,18> initialChoices{};
-        for(unsigned cell=0;cell<initialChoices.size();++cell)
-            initialChoices[cell]=xmvsf_select_palette::Current().GridSelected(xmvsf_select::kSlots[cell].rom);
-        PrepareGridColors(initialChoices); // all remembered cells ready before the first visible frame
+        if(valid_){
+            std::array<unsigned,18> initialChoices{};
+            for(unsigned cell=0;cell<initialChoices.size();++cell)
+                initialChoices[cell]=xmvsf_select_palette::Current().GridSelected(xmvsf_select::kSlots[cell].rom);
+            PrepareGridColors(initialChoices); // all remembered cells ready before the first visible frame
+        }
         if (!valid_)
             std::fprintf(stderr, "XMVSF character select: incomplete native composition/portraits\n");
         return valid_;
