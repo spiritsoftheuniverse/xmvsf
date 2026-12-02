@@ -32,6 +32,7 @@ class CustomStage {
     PoseSheet chimney_,vapor_;
     std::map<std::pair<int,int>,std::vector<int>> factoryCycle_;
     std::vector<Layer> wilyActors_,sigmaFrames_;
+    Image sigmaHot_;
     struct Reaper {
         enum Motion{Idle,Smash,Slash,Ball,Hold};
         Motion motion=Idle;unsigned modeFrame=0,hoverFrame=0,decision=0,slashes=0,last=~0u,rng=1;
@@ -265,6 +266,17 @@ class CustomStage {
         for(const auto& l:wily_)for(const auto& a:l.atlas)
             if(!a.base.Valid())throw std::runtime_error("incomplete Wily atlas");
     }
+    void PrepareSigmaGlow(){
+        auto& bg=layers_.front().image;
+        // Cache endpoint colors once, not a hue conversion for every pixel
+        // of every raster frame. The new foreground never enters this mask.
+        sigmaHot_=bg;
+        for(size_t i=0;i<bg.pixels.size();++i){
+            const uint32_t source=bg.pixels[i];
+            sigmaHot_.pixels[i]=SigmaGlowColor(source,true);
+            bg.pixels[i]=SigmaGlowColor(source,false);
+        }
+    }
     void LoadSigma(){
         const std::string root="sigmastage/extracted/";
         std::ifstream in(FindAsset((root+"manifest.tsv").c_str()));std::string line;
@@ -445,12 +457,22 @@ class CustomStage {
         const unsigned elapsed=unsigned(frame_-entered_);
         pixels_.assign(W*H,id_==2?0xff170b09u:0xff1b1109u);
         if(id_==1)DrawWily(cameraX,y,elapsed);
-        else if(id_==2||id_==4){
-            if(id_==2)DrawFdSky(x,y,elapsed);
+        else if(id_==2){
+            DrawFdSky(x,y,elapsed);
             const auto& a=layers_.front().image;const int h=(a.height*WorldW+a.width/2)/a.width;
             Draw(a,-x,H-h+256-y,WorldW,h);
-            if(id_==2)DrawFdMask(a,-x,H-h+256-y,h,elapsed);
-            if(id_==4)DrawSigma(x,y,elapsed);
+            DrawFdMask(a,-x,H-h+256-y,h,elapsed);
+        }else if(id_==4){
+            const auto& bg=layers_[0].image;
+            const auto& floor=layers_[1].image;
+            const int h=std::max(WorldH,(bg.height*WorldW+bg.width/2)/bg.width);
+            const auto r=SigmaBackgroundRect(WorldW,h,x,y);
+            Draw(bg,r.x,r.y,r.w,r.h);
+            Draw(sigmaHot_,r.x,r.y,r.w,r.h,SigmaPulse(elapsed));
+            // Transparent foreground uses the same full-speed, bottom-
+            // anchored donor camera as the original floor; no collision edit.
+            Draw(floor,-x,top,WorldW,WorldH);
+            DrawSigma(x,y,elapsed);
         }else if(id_==3){
             const int center=cropStart_+(WorldW-W)/2;
             const int crop=std::clamp(center+cameraX-296,0,std::max(0,groundW_-W));
@@ -522,7 +544,7 @@ class CustomStage {
 public:
     unsigned Id()const{return id_;}
     double LastPaintMs()const{return lastPaintMs_;}
-    void Clear(){id_=0;layers_.clear();guileActors_.clear();wily_={};skyFill_={};natural_={};chimney_={};vapor_={};factoryCycle_.clear();factoryCells_.clear();wilyActors_.clear();sigmaFrames_.clear();reaper_=Reaper{};boomerOffset_=boomerSpread_=0;boomer_={};fdVideo_.Clear();fdMask_.clear();fdSky_.clear();fdCombatStart_=~uint64_t(0);camera_={};profileCount_=0;profileSum_=profileMax_=lastPaintMs_=0;painted_=entered_=~uint64_t(0);}
+    void Clear(){id_=0;layers_.clear();guileActors_.clear();wily_={};skyFill_={};natural_={};chimney_={};vapor_={};factoryCycle_.clear();factoryCells_.clear();wilyActors_.clear();sigmaFrames_.clear();sigmaHot_={};reaper_=Reaper{};boomerOffset_=boomerSpread_=0;boomer_={};fdVideo_.Clear();fdMask_.clear();fdSky_.clear();fdCombatStart_=~uint64_t(0);camera_={};profileCount_=0;profileSum_=profileMax_=lastPaintMs_=0;painted_=entered_=~uint64_t(0);}
     bool Select(unsigned id){
         Clear();if(!id)return true;
         try{
@@ -530,7 +552,12 @@ public:
             case 1:LoadWily();break;
             case 2:Add("finaldestination.png","platform");PrepareFdMask(layers_.front().image);PrepareFdSky();fdVideo_.Start();break;
             case 3:Manifest("guilestage/extracted/",true);break;
-            case 4:Add("sigmastage/sigmastage.png","base");LoadSigma();break;
+            case 4:
+                Add("sigmastage/sigmastage.png","background");
+                Add("sigmastage/sigmastagefloor.png","ground");
+                if(layers_[1].image.width!=WorldW||layers_[1].image.height!=WorldH)
+                    throw std::runtime_error("Sigma floor must be 768x471");
+                PrepareSigmaGlow();LoadSigma();break;
             case 5:
                 for(const char* name:{"sf3akuma1_a1.png","sf3akuma1_a2.png","sf3akuma1_a3.png"})
                     Add(std::string("sf3akuma/")+name,"layer");

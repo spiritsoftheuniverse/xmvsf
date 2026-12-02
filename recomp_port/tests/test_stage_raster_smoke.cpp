@@ -48,6 +48,23 @@ int main(){
     assert(AkumaMoonRect(768,471,192,128).y==left.y+128);
     assert(AkumaMoonRect(768,471,192,256,6).y+148==
            AkumaMoonRect(768,471,192,256).y+154);
+    // Sigma foreground retains native camera; rear never exposes an edge.
+    assert(SigmaBackgroundRect(768,471,0,256).x==-106);
+    assert(SigmaBackgroundRect(768,471,384,256).x==-278);
+    for(int x=0;x<=384;++x)for(int y:{-14,128,256}){
+        const auto r=SigmaBackgroundRect(768,471,x,y);
+        assert(r.x<=0&&r.x+r.w>=384&&r.y<=0&&r.y+r.h>=224);
+    }
+    static_assert(SigmaPulse(0)==0&&SigmaPulse(240)==255&&SigmaPulse(480)==0);
+    for(unsigned t=1;t<=480;++t)
+        assert(std::abs(SigmaPulse(t)-SigmaPulse(t-1))<=3);
+    const uint32_t orange=0xff2378dcu;
+    const auto purple=SigmaGlowColor(orange,false),hot=SigmaGlowColor(orange,true);
+    assert(((purple>>16)&255u)>((purple>>8)&255u));
+    assert((hot&255u)>220u&&((hot>>8)&255u)>120u);
+    for(uint32_t c:{0x002378dcu,0xff808080u,0xffdc7800u,0xff201008u}){
+        assert(SigmaGlowColor(c,false)==c&&SigmaGlowColor(c,true)==c);
+    }
     Image moon;moon.pixels.assign(size_t(moon.width*moon.height),0);
     moon.pixels[2*moon.width+4]=0x20000000;
     moon.pixels[8*moon.width+6]=0xff000000;

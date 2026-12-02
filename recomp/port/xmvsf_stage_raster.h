@@ -37,6 +37,34 @@ inline constexpr int RyuParallaxX(int layerX,int nativeX,int rate){
     return layerX-192-(nativeX-296)*rate/100;
 }
 struct StageRect {int x,y,w,h;};
+// Sigma: rear art travels at 45% of the native foreground camera.
+inline constexpr StageRect SigmaBackgroundRect(int w,int h,int cameraX,int cameraY){
+    return {-(192+(std::clamp(cameraX,0,384)-192)*45/100),
+            224-h+(256-std::clamp(cameraY,-14,256))*45/100,w,h};
+}
+// Preserve the original eight-second breathing period.  Smoothstep on
+// each half-cycle gives soft purple -> hot orange -> purple transitions.
+inline constexpr int SigmaPulse(unsigned elapsed){
+    const unsigned t=elapsed%480u;
+    const unsigned p=(t<=240u?t:480u-t)*255u/240u;
+    return int((p*p*(765u-2u*p)+32512u)/65025u);
+}
+inline uint32_t SigmaGlowColor(uint32_t c,bool hot){
+    if(!(c>>24))return c;
+    const int r=int(c&255u),g=int((c>>8)&255u),b=int((c>>16)&255u);
+    // Warm emitters only: avoid neutral machinery, cold colors and dark
+    // outlines. Retain the authored variations in each glow's luminance.
+    if(r<85||g<r/4||r<=b+8||g<b)return c;
+    const int a=std::clamp(std::min({(r-85)*4,(r-b-8)*8,(g-b+4)*12}),0,255);
+    if(!a)return c;
+    const int v=std::min(255,r+32);
+    const int rr=hot?std::min(255,r+48):v;
+    const int gg=hot?std::min(255,g+42):std::min(255,g*3/5+12);
+    const int bb=hot?std::min(255,b+12):std::max(b,v-8);
+    const auto mix=[&](int s,int d){return uint32_t((s*(255-a)+d*a+127)/255);};
+    return (c&0xff000000u)|mix(r,rr)|(mix(g,gg)<<8)|(mix(b,bb)<<16);
+}
+
 // Measured A2 alpha bounds x303..466, y154..314 in 768x471.
 // Old +240 offset hides the disc at the grounded donor camera.
 // Keep the native 55% X rate and Y motion, register the visible
