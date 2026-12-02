@@ -12,6 +12,7 @@
 #include "xmvsf.h"
 #include "tournament.h"
 #include "storm_voice.h"
+#include "storm_lightning.h"
 #include "dizzy_native.h"
 #include "cyclops_release.h"
 #include "dash_startup.h"
@@ -28,6 +29,7 @@ namespace cps2recomp {
 
 static xmvsf_tournament::Rules tournamentRules;
 static xmvsf_voice::Filter stormVoice;
+static xmvsf_lightning::Rules stormLightning;
 static xmvsf_cyclops::Tracker cyclopsRelease;
 static xmvsf_dash::Controller dashStartup;
 static xmvsf_akuma::Mechanics akumaMechanics;
@@ -207,6 +209,7 @@ void RegisterGame() {
             Ram8(xmvsf::kFight), static_cast<unsigned>(machine.frame),
             Ram8(xmvsf::kPlaying) != 0 && machine.video.hudShock);
         XmvsfWhiffMeterAfter(); // before replay, HUD and training refill
+        stormLightning.Frame(machine.ram.data(),AkumaV4Live());
         xmvsf_frames::After(machine); // sample native results before training and V4 host writes
         akumaMechanics.after(machine.ram.data(),machine.cpu.rom,machine.cpu.romSize,
             static_cast<unsigned>(machine.frame),AkumaV4Live());
@@ -254,6 +257,10 @@ void RegisterGame() {
         ar.Pod(dashStartup); // rollback-safe native dash-entry tracking
         akumaMechanics.serialize(ar); // rollback-safe Akuma move/projectile history
         XmvsfWhiffMeterState(ar); // preserve deferred contact awards through rollback
+        constexpr uint32_t lightningMark=0x4c495434u;
+        if(ar.Saving()||ar.NextMark(lightningMark)){
+            ar.Mark(lightningMark);ar.Pod(stormLightning);
+        }else stormLightning={};
         session::State(ar);
         modes::State(ar);
         ModesState(ar);
