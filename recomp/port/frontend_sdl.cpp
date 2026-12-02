@@ -259,6 +259,9 @@ int RunWindowed(Port &port) {
     // (the window: so many times the board's 224 lines, --scale's or the Display page's)
     const bool homeEnabled = !std::strcmp(GAME_ID, "xmvsf") && port.opt.frames == 0 && !port.net &&
                              MultiGame().empty() && std::getenv("XMVSF_RECOMP_HOME_OFF") == nullptr;
+    // Native artwork only: retain chooser, routing, cancellation and F9.
+    const bool nativeSelectDiagnostic=homeEnabled&&std::getenv("XMVSF_NATIVE_SELECT_DIAGNOSTIC")!=nullptr;
+    if(nativeSelectDiagnostic)std::fprintf(stderr,"XMVSF NATIVE_SELECT_DIAGNOSTIC enabled (presentation only)\n");
     // Migrate the previous Training menu's generic display preference once.
     if(homeEnabled&&(FeatureSetting("frame_data")||FeatureSetting("frame_meter"))){
         SetFeature("xmvsf_training_frame_data",true);
@@ -334,7 +337,7 @@ int RunWindowed(Port &port) {
     // not the recomp's custom GPU shader/linear sampler.
     const bool xmvsfClassic = !std::strcmp(GAME_ID, "xmvsf") &&
                               port.opt.frames == 0 && !port.net && MultiGame().empty() &&
-                              std::getenv("XMVSF_RECOMP_CLASSIC_OFF") == nullptr;
+                              (nativeSelectDiagnostic||std::getenv("XMVSF_RECOMP_CLASSIC_OFF") == nullptr);
     const bool wantGpu = !xmvsfClassic && port.opt.renderer != "sdl" &&
                          strcmp(SDL_GetCurrentVideoDriver(), "dummy") != 0;
     const bool canShade = !xmvsfClassic &&
@@ -528,6 +531,8 @@ int RunWindowed(Port &port) {
     bool characterSelectWasActive = false;
     xmvsf_select::SelectionPresentation selectionPresentation;
     unsigned selectTraceState[7]={~0u,~0u,~0u,~0u,~0u,~0u,~0u};
+    std::array<unsigned,10> nativeSelectState{};
+    nativeSelectState.fill(~0u);
     const auto selectTrace=[](){return xmvsf_replay::Current().Active()||std::getenv("XMVSF_SELECT_TRACE")!=nullptr;};
     std::uint64_t characterSelectEnteredFrame = 0;
     bool trainingSelectSongOverride = false;
@@ -1671,6 +1676,22 @@ int RunWindowed(Port &port) {
         const bool customChoosing=homeEnabled&&selectionPresentation.ShowCharacterGrid(
             step,chooseRam[0x5100]!=0,picksPending,chooseRam[0x5140],chooseRam[0x5149],
             port.machine->cpsA[9],port.machine->cpsA[10],word(0x53c6),word(0x53c8));
+        // Retain the real ownership gate above: diagnostic presentation
+        // does not alter the cancellation window or native guest timing.
+        const bool nativeSelectPicture=nativeSelectDiagnostic&&chooseRam[0x5100]!=0&&
+            (step==4u||(step>=5u&&step<=8u&&chooseRam[0x5000]<8u));
+        if(nativeSelectPicture){
+            const std::array<unsigned,10> state{{step,chooseRam[0x5140],chooseRam[0x5149],
+                chooseRam[0x5183],chooseRam[0x51a3],chooseRam[0x5113],
+                word(0x50b0),word(0x50b2),word(0x50b4),word(0x50b6)}};
+            if(state!=nativeSelectState){
+                nativeSelectState=state;
+                std::fprintf(stderr,"XMVSF NATIVE_SELECT frame=%llu step=%04X transition=%02X/%02X count=%u/%u stage_raw=%02X picks_raw=%04X/%04X/%04X/%04X grid=%u cpsA=%04X/%04X shadow=%04X/%04X\n",
+                    static_cast<unsigned long long>(port.machine->frame),state[0],state[1],state[2],state[3],state[4],state[5],
+                    state[6],state[7],state[8],state[9],unsigned(customChoosing),
+                    unsigned(port.machine->cpsA[9]),unsigned(port.machine->cpsA[10]),word(0x53c6),word(0x53c8));
+            }
+        }else nativeSelectState.fill(~0u);
         // Trace actual frontend ownership alongside native phase changes.
         // No per-frame OAM dumps; the F6 marks correlate visible artwork.
         if(selectTrace()&&homeEnabled&&port.machine&&port.machine->ram.size()>0x51adu){
@@ -1760,6 +1781,10 @@ int RunWindowed(Port &port) {
             }
             homeAudio.FinishFight(); // no Fight! tail over character select
             trainingWaitingFight = false;
+        }
+        if(nativeSelectPicture&&selectReveal.Active()){
+            selectReveal.Cancel();
+            presenter.SetOverlay(touchPicture.empty()?nullptr:touchPicture.data(),touchWidth,touchHeight);
         }
         if (selectReveal.Active()) {
             // This starts only after 87.467's hidden fast boot is finished.
@@ -1874,7 +1899,20 @@ int RunWindowed(Port &port) {
         // The 384x224 source canvas is sent through the normal Presenter,
         // preserving nearest-neighbour sizing, the 87.468 dither transition,
         // F10 status and regular video/device lifecycle. The ROM still ticks.
-        if (customChoosing && !turned &&
+        if(nativeSelectPicture&&!turned&&!port.menu.IsOpen()&&presenter.Renderer()){
+            const auto* pixels=port.machine->Picture();
+            const int width=port.machine->PictureWidth();
+            if(pixels&&width>0){
+                presenter.UseClassicMenuCanvas(false);
+                auto& replay=xmvsf_replay::Current();
+                replay.Picture(port.machine->frame,xmvsf_replay::NativePicture,pixels,width,Video::kHeight);
+                replay.Picture(port.machine->frame,xmvsf_replay::ShownPicture,pixels,width,Video::kHeight);
+                f6Screen="native-selection-diagnostic";
+                presenter.Show(pixels,width,Video::kHeight,where,nullptr);
+                drawn=true;
+            }
+        }
+        if (customChoosing && !turned && !nativeSelectPicture &&
             !port.menu.IsOpen() && presenter.Renderer()) {
             const auto &ram = port.machine->ram;
             // F10 87.504: the ROM sometimes leaves cursor FF518C/FF51AC
