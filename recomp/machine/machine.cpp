@@ -311,7 +311,8 @@ void Machine::RunLine() {
             // occlusion; never take it from the panel-free second pass.
             uint8_t *depth=nullptr;
             if (to==out && m_stunDepth.size()==stun_depth::CaptureSize &&
-                row>=int(stun_depth::CaptureFirst) && row<=int(stun_depth::CaptureLast))
+                row>=int(stun_depth::CaptureFirst) && row<=int(stun_depth::CaptureLast) &&
+                 (row<=int(stun_depth::CaptureTopLast)||row>=int(stun_depth::CaptureBottomFirst)))
                 depth=m_stunDepth.data()+(row-stun_depth::CaptureFirst)*stun_depth::Width;
             if (!(nativeVideo.drawsPicture && !video.layerProbe && nativeVideo.DrawLine(row, to, video.Options(), depth))) {
                 auto *previous = video.captureStunOcclusion;
