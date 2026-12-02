@@ -39,7 +39,18 @@ static_assert(HyperTier(0,72,160,16,160)==1&&HyperTier(0,72,16,16,160)==0);
 static_assert(HyperTier(1,72,160,16,160)==2&&HyperTier(1,72,16,16,160)==1);
 static_assert(HyperTier(2,144,16,16,160)==3&&HyperTier(3,0,16,16,160)==3);
 static_assert(!HyperDigitVisible(0,0)&&HyperDigitVisible(1,0)&&HyperDigitVisible(0,1));
-struct Actor {unsigned id=0,pick=0,hp=0,red=0,nativeBank=0;};
+struct Actor {unsigned id=0,pick=0,hp=0,red=0,nativeBank=0;int matchSlot=-1;};
+inline unsigned ArcadeScore(const std::vector<uint8_t>& ram,unsigned side){
+    // Native packed BCD long FF4204 / FF4604, cumulative across matches.
+    const unsigned at=0x4204u+side*0x400u;
+    unsigned total=0;
+    for(unsigned i=0;i<4;++i){
+        const unsigned b=ram[at+i];
+        if((b>>4)>9u||(b&15u)>9u)return 0;
+        total=total*100u+(b>>4)*10u+(b&15u);
+    }
+    return total;
+}
 struct Team {Actor point,reserve;unsigned oldPick=0;uint64_t swap=0;bool seeded=false;};
 enum class Mode {Arcade,Training,Versus};
 class Hud {
@@ -57,6 +68,7 @@ class Hud {
     xmvsf_hud_faces::Atlas faces_;
     int sparkleCenters_[2][2][2]{};
     unsigned wins_[2]{},clock_=99,trainingPoints_=0,pulsePhase_=0;
+    unsigned arcadeScore_[2]{},joined_=0;
     bool ready_=false,stunArtReady_=false,active_=false,round_=false,awarded_=false;
     uint64_t frame_=0;
     Mode mode_=Mode::Arcade;
@@ -193,7 +205,7 @@ class Hud {
                 else{
                     const int sx=x-faceX,sy=y+9;
                     if(sx>=0&&sx<xmvsf_hud_faces::Width&&sy<xmvsf_hud_faces::Height){
-                        const uint32_t ink=faces_.Pixel(*face,side,a.id,a.nativeBank,
+                        const uint32_t ink=faces_.Pixel(*face,a.id,a.nativeBank,a.matchSlot,
                             face->indices[sy*xmvsf_hud_faces::Width+sx]);
                         if(ink>>24)color=light(ink,brightness);
                     }
@@ -509,7 +521,8 @@ public:
     bool Active()const{return active_;}
     void SetMode(Mode mode){mode_=mode;wins_[0]=wins_[1]=0;Reset();}
     void Reset(){teams_[0]={};teams_[1]={};active_=round_=awarded_=false;frame_=0;clock_=99;pulsePhase_=0;trainingPoints_=0;hcLevel_={};hcGain_={};}
-    void Observe(const std::vector<uint8_t>& r,uint64_t frame,bool allow,unsigned displayClock,unsigned trainingPoints){
+    void Observe(const std::vector<uint8_t>& r,uint64_t frame,bool allow,unsigned displayClock,unsigned trainingPoints,
+                 const std::array<int,4>& matchPalette={{-1,-1,-1,-1}}){
         if(!ready_||!allow||r.size()<65536||r[0x5100]==0||word(r,0x5104)!=8){Reset();return;}
         if(active_&&frame<frame_)Reset();
         if(active_&&frame==frame_)return;
@@ -524,10 +537,17 @@ public:
         frame_=frame;active_=true;
         clock_=std::min(displayClock,99u);
         trainingPoints_=trainingPoints;
+        joined_=r[0x5101];
+        for(unsigned side=0;side<2;++side)arcadeScore_[side]=ArcadeScore(r,side);
         if(phase==6){round_=false;awarded_=false;}
         if(phase==8&&!round_){round_=true;awarded_=false;}
         for(unsigned side=0;side<2;++side){
-            auto& t=teams_[side];const auto p=Read(r,0x4000+side*0x400),q=Read(r,0x4800+side*0x400);
+            auto& t=teams_[side];auto p=Read(r,0x4000+side*0x400),q=Read(r,0x4800+side*0x400);
+            // Native team-pick index follows tags. CPU never consults saved memory.
+            if(joined_&(1u<<side)){
+                p.matchSlot=matchPalette[side*2u+p.pick];
+                q.matchSlot=matchPalette[side*2u+q.pick];
+            }
             if(phase==6)t.swap=0;
             else if(t.seeded&&t.oldPick!=p.pick&&phase==8)t.swap=frame;
             t.point=p;t.reserve=q;t.oldPick=p.pick;t.seeded=true;
@@ -571,7 +591,17 @@ public:
             points_.Text(overlay_,W,H,label,178,10,1.f,255,2);
             points_.Text(overlay_,W,H,"TRAINING MODE",206,10,1.f,255,0);
         }else if(mode_==Mode::Arcade){
-            points_.Text(overlay_,W,H,"NEW HERO",178,10,1.f,255,2);
+            for(unsigned side=0;side<2;++side){
+                char score[24];
+                const char* label=nullptr;
+                if(joined_&(1u<<side)){
+                    if(arcadeScore_[side]){
+                        std::snprintf(score,sizeof(score),"%u",arcadeScore_[side]);
+                        label=score;
+                    }else label="NEW HERO";
+                }else if((frame_/30u)%2u==0u)label="PRESS START";
+                if(label)points_.Text(overlay_,W,H,label,side?206:178,10,1.f,255,side?0:2);
+            }
         }
         video.PaintRecoverySparkles(overlay_.data(),sparkleCenters_);
         for(int y=0;y<H;++y){
