@@ -79,6 +79,15 @@ static_assert(GridDissolveCoverage(true,12)<GridDissolveCoverage(true,0));
 static_assert(GridDissolveCoverage(true,24)==0);
 // Challenger capture: P1 retains Magneto/Storm; P2 accepts at 5946.
 static_assert(RetainedTeam(3,0,0,3,0x12));
+// Actual challenger replay 1346..1669 carries stale combat 08h.
+static_assert(RetainedTeam(3,0,0,1,8));
+static_assert(RetainedTeam(3,1,0,1,8));
+static_assert(SelectionPicksPending(3,0,1,0,3,0,8));
+static_assert(!SelectionPicksPending(3,0,2,0,4,0,8));
+static_assert(TwoTeamAnnouncement(3,false,0,4,0,2,8));
+static_assert(FighterRevealCoverage(0)==2);
+static_assert(FighterRevealCoverage(12)==34);
+static_assert(FighterRevealCoverage(24)==64);
 static_assert(RetainedTeam(3,1,0,3,0x12));
 static_assert(!RetainedTeam(3,1,0,3,2));
 static_assert(SelectionPicksPending(3,0,1,0,3,0,0x12));
