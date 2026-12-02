@@ -2,7 +2,18 @@
 
 Dedicated local FBNeo workspace, independent of XMVSF recomp and its stable FBNeo tree.
 
-## First capture
+## Primary workflow: direct-ROM stage extraction
+
+```powershell
+git pull --ff-only
+.\cps1_extractor\OFFLINE.bat
+```
+
+No emulator, gameplay, screenshots, or compilation required. Python standard library only. World 921209 chip CRCs and corrected CPU-order SHA-256 are validated. Twelve stage folders under `exports/sf2hf/stages/` each contain three 1024×512 transparent scroll atlases and their original tile IDs, attributes, palette words and block pointers. These are native ROM block atlases, not camera-aligned full stage composites. Stage-specific row scrolling, animation, layer registration and environmental objects are next; do not manually stitch captured screenshots.
+
+Verified ROM anchors: map pointer tables 0xAD090/0xAD0E0/0xAD130, scroll 1 metatiles 0x110000 and block table 0x116800, scroll 2 blocks 0x120000, scroll 3 blocks 0x118000, stage palettes 0x100000/0x105000/0x10A000. Graphics mapping follows FBNeo S9263B. All assets stay local.
+
+## Optional runtime reference capture
 
 ROM: `F:\xmvsf-recomp\rom\sf2hf.zip` (local only). Use the same UCRT64 toolchain as the existing project.
 
