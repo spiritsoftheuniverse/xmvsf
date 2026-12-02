@@ -154,7 +154,7 @@ struct Catalog {
     // either player's individual palette selection.
     void ReadChoices(std::istream& f){
         choices={};gridOwner={};gridChoices={};
-        std::array<bool,19> ownerSeen{},gridSeen{};
+        std::array<bool,19> ownerSeen{};
         // A malformed or interrupted line must not erase the remaining roster.
         std::string line;
         while(std::getline(f,line)){
@@ -164,13 +164,14 @@ struct Catalog {
             if(id>=19)continue;
             if(side<2&&slot<9&&rows[id][slot].valid)choices[side][id]=slot;
             if(side==2&&slot<2){gridOwner[id]=slot;ownerSeen[id]=true;}
-            if(side==3&&slot<9&&rows[id][slot].valid){gridChoices[id]=slot;gridSeen[id]=true;}
+            // Legacy side 3 was a redundant grid cache. Never restore it
+            // over the actual remembered palette of the last owner.
         }
         for(unsigned id=0;id<19;++id){
             if(!ownerSeen[id]&&choices[0][id]==0&&choices[1][id]!=0)gridOwner[id]=1;
-            // Repair an older stale default for the remembered owner.
-            if(!gridSeen[id]||(gridChoices[id]==0&&choices[gridOwner[id]][id]!=0))
-                gridChoices[id]=choices[gridOwner[id]][id];
+            // Reconstruct every grid slot before the first visible frame.
+            // This also repairs stale nonzero colors (e.g. Akuma purple).
+            gridChoices[id]=choices[gridOwner[id]][id];
         }
     }
     unsigned GridSelected(unsigned rom)const {
@@ -195,6 +196,7 @@ struct Catalog {
     bool RememberGridPreview(unsigned rom,unsigned choice){
         if(!Get(rom,choice))return false;
         const unsigned id=rom/2;
+        if(choice!=choices[0][id]&&choice!=choices[1][id])return false;
         auto& stored=gridChoices[id];
         auto& owner=gridOwner[id];
         const unsigned oldOwner=owner;
@@ -1033,14 +1035,10 @@ inline int RyuGiPen(unsigned rgb){
     default:return -1;
     }
 }
-// Exact source portrait coordinates. Upper head is separate from ribbon tails.
-inline constexpr bool RyuPortraitHeadInk(unsigned x,unsigned y){
-    if(y<36u)return true;
-    constexpr std::array<unsigned,33> rightmost{{
-        52,52,52,53,54,55,56,55,53,51,49,47,45,42,40,38,35,
-        32,29,27,25,23,21,19,18,16,14,12,10,8,5,3,1
-    }};
-    return y<=68u&&x<=rightmost[y-36u];
+// Original K's native VS art confirms that the headband shares the
+// costume ramp. Only the actual eye whites must remain independent.
+inline constexpr bool RyuPortraitEye(unsigned x,unsigned y){
+    return y==20u&&(x==73u||x==74u);
 }
 inline uint32_t ProjectSelectorPortraitPixel(unsigned rom,uint32_t pixel,unsigned x,unsigned y,
                                              const Slot& base,const Slot& wanted){
@@ -1048,9 +1046,9 @@ inline uint32_t ProjectSelectorPortraitPixel(unsigned rom,uint32_t pixel,unsigne
     if(rom==0x12u){
         const unsigned rgb=PixelRGB(pixel);
         int pen=RyuGiPen(rgb);
-        // Preserve every pixel of the original headband/eye ramp.
-        // The shoulder starts beside the ribbons, not below a flat cutoff.
-        if(pen>=0&&RyuPortraitHeadInk(x,y))return pixel;
+        // The headband and both ribbons darken with the gi for Original K.
+        // Preserve facial white via the separate body pen 6.
+        if(pen==8&&RyuPortraitEye(x,y))pen=6;
         if(pen>=0)return WithPixelRGB(pixel,ApplyAuthoredPortraitPen(rgb,base,wanted,
             {pen, rgb==0x506050u?70u:100u}));
     }

@@ -29,16 +29,16 @@ int main(int argc,char** argv){
     assert(restored.GridSelected(0)==1&&restored.GridSelected(2)==1&&restored.GridSelected(18)==1);
     std::istringstream newChoices("0 9 0\n1 9 1\n2 9 1\n3 9 2\n");
     restored.ReadChoices(newChoices);
-    assert(restored.Selected(0,18)==0&&restored.Selected(1,18)==1&&restored.GridSelected(18)==2);
+    assert(restored.Selected(0,18)==0&&restored.Selected(1,18)==1&&restored.GridSelected(18)==1);
     // Shared grid memory must not substitute the other player's choice
     // when a cursor is displaying this character's own saved palette.
     assert(restored.DisplayChoice(18,18,2,true,true,0xffff,0xffff,true,true)==0);
     assert(restored.DisplayChoice(18,2,18,true,true,0xffff,0xffff,true,true)==1);
-    assert(restored.DisplayChoice(18,2,4,true,true,0xffff,0xffff,true,true)==2);
+    assert(restored.DisplayChoice(18,2,4,true,true,0xffff,0xffff,true,true)==1);
     assert(restored.DisplayChoice(18,2,4,true,true,18,0xffff,true,true)==0);
     std::istringstream damaged("0 9 1\ninvalid row\n1 9 1\n3 9 2\n");
     restored.ReadChoices(damaged);
-    assert(restored.Selected(0,18)==1&&restored.Selected(1,18)==1&&restored.GridSelected(18)==2);
+    assert(restored.Selected(0,18)==1&&restored.Selected(1,18)==1&&restored.GridSelected(18)==1);
     // Hover a remembered K, then leave without a color edit: the grid
     // must retain the last visible K rather than returning to default.
     std::istringstream stale("0 9 1\n1 9 0\n2 9 0\n3 9 0\n");
@@ -52,6 +52,18 @@ int main(int argc,char** argv){
     assert(restored.gridOwner[9]==0);
     assert(restored.DisplayChoice(18,2,4,true,true,0xffff,0xffff,true,true)==1);
     assert(restored.Selected(0,18)==1&&restored.Selected(1,18)==0);
+    // Akuma: stale nonzero grid cache must never override the saved
+    // owner. Test before the cursor visits him, after hover, and reload.
+    std::istringstream akumaStale("0 15 0\n1 15 1\n2 15 0\n3 15 2\n");
+    restored.ReadChoices(akumaStale);
+    assert(restored.GridSelected(30)==0);
+    assert(restored.DisplayChoice(30,2,4,true,true,0xffff,0xffff,true,true)==0);
+    assert(restored.DisplayChoice(30,2,30,true,true,0xffff,0xffff,true,true)==1);
+    assert(restored.RememberGridPreview(30,1));
+    assert(restored.gridOwner[15]==1&&restored.GridSelected(30)==1);
+    std::istringstream akumaReload("0 15 0\n1 15 1\n2 15 1\n3 15 1\n");
+    restored.ReadChoices(akumaReload);
+    assert(restored.GridSelected(30)==1&&restored.Selected(0,30)==0&&restored.Selected(1,30)==1);
     static_assert(Catalog::NativeRyuK(18,1));
     static_assert(!Catalog::NativeRyuK(18,0)&&!Catalog::NativeRyuK(18,2)&&!Catalog::NativeRyuK(20,1));
     Slot base{},changed{};
@@ -73,14 +85,14 @@ int main(int argc,char** argv){
     // cloth and eye. The authored pixel locations resolve that collision.
     assert(ProjectSelectorPortraitPixel(18,0xfff0f0f0,60,65,ryu,ryuK)==0xff555544);
     assert(ProjectSelectorPortraitPixel(18,0xfff0f0f0,73,20,ryu,ryuK)==0xfff0f0f0);
-    assert(ProjectSelectorPortraitPixel(18,0xfff0f0f0,92,9,ryu,ryuK)==0xfff0f0f0);
-    assert(ProjectSelectorPortraitPixel(18,0xffb0c0b0,91,9,ryu,ryuK)==0xffb0c0b0);
-    assert(ProjectSelectorPortraitPixel(18,0xfff0f0f0,51,38,ryu,ryuK)==0xfff0f0f0);
-    static_assert(RyuPortraitHeadInk(56,42)&&RyuPortraitHeadInk(0,52));
-    static_assert(RyuPortraitHeadInk(0,68)&&RyuPortraitHeadInk(18,60));
-    static_assert(!RyuPortraitHeadInk(48,49)&&!RyuPortraitHeadInk(33,60));
-    assert(ProjectSelectorPortraitPixel(18,0xfff0f0f0,35,50,ryu,ryuK)==0xfff0f0f0);
-    assert(ProjectSelectorPortraitPixel(18,0xff506050,0,66,ryu,ryuK)==0xff506050);
+    // The K headband follows the dark gi ramp, not the eye whites.
+    assert(ProjectSelectorPortraitPixel(18,0xfff0f0f0,92,9,ryu,ryuK)==0xff555544);
+    assert(ProjectSelectorPortraitPixel(18,0xffb0c0b0,91,9,ryu,ryuK)==0xff222222);
+    assert(ProjectSelectorPortraitPixel(18,0xfff0f0f0,51,38,ryu,ryuK)==0xff555544);
+    static_assert(RyuPortraitEye(73,20)&&RyuPortraitEye(74,20));
+    static_assert(!RyuPortraitEye(92,9)&&!RyuPortraitEye(0,68));
+    assert(ProjectSelectorPortraitPixel(18,0xfff0f0f0,35,50,ryu,ryuK)==0xff555544);
+    assert(ProjectSelectorPortraitPixel(18,0xff506050,0,66,ryu,ryuK)==0xff000000);
     assert(ProjectSelectorPortraitPixel(18,0xfff0f0f0,35,61,ryu,ryuK)==0xff555544);
     assert(ProjectGridPixel(18,0xfff8f8f8,8,19,ryu,ryuK)==0xff555544);
     assert(ProjectGridPixel(18,0xfff8f8f8,18,11,ryu,ryuK)==0xfff8f8f8);
