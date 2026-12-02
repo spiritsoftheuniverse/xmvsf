@@ -263,6 +263,52 @@ struct SelectionAudioEvidence {
 // the shadow scroll pair FF53C6/FF53C8 reaches the actual CPS-A
 // registers 9/10 at 852. Use that published raster edge, not a timer,
 // the pick count, or the sound queue. Stage/character IDs are irrelevant.
+// Native Arcade replay frame 463 -> 464: FF5140 00 -> 01,
+// FF5149 00 -> 02, FF5113 00 -> 06, CPU picks 0012/0014 -> 0016/0006.
+// Announcement is the cancellation cutoff; the later VS raster still
+// owns the actual screen handoff. Ignore stale data while picks remain.
+// Later Arcade matches reuse step 04 with both chooser records cleared.
+// Replay 10652: transition 02/06, phases/counts all zero, fight 12.
+inline constexpr bool MatchupWithoutChooser(unsigned phase1,unsigned phase2,unsigned transition,unsigned fight){
+    return phase1==0u&&phase2==0u&&(transition>=1u&&transition<=3u||fight==0x12u);
+}
+// Arcade challenger replay 5869..6087: the returning player's
+// chooser is cleared, but the joined bit and native team are retained.
+// A fresh Training dummy waiting to open (fight != 12h) is NOT retained.
+inline constexpr bool RetainedTeam(unsigned joined,unsigned side,unsigned phase,
+    unsigned otherPhase,unsigned fight){
+    return (joined&3u)==3u&&side<2u&&phase==0u&&otherPhase>=1u&&otherPhase<=7u&&fight==0x12u;
+}
+inline constexpr bool SelectionPicksPending(unsigned joined,unsigned count1,unsigned count2,
+    unsigned phase1,unsigned phase2,unsigned transition,unsigned fight){
+    return !MatchupWithoutChooser(phase1,phase2,transition,fight)&&
+           (((joined&1u)&&count1<2u&&!RetainedTeam(joined,0u,phase1,phase2,fight))||
+            ((joined&2u)&&count2<2u&&!RetainedTeam(joined,1u,phase2,phase1,fight)));
+}
+// Two-human and Training paths can skip native announcement 01/02
+// entirely. Their completed-character tail is the intermediate screen.
+// Preserve the native 01 edge for ordinary one-player Arcade.
+inline constexpr bool TwoTeamAnnouncement(unsigned joined,bool picksPending,
+    unsigned phase1,unsigned phase2,unsigned count1,unsigned count2,unsigned fight){
+    if((joined&3u)!=3u||picksPending)return false;
+    const bool ready1=(count1==2u&&phase1>=4u&&phase1<=7u)||
+        RetainedTeam(joined,0u,phase1,phase2,fight);
+    const bool ready2=(count2==2u&&phase2>=4u&&phase2<=7u)||
+        RetainedTeam(joined,1u,phase2,phase1,fight);
+    return ready1&&ready2;
+}
+// Coverage of the grid only. The portrait and native fighter layers stay solid.
+inline constexpr unsigned GridDissolveCoverage(bool hadGrid,unsigned elapsed){
+    return !hadGrid||elapsed>=24u?0u:64u-(elapsed+1u)*64u/24u;
+}
+inline constexpr bool SelectionAnnouncement(bool picksPending,unsigned transition){
+    return !picksPending&&transition>=1u&&transition<=3u;
+}
+// Replay 464..558: priority 7, separate fighter palette banks:
+// P1 point/reserve 0C/0D, P2 point/reserve 0F/10. No UI/background banks.
+inline constexpr bool SelectionFighterObject(unsigned priority,unsigned palette){
+    return priority==7u&&(palette==12u||palette==13u||palette==15u||palette==16u);
+}
 inline constexpr bool VersusRasterPublished(unsigned transition,unsigned substep,
     unsigned scrollY,unsigned scrollX,unsigned shadowY,unsigned shadowX){
     return transition==3u && substep>=2u &&
