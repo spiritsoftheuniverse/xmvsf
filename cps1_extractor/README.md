@@ -28,11 +28,21 @@ Reference sources (do not substitute other revisions' addresses or third-party r
 
 Next: complete native actor/image coverage, including all animation types (scroll patches, OBJ clips, child actors, interactive props), then camera/row-scroll composition and a state-selectable stage/character viewer. Validate completeness against the original ROM and use ripped images as visual comparisons only.
 
+## Pixel ownership, not tile ownership
+
+Animation patch rectangles are not actor silhouettes. A native scroll tile can contain an elephant AND a curtain/pillar/floor, and the unchanged body can sit outside its animation patch. The original whole-tile detachment method was incorrect and is disabled for every stage. Do not re-enable it. Mixed patches now export as `raw_patch.png` and `raw_fight_*.png` / `raw_round_over_*.png`; they are research data, not actor sprites. Original scenery is preserved until pixel ownership is verified per actor. Old generated files from earlier exports may remain on disk; scene.json is authoritative for which files belong to the new scene.
+
+Dhalsim: separate complete front elephants from the transparent Scroll 3 plane. For the rear elephants, use the native World 921209 RGB444 skin/gold ramps, bounded mirrored positions and connected silhouettes to retain the temple pixels. Reconstruct each full pose from the original map plus its native frame patch; export independent transparent PNGs with absolute layer coordinates. Recover covered temple pixels from alternate native poses or matching same-column donor tiles. `occluded_scroll2.png` explicitly marks unresolved concealed pixels in magenta. Do not treat transparent missing pixels as complete scenery. The source map and native animation records remain untouched. Verify every isolated actor visually and recompose the initial frame without changing any visible scenery.
+
+Reference comparison: https://www.spriters-resource.com/arcade/streetfighter2/asset/624242/ shows the two isolated foreground elephants but also mixed temple/rear-elephant patches; this is an independent visual confirmation that the two layer formats need different handling. Do not substitute its alternate-revision artwork for HF ROM pixels.
+
+Continue actor-by-actor across all twelve stages, including background restoration, before claiming clean scene completion.
+
 ## Static-only scene rule (all stages)
 
 Only positively verified stationary geometry can enter the static OBJ overlay. Native selector 19 (Guile jet) and the fixed-position selector 33 variants 0–4 are currently allowed. Selector 33 variant 5 randomizes its initial position in HF and is not merged. Interactive/breakable objects, controllers, actors that move, animate or respond to round events, and unknown objects remain separate. Never infer static behavior from the resting pose or a single frame.
 
-The Dhalsim selector 07 controller expands four children using the native HF scroll/position tables at 0x1ED64/0x1ED68. Trumpet clips 0x1EE18, round-over clips 0x1EED0; random delay and 112-tick active interval retained. The two Scroll 2 and two Scroll 3 resting elephant poses are detached using native tile matches. This is event-driven, not an unconditional looping animation. Original atlases remain intact.
+The Dhalsim selector 07 controller expands four children using the native HF scroll/position tables at 0x1ED64/0x1ED68. Trumpet clips 0x1EE18, round-over clips 0x1EED0; random delay and 112-tick active interval retained. The two Scroll 2 and two Scroll 3 resting elephant poses are separated using pixel ownership, not whole tile matches. This is event-driven, not an unconditional looping animation. Original atlases remain intact.
 
 Every stage has explicit actor classification and unresolved actor IDs in scene.json and per-stage coverage in scene_report.json. An unresolved actor can still be embedded in an original scroll layer: do NOT call that a finished clean stage. Continue the native dispatch/child-spawn/OBJ/interaction audit until every actor is resolved and compare the recomposed initial scene to the original. No manual screenshots or guessed hidden backgrounds.
 
@@ -40,13 +50,13 @@ Every stage has explicit actor classification and unresolved actor IDs in scene.
 
 Never bake moving people, fighters, animals, or state-dependent objects into final scenery. Preserve their own transparent images, original frame durations, event transitions, and native anchors. Static OBJ geometry belongs in the scene at the correct native position, while remaining separately editable. No scaling of characters or gameplay geometry when adding height to the stage. Keep the floor fixed and extend upward. Native viewport 384×224; native stage camera range 256..640 X, 0..16 Y, ground plane 40 Y-up. Each stage's actual initial scroll coordinates and layer order are read from the ROM. Export the full 1024×512 native block atlases as immutable references, plus:
 
-- `scenery_scroll1/2/3.png`: source maps with only confirmed actor tiles detached.
+- `scenery_scroll1/2/3.png`: source maps with only pixel-audited actor silhouettes detached; unresolved layers preserved.
 - `static_objects.png`: native-coordinate static OBJ overlay; individual source PNGs retained.
 - `actors/NNN/initial.png`: original actor pixels, with position in scene.json; fight and round-over frame PNGs/manifests preserve native tile writes and anchors.
 - `scene.json`: editable scene registration, camera/ground metadata, object placement, explicit unresolved actor status.
 - `stages/scene_report.json`: measured export coverage.
 
-The actor detachment deliberately leaves transparent holes where source tiles were overwritten. Do not fabricate hidden artwork, erase unmatched scenery, or flatten actors into background. Row scroll, exact native layer priority/occlusion, other OBJ actor clips, and fighter action tables still require verification. Extended height is authoring space, not an assertion that the ROM contains extra scenery. No gameplay or capture is required.
+The actor detachment preserves visible background pixels; genuinely concealed pixels lacking native evidence are marked by an occlusion mask. Do not fabricate hidden artwork, erase unmatched scenery, or flatten actors into background. Row scroll, exact native layer priority/occlusion, other OBJ actor clips, and fighter action tables still require verification. Extended height is authoring space, not an assertion that the ROM contains extra scenery. No gameplay or capture is required.
 
 ## Optional runtime reference capture
 
