@@ -116,6 +116,30 @@ def extract_actors(p,g,out):
                     "trigger":"nonzero animation flags after fight_over; rearm on zero",
                     "scroll":4,"offset_x":16,"offset_y":4,"status":"native spawn path identified; child animation pending"}
                 actor["status"]="native fight and round-over scroll animation chains decoded"
+        # Relocated native action tables verified on World 921209.
+        # Keep game-event transitions separate from timed clip loops.
+        tables={5:(0x1e068,0x1e098),8:(0x1f6ac,0x1f6de),
+                12:(0x2028a,0x202aa),21:(0x22c68,0x22ca8)}
+        for actor in records:
+            if actor["pool"]!=8: continue
+            sel,sub=actor["selector"],actor["subselector"]
+            if sel in tables:
+                fight,over=tables[sel]
+                actor["clips"]["fight"]=scroll_clip(p,fight,sub)
+                if sel!=21 or sub<4:
+                    actor["clips"]["round_over"]=scroll_clip(p,over,sub)
+                    actor["transition"]={"trigger":"fight_over","native_flag":"A5+0x0AD1"}
+                actor["status"]="native scroll animation chains decoded"
+            elif sel==13:
+                actor["clips"]["fight"]=scroll_clip(p,0x209b8,sub)
+                if sub==3:
+                    # Selector 0D uses a separate interaction flag and step
+                    # to choose the action; do not label it round-over.
+                    actor["status"]="native idle clip decoded; interaction transition unresolved"
+                else:
+                    actor["clips"]["round_over"]=scroll_clip(p,0x209ec,actor["step"])
+                    actor["transition"]={"trigger":"fight_over","native_flag":"A5+0x0AD1"}
+                    actor["status"]="native scroll animation chains decoded"
         (folder/"actors.json").write_text(json.dumps(records,indent=2),encoding="utf-8")
         total+=len(records)
-    print(f"{total} native stage actor records; Guile jet images and Guile/Balrog animation chains exported.")
+    print(f"{total} native stage actor records; Guile jet images and seven selectors of native scroll animation chains exported.")
