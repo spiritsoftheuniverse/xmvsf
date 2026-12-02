@@ -197,6 +197,9 @@ def extract_actors(p,g,out,stage_ids=None):
                            "round_over":scroll_clip(p,0x1eed0,sub)},
                     transition={"trigger":"controller activation or fight_over","native_flag":"A5+0x0AD1",
                                 "fight_clip_is_event_triggered":True,"active_ticks":112}))
+        if stage==6:
+            from zangief_stage import describe_zangief
+            describe_zangief(p,g,folder,records)
         if stage==5:
             from chun_stage import describe_chun
             describe_chun(p,records)
