@@ -19,6 +19,13 @@ class CustomStage {
     std::vector<Layer> layers_;
     std::array<WilyLayer,3> wily_{};
     Layer skyFill_,natural_;
+    struct PoseSheet { Image image; int x=0,y=0,w=0,h=0; std::vector<int> cycle; };
+    PoseSheet chimney_,vapor_;
+    std::map<std::pair<int,int>,std::vector<int>> factoryCycle_;
+    std::vector<Layer> wilyActors_;
+    static std::vector<int> Ints(const std::string& row){
+        std::vector<int> out;for(const auto& n:Fields(row,','))out.push_back(std::stoi(n));return out;
+    }
     std::array<uint32_t,W*H> canvas_{};
     std::vector<uint32_t> pixels_;
     unsigned id_=0;
@@ -63,6 +70,15 @@ class CustomStage {
         }
         if(layers_.empty())throw std::runtime_error("empty stage manifest");
     }
+    void LoadPose(const std::string& root,const char* name,PoseSheet& p){
+        std::ifstream in(FindAsset((root+name).c_str()));
+        std::string line;while(std::getline(in,line)){
+            auto f=Fields(line);if(f.empty())continue;
+            if((f[0]=="CHIMNEY"||f[0]=="POSES")&&f.size()==8){
+                p.image=Xrga(root+f[1]);p.x=std::stoi(f[2]);p.y=std::stoi(f[3]);p.w=std::stoi(f[4]);p.h=std::stoi(f[5]);
+            }else if(f[0]=="CYCLE"&&f.size()==2)p.cycle=Ints(f[1]);
+        }
+    }
     void LoadWily(){
         const std::string root="../runtime/stable/assets/xmvsf/wily75/";
         std::ifstream in(FindAsset((root+"manifest.tsv").c_str()));
@@ -85,18 +101,27 @@ class CustomStage {
                 auto states=Fields(f[5],',');int state=-1;
                 if(!states.empty()){auto pair=Fields(states.front(),':');if(pair.size()==2)state=std::stoi(pair[1]);}
                 a.cells.push_back({std::stoi(f[3]),std::stoi(f[4]),16,16,state});
+            }else if(f[0]=="ACTOR62"&&f.size()==5){
+                wilyActors_.push_back({Xrga(root+f[2]),"", "",std::stoi(f[3]),std::stoi(f[4])});
             }else if(f[0]=="SKY_BACKFILL"&&f.size()==6){
                 skyFill_={Xrga(root+f[1]),"", "",std::stoi(f[2]),std::stoi(f[3])};
             }else if(f[0]=="NATURAL_PATCH"&&f.size()==4){
                 natural_={Xrga(root+f[3]),"", "",std::stoi(f[1]),std::stoi(f[2])};
             }
         }
+        std::ifstream cycle(FindAsset((root+"upper_factory_cycle.tsv").c_str()));
+        while(std::getline(cycle,line)){
+            auto f=Fields(line);if(f.size()!=3||f[0].empty()||f[0][0]=='#')continue;
+            auto states=Ints(f[2]);if(states.size()==28)factoryCycle_[{std::stoi(f[0]),std::stoi(f[1])}]=std::move(states);
+        }
+        LoadPose(root,"chimney_cycle.tsv",chimney_);
+        LoadPose(root,"foreground_pose_cycle.tsv",vapor_);
         for(const auto& l:wily_)for(const auto& a:l.atlas)
             if(!a.base.Valid())throw std::runtime_error("incomplete Wily atlas");
     }
     void Draw(const Image& a,int x,int y,int w=0,int h=0,int opacity=255){
         if(!a.Valid())return;
-        Blit(pixels_,W,H,a,{0,0,a.width,a.height},{x,y,w?w:a.width,h?h:a.height},opacity);
+        Blit(pixels_,W,H,a,{0,0,a.width,a.height},{x,y,w?w:a.width,h?h:a.height},255,opacity);
     }
     static int Mod(int a,int n){return ((a%n)+n)%n;}
     void Tile(const Image& a,int x,int y,bool vertical=false,int w=0,int h=0,int opacity=255){
@@ -111,7 +136,13 @@ class CustomStage {
     const Layer* Find(const std::string& role)const{
         for(const auto& l:layers_)if(l.role==role)return &l;return nullptr;
     }
-    void DrawWily(int x,int y){
+    void DrawPose(const PoseSheet& p,unsigned phase,int sx,int sy){
+        if(!p.image.Valid()||p.cycle.empty()||p.w<1||p.h<1)return;
+        const int n=p.cycle[phase%p.cycle.size()];
+        if(n<0||p.w>p.image.width||n>=p.image.height/p.h)return;
+        Blit(pixels_,W,H,p.image,{0,n*p.h,p.w,p.h},{p.x-sx,p.y-sy,p.w,p.h});
+    }
+    void DrawWily(int x,int y,unsigned elapsed){
         x=std::clamp(x,-64,317);y=std::clamp(y,-14,256);
         for(size_t i=0;i<wily_.size();++i){
             const auto& l=wily_[i];
@@ -130,7 +161,33 @@ class CustomStage {
                     Blit(pixels_,W,H,a.sheet,{tx,ty,c.w,c.h},{a.x+c.x-sx,a.y+c.y-sy,c.w,c.h});
                 }
             }
-            if(i==0&&y<=180)Draw(l.atlas[0].base,l.atlas[0].x-sx,l.atlas[0].y-sy);
+            if(i==0){
+                // Donor-verified upper overlap and the shared 28-frame clock.
+                const int alpha=std::clamp((224-y)*255/112,0,255);
+                if(alpha){
+                    const auto& upper=l.atlas[0];const auto& a=l.atlas[2];
+                    const int cap=std::clamp(328-upper.y,0,upper.base.height);
+                    if(cap)Blit(pixels_,W,H,upper.base,{0,0,upper.base.width,cap},
+                        {upper.x-sx,upper.y-sy,upper.base.width,cap},255,alpha);
+                    for(const auto& c:a.cells){
+                        auto it=factoryCycle_.find({c.x,c.y});if(it==factoryCycle_.end())continue;
+                        const int state=it->second[elapsed%28u];
+                        if(state<0||!a.sheet.Valid())continue;
+                        const int tx=(state%a.columns)*16,ty=(state/a.columns)*16;
+                        if(tx+c.w>a.sheet.width||ty+c.h>a.sheet.height)continue;
+                        Blit(pixels_,W,H,a.sheet,{tx,ty,c.w,c.h},
+                            {a.x+c.x-sx,a.y+c.y-256-sy,c.w,c.h},255,alpha);
+                    }
+                }
+            }
+            if(i==1)DrawPose(chimney_,elapsed,sx,sy);
+            if(i==2)DrawPose(vapor_,(elapsed+20u)%45u,sx,sy);
+        }
+        if(!wilyActors_.empty()){
+            const unsigned n=unsigned(wilyActors_.size()),period=n>1?2u*(n-1):1;
+            const unsigned t=elapsed%period;
+            const auto& a=wilyActors_[t<n?t:period-t];
+            Draw(a.image,a.x-x,a.y-y);
         }
     }
     void Paint(int cameraX,int cameraY){
@@ -138,7 +195,7 @@ class CustomStage {
         const int top=H-WorldH+256-y;
         const unsigned elapsed=unsigned(frame_-entered_);
         pixels_.assign(W*H,id_==2?0xff170b09u:0xff1b1109u);
-        if(id_==1)DrawWily(cameraX,y);
+        if(id_==1)DrawWily(cameraX,y,elapsed);
         else if(id_==2||id_==4){
             if(id_==2){
                 // Deterministic three-depth star field behind the original platform.
@@ -212,7 +269,7 @@ class CustomStage {
     }
 public:
     unsigned Id()const{return id_;}
-    void Clear(){id_=0;layers_.clear();wily_={};skyFill_={};natural_={};ram_=nullptr;painted_=entered_=~uint64_t(0);}
+    void Clear(){id_=0;layers_.clear();wily_={};skyFill_={};natural_={};chimney_={};vapor_={};factoryCycle_.clear();wilyActors_.clear();ram_=nullptr;painted_=entered_=~uint64_t(0);}
     bool Select(unsigned id){
         Clear();if(!id)return true;
         try{
