@@ -149,7 +149,10 @@ inline bool HyperHudSource(int phase,unsigned priority,unsigned palette,
     if(wide!=2u)return false;
     const bool upper=y==192&&(x==8||x==344);
     const bool lower=y==200&&(x==12||x==348);
-    if(palette==1u)return (upper&&tile==0x15b20u)||(lower&&tile==0x15b22u);
+    // Replay 1075..1990: P2 has its own mirrored zero atlas.
+    if(palette==1u)return
+        (y==192&&((x==8&&tile==0x15b20u)||(x==344&&tile==0x15b36u)))||
+        (y==200&&((x==12&&tile==0x15b22u)||(x==348&&tile==0x15b38u)));
     return palette==2u&&tile>=0x15b00u&&tile<=0x15b4bu&&(upper||lower);
 }
 inline unsigned HudStep(unsigned phase, unsigned frame) {
