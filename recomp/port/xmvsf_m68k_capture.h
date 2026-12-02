@@ -38,8 +38,9 @@ public:
         return Start(machine, screenFolder);
     }
 
-    bool Start(Machine &machine, const std::string &screenFolder) {
+    bool Start(Machine &machine, const std::string &screenFolder, bool manualStop=false) {
         if (active_) Stop("restart");
+        manualStop_=manualStop;
         namespace fs = std::filesystem;
         std::error_code ec;
         const char *custom = std::getenv("XMVSF_M68K_CAPTURE_DIR");
@@ -132,7 +133,7 @@ public:
             std::fprintf(meta,
                 "XMVSF compact native M68K F10 capture, source version 87.485\n"
                 "F10 toggles capture; a new capture REPLACES the previous latest folder files.\n"
-                "Stops after %u emulated frames or 512 KiB of captured records.\n"
+                "%s\n"
                 "Frames include invisible native fast-forward ticks, sampled every 8 frames and on selection-state changes.\n"
                 "frames.tsv: native P1/P2 selection records and input routing (sampled).\n"
                 "hooks.tsv: actual entry of the hooked ROM address 00B1E8; it does NOT prove acceptance succeeded.\n"
@@ -149,7 +150,8 @@ public:
                 "picks_after_hex contains 8 bytes at FF50B0. Panel words at FF5416/FF5418.\n"
                 "This capture does not hide objects, change selection logic, or touch game ROM files.\n"
                 "Directory: %s\n",
-                kMaxFrames, folder_.string().c_str());
+                manualStop_ ? "Manual stop: no overall frame or byte cap; individual event streams remain sampled/bounded." :
+                    "Stops after 900 emulated frames or 512 KiB of captured records.", folder_.string().c_str());
             std::fclose(meta);
         }
         active_ = true;
@@ -287,8 +289,8 @@ public:
             std::fflush(ramWrites_);
             std::fflush(handoff_);
         }
-        if (BytesWritten() >= kMaxBytes) Stop("size limit");
-        else if (framesSeen_ >= kMaxFrames) Stop("frame limit");
+        if (!manualStop_ && BytesWritten() >= kMaxBytes) Stop("size limit");
+        else if (!manualStop_ && framesSeen_ >= kMaxFrames) Stop("frame limit");
     }
 
     // The genuine hooked 68000 routine: this event is an ENTRY, not a
@@ -307,6 +309,7 @@ public:
 
 private:
     Capture() = default;
+    bool manualStop_=false;
     static constexpr unsigned kMaxFrames = 900; // at most 15 seconds at 60 native fps
     static constexpr uint64_t kMaxBytes = 512u * 1024u; // combined output data budget
     static constexpr uint64_t kMaxWrites = 750; // opt-in raw OAM only
