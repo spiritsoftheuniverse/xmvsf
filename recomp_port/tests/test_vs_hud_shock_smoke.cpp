@@ -76,6 +76,15 @@ int main() {
     assert(!AuthoredHudSource(8,7,12,0x20000,144,20,4,5,false));
     assert(AuthoredHudSource(8,7,4,0x15c37,292,16,3,1,false));
     assert(!AuthoredHudSource(8,7,4,0x15c37,292,16,3,1,true));
+    // Observed native gauge sources, both sides, and non-meter exclusions.
+    assert(HyperHudSource(8,7,3,0x15a49,24,200,1,1,false));
+    assert(HyperHudSource(8,7,2,0x158c8,344,200,1,1,false));
+    assert(HyperHudSource(8,7,2,0x15b20,8,192,2,1,false));
+    assert(HyperHudSource(8,7,2,0x15b3e,348,200,2,1,false));
+    assert(!HyperHudSource(8,7,0x19,0x1ad50,24,200,1,1,true));
+    assert(!HyperHudSource(8,7,2,0x158c8,25,200,1,1,false));
+    assert(!HyperHudSource(8,7,2,0x158c8,24,200,1,1,true));
+    assert(!HyperHudSource(4,7,2,0x158c8,24,200,1,1,false));
     using namespace cps2recomp::stun_depth;
     assert(ActorObject(0,9,false)&&ActorObject(1,0x19,false));
     for(unsigned priority=0;priority<8;++priority) {
