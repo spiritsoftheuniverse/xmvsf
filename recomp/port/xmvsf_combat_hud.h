@@ -291,12 +291,18 @@ class Hud {
     }
     // The chromatic cyan/magenta paint in the authored brace is the
     // gain mask. Preserve the original white border, gray brace and shadow.
-    static bool hcMask(uint32_t c){
-        if(!(c>>24))return false;
-        const unsigned r=c&255u,g=(c>>8)&255u,b=(c>>16)&255u;
-        return std::min(b,std::max(r,g))>48u &&
-            std::max(r,g)>std::min(r,g)+36u &&
-            b>std::min(r,g)+24u;
+    // Exact RGBA inks measured from HCMeter Brace.png. No neutral
+    // pixels or transparent pixels can ever enter the gain effect.
+    static constexpr bool hcFace(uint32_t c){
+        return c==0xffff00ddu||c==0xffd5ff00u;
+    }
+    static constexpr bool hcShadow(uint32_t c){
+        return c==0xffc300a9u||c==0xffa3c300u;
+    }
+    static constexpr bool hcMask(uint32_t c){return hcFace(c)||hcShadow(c);}
+    static uint32_t hcBase(unsigned tier){
+        const uint32_t colors[]={rgba(64,64,64),rgba(255,242,24),rgba(12,255,255),rgba(255,32,245)};
+        return colors[std::min(tier,3u)];
     }
     bool loadHyperArt(){
         hcBrace_=xmvsf_home::LoadPng("combathud/layers/HCMeter Brace.png");
@@ -326,7 +332,9 @@ class Hud {
             const uint32_t c=hcBrace_.pixels[i];
             if(!(c>>24)||hcMask(c))continue;
             const unsigned r=c&255u,g=(c>>8)&255u,b=(c>>16)&255u;
-            if(std::max({r,g,b})-std::min({r,g,b})>24u)continue;
+            // Preserve white rims and bright neutral highlights verbatim.
+            // Only actual gray metal can receive the smooth GI tint.
+            if(r!=g||g!=b||r>=200u)continue;
             int nearest=-1,best=radius*radius+1;
             const int lo=x<W/2?0:W/2,hi=x<W/2?W/2:W;
             for(int yy=std::max(180,y-radius);yy<std::min(H,y+radius+1);++yy)
@@ -334,12 +342,11 @@ class Hud {
                     const int dx=xx-x,dy=yy-y,dist=dx*dx+dy*dy;
                     if(dist>=best||dist>radius*radius)continue;
                     const int j=yy*W+xx;
-                    if(hcMask(hcBrace_.pixels[size_t(j)])){nearest=j;best=dist;}
+                    if(hcFace(hcBrace_.pixels[size_t(j)])){nearest=j;best=dist;}
                 }
             if(nearest>=0){
-                // Keep the white rim crisp; gray metal picks up more light.
-                const unsigned value=std::max({r,g,b});
-                const unsigned strength=value>=224u?33u:value>=48u?70u:40u;
+                // Spatial falloff is cached and time-invariant.
+                constexpr unsigned strength=55u;
                 const unsigned falloff=unsigned((radius*radius-best)*100/(radius*radius));
                 hcBounce_[i]={nearest,strength*falloff/100u};
             }
@@ -347,10 +354,13 @@ class Hud {
         return true;
     }
     static uint32_t hcInk(unsigned tier,int outward,int y,uint64_t frame,unsigned side,uint32_t mask){
-        const uint32_t base[]={rgba(64,64,64),rgba(255,242,24),rgba(12,255,255),rgba(255,32,245)};
-        const uint32_t accent[]={base[0],rgba(255,187,72),rgba(22,218,239),rgba(255,118,252)};
-        const uint32_t core[]={base[0],rgba(255,251,183),rgba(191,255,255),rgba(255,211,255)};
-        if(!tier)return (mask&0xff000000u)|(base[0]&0xffffffu);
+        const uint32_t base=hcBase(tier);
+        const uint32_t accent[]={hcBase(0),rgba(255,187,72),rgba(22,218,239),rgba(255,118,252)};
+        const uint32_t core[]={hcBase(0),rgba(255,251,183),rgba(191,255,255),rgba(255,211,255)};
+        // Shadow stays a solid, darker version of the gain color. No
+        // speckle or pulse ever escapes the two bright face inks.
+        if(hcShadow(mask))return light(base,76u);
+        if(!tier)return base;
         // Move an ordered, one-pixel dot field through two octaves of
         // advected curl, like the menu's pixel dither, but emitting light
         // rather than cutting holes. Mirror the motion toward each edge.
@@ -366,7 +376,7 @@ class Hud {
         const int iy=int(std::floor(double(y)-curl.dx*2.0-detail.dx));
         const double threshold=(Noise::kBayer8[size_t((iy&7)*8+(ix&7))]+0.5)/64.0;
         const uint32_t color=threshold<density*0.23?core[tier]:
-                             threshold<density?accent[tier]:base[tier];
+                             threshold<density?accent[tier]:base;
         // Bright emissive base with a gentle overall pulse. Preserve
         // the darker authored gain-shadow pixels instead of bleaching them.
         const double pulse=1.01+0.11*std::sin(t*2.8);
@@ -387,8 +397,8 @@ class Hud {
             }
             pixel(x,y,c);
         }
-        // A separate pass lets each piece of metal sample the actual
-        // animated gain color above/beside it, including the tier boundary.
+        // Reflect only the stable tier color, not the animated emitter
+        // pixels. This keeps the brace perfectly still and speckle-free.
         for(int y=180;y<H;++y)for(int x=0;x<W;++x){
             const size_t i=size_t(y)*W+x;
             const unsigned side=x>=W/2;
@@ -396,17 +406,16 @@ class Hud {
             if(bounce.emitter>=0&&bounce.weight){
                 const int sx=bounce.emitter%W;
                 const int distance=side?W-1-sx:sx;
-                if(HyperTier(hcLevel_[side],hcGain_[side],distance,hcFirst_[side],hcLast_[side])){
-                    const uint32_t c=overlay_[i],emitter=overlay_[size_t(bounce.emitter)];
-                    const unsigned value=std::max({c&255u,(c>>8)&255u,(c>>16)&255u});
+                const unsigned tier=HyperTier(hcLevel_[side],hcGain_[side],distance,hcFirst_[side],hcLast_[side]);
+                if(tier){
+                    const uint32_t c=hcBrace_.pixels[i],emitter=hcBase(tier);
+                    const unsigned value=c&255u;
                     const unsigned peak=std::max({emitter&255u,(emitter>>8)&255u,(emitter>>16)&255u});
-                    if(peak){
-                        const unsigned lit=std::min(255u,value+48u);
-                        const uint32_t reflected=rgba((emitter&255u)*lit/peak,
-                            ((emitter>>8)&255u)*lit/peak,((emitter>>16)&255u)*lit/peak);
-                        const unsigned weight=bounce.weight*(160u+peak*95u/255u)/255u;
-                        pixel(x,y,(c&0xff000000u)|(portraitMix(c,reflected,weight)&0xffffffu));
-                    }
+                    const uint32_t reflected=rgba((emitter&255u)*value/peak,
+                        ((emitter>>8)&255u)*value/peak,((emitter>>16)&255u)*value/peak);
+                    // Colorization only: preserve the authored value,
+                    // alpha and pixel coordinates, without pulse or noise.
+                    pixel(x,y,(c&0xff000000u)|(portraitMix(c,reflected,bounce.weight)&0xffffffu));
                 }
             }
             if(HyperDigitVisible(hcLevel_[side],hcGain_[side]))
