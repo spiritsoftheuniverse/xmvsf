@@ -239,9 +239,16 @@ void XmvsfWhiffMeterAfter(){
     uint32_t objects[2][12]{};
     for(unsigned side=0;side<2;++side){
         SampleProjectiles(side,objects[side]);
-        // Preserve the last action until this frame's contact has been
-        // paid (throws and immediate hit-recovery may change controller).
-        AttachNewObjects(side,objects[side]);
+        // Do not assign a newly spawned projectile to the previous
+        // move when a new startup award is being issued in this frame.
+        const auto actor=MeterActor(side);
+        const auto before=whiffMeter.gauge[side],after=ReadGauge(Player(side));
+        const bool freshAward=!contact[0]&&!contact[1]&&ValidGauge(before)&&
+            ValidGauge(after)&&Increased(before,after);
+        auto* current=CurrentCredit(side);
+        if(!freshAward&&current&&current->identity==MeterIdentity(side)&&
+            xm30SameNativeAttack(actor,current->family,current->action,current->mode))
+            AttachNewObjects(side,objects[side]);
     }
     for(unsigned victim=0;victim<2;++victim){
         if(!contact[victim])continue;
