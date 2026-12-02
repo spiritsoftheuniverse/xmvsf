@@ -363,12 +363,15 @@ public:
                                         std::uint16_t firstP1 = 0xFFFFu,
                                         std::uint16_t firstP2 = 0xFFFFu,
                                         bool controlsP1 = true, bool controlsP2 = true,
-                                        bool trainingRoster = false) {
+                                        bool trainingRoster = false,
+                                        bool announcement = false, bool cpuOpponent = false,
+                                        const uint32_t* nativeFighters = nullptr) {
         if (!Init(r)) return nullptr;
         return characterSelect_.Build(r, nativeFrames, p1, p2, showP1,
                                       showP2, cursorP1, cursorP2,
                                       menu_.selectionLarge_, false, -1,
-                                      firstP1, firstP2, controlsP1, controlsP2, trainingRoster);
+                                      firstP1, firstP2, controlsP1, controlsP2, trainingRoster,
+                                      announcement, cpuOpponent, nativeFighters);
     }
 
     // Source-exact SF2 large text, reserved for the custom native
