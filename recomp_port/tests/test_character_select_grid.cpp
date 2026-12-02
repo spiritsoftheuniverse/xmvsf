@@ -68,6 +68,15 @@ static_assert(!FreshPickPress(true, false, 3, 0, false)); // wrong count
 static_assert(!FreshPickPress(true, true, 3, 1, false));  // B held
 static_assert(!FreshPickPress(true, false, 3, 1, true));  // duplicate fighter
 // Frame 463 -> 464 is the announcement; 559+ is the later VS wipe.
+// Later Arcade capture: Magneto/Storm vs Gambit/Ken, no actual chooser.
+static_assert(MatchupWithoutChooser(0,0,2,0x12));
+static_assert(!SelectionPicksPending(1,0,0,0,0,2,0x12));
+static_assert(SelectionPicksPending(1,0,0,1,0,0,0));
+static_assert(!MatchupWithoutChooser(1,0,0,0x12));
+static_assert(GridDissolveCoverage(false,0)==0);
+static_assert(GridDissolveCoverage(true,0)==62);
+static_assert(GridDissolveCoverage(true,12)<GridDissolveCoverage(true,0));
+static_assert(GridDissolveCoverage(true,24)==0);
 static_assert(!SelectionAnnouncement(false,0u));
 static_assert(SelectionAnnouncement(false,1u));
 static_assert(SelectionAnnouncement(false,2u));
