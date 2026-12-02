@@ -48,6 +48,8 @@ class Hud {
     std::array<unsigned,2> hcLevel_{},hcGain_{};
     std::array<int,2> hcFirst_{},hcLast_{};
     bool hcReady_=false;
+    struct HyperBounce {int emitter=-1;unsigned weight=0;};
+    std::vector<HyperBounce> hcBounce_;
     xmvsf_home::Font points_;
     std::array<Rect,10> digits_{};
     std::vector<uint32_t> overlay_;
@@ -313,7 +315,36 @@ class Hud {
             hcFirst_[side]=std::min(hcFirst_[side],distance);
             hcLast_[side]=std::max(hcLast_[side],distance);
         }
-        return hcLast_[0]>hcFirst_[0]&&hcLast_[1]>hcFirst_[1];
+        if(hcLast_[0]<=hcFirst_[0]||hcLast_[1]<=hcFirst_[1])return false;
+        // Cache nearest gain pixel for each neutral brace pixel, including
+        // the diagonal metal and fine diagonal stripes at the inner end.
+        // Only authored ink receives light: never tint transparent scenery.
+        constexpr int radius=18;
+        hcBounce_.assign(W*H,{});
+        for(int y=180;y<H;++y)for(int x=0;x<W;++x){
+            const size_t i=size_t(y)*W+x;
+            const uint32_t c=hcBrace_.pixels[i];
+            if(!(c>>24)||hcMask(c))continue;
+            const unsigned r=c&255u,g=(c>>8)&255u,b=(c>>16)&255u;
+            if(std::max({r,g,b})-std::min({r,g,b})>24u)continue;
+            int nearest=-1,best=radius*radius+1;
+            const int lo=x<W/2?0:W/2,hi=x<W/2?W/2:W;
+            for(int yy=std::max(180,y-radius);yy<std::min(H,y+radius+1);++yy)
+                for(int xx=std::max(lo,x-radius);xx<std::min(hi,x+radius+1);++xx){
+                    const int dx=xx-x,dy=yy-y,dist=dx*dx+dy*dy;
+                    if(dist>=best||dist>radius*radius)continue;
+                    const int j=yy*W+xx;
+                    if(hcMask(hcBrace_.pixels[size_t(j)])){nearest=j;best=dist;}
+                }
+            if(nearest>=0){
+                // Keep the white rim crisp; gray metal picks up more light.
+                const unsigned value=std::max({r,g,b});
+                const unsigned strength=value>=224u?33u:value>=48u?70u:40u;
+                const unsigned falloff=unsigned((radius*radius-best)*100/(radius*radius));
+                hcBounce_[i]={nearest,strength*falloff/100u};
+            }
+        }
+        return true;
     }
     static uint32_t hcInk(unsigned tier,int outward,int y,uint64_t frame,unsigned side,uint32_t mask){
         const uint32_t base[]={rgba(64,64,64),rgba(255,242,24),rgba(12,255,255),rgba(255,32,245)};
@@ -355,8 +386,31 @@ class Hud {
                 c=hcInk(tier,hcLast_[side]-distance,y,frame_,side,c);
             }
             pixel(x,y,c);
+        }
+        // A separate pass lets each piece of metal sample the actual
+        // animated gain color above/beside it, including the tier boundary.
+        for(int y=180;y<H;++y)for(int x=0;x<W;++x){
+            const size_t i=size_t(y)*W+x;
+            const unsigned side=x>=W/2;
+            const auto bounce=hcBounce_[i];
+            if(bounce.emitter>=0&&bounce.weight){
+                const int sx=bounce.emitter%W;
+                const int distance=side?W-1-sx:sx;
+                if(HyperTier(hcLevel_[side],hcGain_[side],distance,hcFirst_[side],hcLast_[side])){
+                    const uint32_t c=overlay_[i],emitter=overlay_[size_t(bounce.emitter)];
+                    const unsigned value=std::max({c&255u,(c>>8)&255u,(c>>16)&255u});
+                    const unsigned peak=std::max({emitter&255u,(emitter>>8)&255u,(emitter>>16)&255u});
+                    if(peak){
+                        const unsigned lit=std::min(255u,value+48u);
+                        const uint32_t reflected=rgba((emitter&255u)*lit/peak,
+                            ((emitter>>8)&255u)*lit/peak,((emitter>>16)&255u)*lit/peak);
+                        const unsigned weight=bounce.weight*(160u+peak*95u/255u)/255u;
+                        pixel(x,y,(c&0xff000000u)|(portraitMix(c,reflected,weight)&0xffffffu));
+                    }
+                }
+            }
             if(HyperDigitVisible(hcLevel_[side],hcGain_[side]))
-                pixel(x,y,hcDigits_[hcLevel_[side]].pixels[size_t(y)*W+x]);
+                pixel(x,y,hcDigits_[hcLevel_[side]].pixels[i]);
         }
     }
     void timer(){
