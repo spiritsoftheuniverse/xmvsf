@@ -515,12 +515,14 @@ class CustomStage {
             }
         }else if(id_==8){
             // Back eyes fade A(0004) -> B(0003); water A(0002) -> B(0001).
-            // Both pairs share their layer's exact camera registration.
+            // Same 60% authored scale for all five images. The rear
+            // remains screen-filling across the native super-jump range.
             CavePairBlit(pixels_,W,H,layers_[4].image,layers_[3].image,
-                         CaveLayerRect(x,y,30),CaveFade(elapsed,360));
+                         CaveLayerRect(x,y,12,20),CaveFade(elapsed,360));
             CavePairBlit(pixels_,W,H,layers_[2].image,layers_[1].image,
-                         CaveLayerRect(x,y,65),CaveFade(elapsed,120));
-            Draw(layers_[0].image,-x,top); // full native floor/collision camera
+                         CaveLayerRect(x,y,20,65),CaveFade(elapsed,120));
+            const auto& ground=layers_[0].image;
+            Draw(ground,-x,H-ground.height+256-y); // full native floor camera
         }else if(id_==7){
             const auto& a=layers_[0].image;const auto& b=layers_[1].image;const auto& c=layers_[2].image;
             Tile(c,(WorldW-c.width)/2-x*30/100,top+WorldH-c.height+int(elapsed/5),true);
@@ -589,6 +591,19 @@ public:
                     const auto& image=layers_.back().image;
                     if(image.width!=WorldW||image.height!=WorldH)
                         throw std::runtime_error("Mystic Cavern layers must be 768x471");
+                }
+                {
+                    // Prepare the scaled floor once, never rewrite its PNG.
+                    auto& source=layers_[0].image;
+                    Image scaled;
+                    scaled.width=WorldW;scaled.height=kCaveArtH;
+                    scaled.pixels.resize(size_t(WorldW)*kCaveArtH);
+                    for(int yy=0;yy<kCaveArtH;++yy){
+                        const size_t row=size_t(CaveNearest(yy,kCaveArtH,WorldH))*WorldW;
+                        for(int xx=0;xx<WorldW;++xx)
+                            scaled.pixels[size_t(yy)*WorldW+xx]=source.pixels[row+CaveFloorSourceX(xx)];
+                    }
+                    source=std::move(scaled);
                 }
                 break;
             default:return false;
