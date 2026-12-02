@@ -794,6 +794,16 @@ uint16_t ChoosingVisualCharacterId(unsigned side) {
 // The native 00BAEA stage hook is before the ROM constructs its final
 // match records. Apply each accepted player team there ONE time. Never
 // replace Arcade CPU opponents on later matches with stale selector data.
+// Read only the actual accepted costume, not the mutable hover memory.
+// Native CPU palettes are intentionally excluded, even if Training saved
+// a custom costume for the same character ID on this side.
+int ChoosingMatchPalette(unsigned side,unsigned pick,unsigned id){
+    if(side>=2u||pick>=2u||!(Ram8(xmvsf::kPlayersIn)&(1u<<side)))return -1;
+    if(g_layoutRunning&&g_committed[side][pick]==id)return int(g_committedPalette[side][pick]);
+    if(g_paletteTeam[side][pick]==id)return int(g_palettePick[side][pick]);
+    return -1;
+}
+
 void ApplyCustomTeamPicksBeforeMatch() {
     if (!g_commitPending) return;
     for (int n = 0; n < 2; ++n) {
@@ -825,9 +835,10 @@ static void TransformSelectionPalette(native_video::PaletteUpload& upload){
         // portrait groups: P1 point 4..8, reserve 9..13; P2 14..18, 19..23.
         // Their art has its own pens. Use the same projection as the editor.
         for(unsigned side=0;side<2;++side)for(unsigned pick=0;pick<2;++pick){
-            const unsigned id=g_committed[side][pick];
-            if(!Catalog::ValidId(id)||!(Ram8(kPlayersIn)&(1u<<side)))continue;
-            const unsigned selected=g_committedPalette[side][pick];
+            const unsigned id=Ram16(kPicks+side*4u+pick*2u);
+            const int slot=ChoosingMatchPalette(side,pick,id);
+            if(!Catalog::ValidId(id)||slot<0)continue;
+            const unsigned selected=unsigned(slot);
             // Native Ryu K was requested through the guest's kick
             // accept path. Leave all five native VS banks untouched.
             if(Catalog::NativeRyuK(id,selected)){
