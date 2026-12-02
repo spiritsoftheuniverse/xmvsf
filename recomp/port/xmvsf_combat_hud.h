@@ -31,14 +31,16 @@ inline constexpr unsigned HyperTier(unsigned level,unsigned gain,int distance,in
     const int filled=int((unsigned(span)*std::min(gain,144u)+143u)/144u);
     return level+unsigned(last-distance<filled);
 }
-inline constexpr bool HyperDigitVisible(unsigned level,unsigned gain){
-    return level!=0u||gain!=0u;
+// Level zero is part of the authored HUD, including its first shock.
+// Paint's shared shock mask owns the visibility of all four numerals.
+inline constexpr bool HyperDigitVisible(unsigned level,unsigned){
+    return level<=3u;
 }
 static_assert(HyperTier(0,0,160,16,160)==0);
 static_assert(HyperTier(0,72,160,16,160)==1&&HyperTier(0,72,16,16,160)==0);
 static_assert(HyperTier(1,72,160,16,160)==2&&HyperTier(1,72,16,16,160)==1);
 static_assert(HyperTier(2,144,16,16,160)==3&&HyperTier(3,0,16,16,160)==3);
-static_assert(!HyperDigitVisible(0,0)&&HyperDigitVisible(1,0)&&HyperDigitVisible(0,1));
+static_assert(HyperDigitVisible(0,0)&&HyperDigitVisible(1,0)&&HyperDigitVisible(0,1));
 struct Actor {unsigned id=0,pick=0,hp=0,red=0,nativeBank=0;int matchSlot=-1;};
 inline unsigned ArcadeScore(const std::vector<uint8_t>& ram,unsigned side){
     // Native packed BCD long FF4204 / FF4604, cumulative across matches.
