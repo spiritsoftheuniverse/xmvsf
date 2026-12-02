@@ -102,6 +102,11 @@ void Soundtrack::Request(uint8_t *shared, uint64_t frame) {
     if (!IsMusic(song)) {
         return;
     }
+    if(customXmvsfStageMusic && song>=0x0bu && song<=0x1cu){
+        state.song=-1;
+        memset(shared,0,15);shared[0]=0xff;shared[1]=0x05;
+        return;
+    }
     if (!Replaced(song) && !Taken(song)) {
         state.song = -1; // (the board's own)
         return;
