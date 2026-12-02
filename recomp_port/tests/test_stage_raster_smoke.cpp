@@ -77,15 +77,20 @@ int main(){
     StageBlend(coldExpected[0],cold,255,255);
     StageBlit(coldTarget,1,1,cyanPixel,{0,0,1,1},{0,0,1,1},255,255,false,0,255);
     assert(coldTarget==coldExpected);
-    // Cave registration follows depth, shares each A/B coordinate,
-    // and never exposes the back canvas edge during a super jump.
-    for(int x=0;x<=384;++x)for(int y:{-14,128,256})for(int rate:{30,65}){
-        const auto r=CaveLayerRect(x,y,rate);
-        assert(r.x<=0&&r.x+r.w>=384&&r.y<=0&&r.y+r.h>=224);
+    // 60% art framing, with no rear canvas edge at any native camera.
+    for(int x=0;x<=384;++x)for(int y:{-14,128,256}){
+        const auto back=CaveLayerRect(x,y,12,20);
+        assert(back.x<=0&&back.x+back.w>=384&&back.y<=0&&back.y+back.h>=224);
+        const auto middle=CaveLayerRect(x,y,20,65);
+        assert(middle.x<=0&&middle.x+middle.w>=384);
     }
-    assert(CaveLayerRect(0,256,30).x==-135);
-    assert(CaveLayerRect(384,256,30).x==-249);
-    assert(CaveLayerRect(192,256,65).x==-192);
+    assert(CaveLayerRect(192,256,12,20).x==-38);
+    assert(CaveLayerRect(192,256,12,20).y==-59);
+    assert(CaveLayerRect(192,-14,12,20).y==-5);
+    assert(CaveFloorSourceX(153)==0&&CaveFloorSourceX(613)==767);
+    for(int x=0;x<768;++x)assert(CaveFloorSourceX(x)>=0&&CaveFloorSourceX(x)<768);
+    assert(CaveFloorSourceX(0)<160&&CaveFloorSourceX(767)>607);
+    assert(CaveNearest(282,283,471)==470);
     static_assert(CaveFade(0,120)==0&&CaveFade(60,120)==255&&CaveFade(120,120)==0);
     static_assert(CaveFade(0,360)==0&&CaveFade(180,360)==255&&CaveFade(360,360)==0);
     const uint32_t under=0xff302010u,aInk=0xff0000ffu,bInk=0xffff0000u;
@@ -100,6 +105,11 @@ int main(){
     std::vector<uint32_t> cave(2,under);
     CavePairBlit(cave,2,1,ca,cb,{1,0,1,1},128);
     assert(cave[0]==under&&cave[1]==0xff80007fu);
+    Image scaleA,scaleB;scaleA.width=scaleB.width=2;scaleA.height=scaleB.height=1;
+    scaleA.pixels=scaleB.pixels={aInk,bInk};
+    std::vector<uint32_t> wide(4,under);
+    CavePairBlit(wide,4,1,scaleA,scaleB,{0,0,4,1},128);
+    assert(wide[0]==aInk&&wide[1]==aInk&&wide[2]==bInk&&wide[3]==bInk);
     Image moon;moon.pixels.assign(size_t(moon.width*moon.height),0);
     moon.pixels[2*moon.width+4]=0x20000000;
     moon.pixels[8*moon.width+6]=0xff000000;
