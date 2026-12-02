@@ -131,6 +131,21 @@ inline bool AuthoredHudSource(int phase,unsigned priority,unsigned palette,
     const bool faceAtlas=tile>=0x15bb0u&&tile<=0x15c1bu&&palette>=0x0cu&&palette<=0x17u;
     return (panelAtlas||faceAtlas)&&XM87392::objectForPhase(phase,priority,palette,tile,x,y,wide,tall,false,false);
 }
+// Bottom meter source identities from both OAM banks of the cave replay
+// (812 combat frames). Restrict to the meter rows, exact grid positions,
+// priorities, palettes and dedicated atlas bands. Never mask scenery.
+inline bool HyperHudSource(int phase,unsigned priority,unsigned palette,
+                           unsigned tile,int x,int y,unsigned wide,unsigned tall,bool scenery){
+    if(scenery||phase!=8||priority!=7u||tall!=1u)return false;
+    if(wide==1u&&y==200&&x>=24&&x<=344&&(x-24)%16==0){
+        if(palette==3u)return tile>=0x15a49u&&tile<=0x15a4eu;
+        if(palette==2u)return (tile>=0x15800u&&tile<=0x15960u)||
+                              (tile>=0x15a04u&&tile<=0x15a48u);
+    }
+    // Level glyph and shadow: two 16x16 tiles at the two outside edges.
+    return palette==2u&&wide==2u&&tile>=0x15b00u&&tile<=0x15b4bu&&
+        ((y==192&&(x==8||x==344))||(y==200&&(x==12||x==348)));
+}
 inline unsigned HudStep(unsigned phase, unsigned frame) {
     return CombatHud().Step(phase, frame);
 }
