@@ -23,6 +23,22 @@ inline uint32_t light(uint32_t c,unsigned percent){
     return (c&0xff000000u)|((c&255u)*percent/100u)|
         ((((c>>8)&255u)*percent/100u)<<8)|((((c>>16)&255u)*percent/100u)<<16);
 }
+// distance is measured from the outside edge on both sides. Start
+// gain at the largest distance (nearest the center), then grow outward.
+inline constexpr unsigned HyperTier(unsigned level,unsigned gain,int distance,int first,int last){
+    if(level>=3u)return 3u;
+    const int span=last-first+1;
+    const int filled=int((unsigned(span)*std::min(gain,144u)+143u)/144u);
+    return level+unsigned(last-distance<filled);
+}
+inline constexpr bool HyperDigitVisible(unsigned level,unsigned gain){
+    return level!=0u||gain!=0u;
+}
+static_assert(HyperTier(0,0,160,16,160)==0);
+static_assert(HyperTier(0,72,160,16,160)==1&&HyperTier(0,72,16,16,160)==0);
+static_assert(HyperTier(1,72,160,16,160)==2&&HyperTier(1,72,16,16,160)==1);
+static_assert(HyperTier(2,144,16,16,160)==3&&HyperTier(3,0,16,16,160)==3);
+static_assert(!HyperDigitVisible(0,0)&&HyperDigitVisible(1,0)&&HyperDigitVisible(0,1));
 struct Actor {unsigned id=0,pick=0,hp=0,red=0,nativeBank=0;};
 struct Team {Actor point,reserve;unsigned oldPick=0;uint64_t swap=0;bool seeded=false;};
 enum class Mode {Arcade,Training,Versus};
@@ -299,24 +315,31 @@ class Hud {
         }
         return hcLast_[0]>hcFirst_[0]&&hcLast_[1]>hcFirst_[1];
     }
-    static uint32_t hcInk(unsigned tier,int distance,int y,uint64_t frame,unsigned side,uint32_t mask){
-        const uint32_t base[]={rgba(64,64,64),rgba(255,231,0),rgba(0,248,246),rgba(233,0,225)};
-        const uint32_t accent[]={base[0],rgba(255,169,70),rgba(0,180,192),rgba(255,99,248)};
+    static uint32_t hcInk(unsigned tier,int outward,int y,uint64_t frame,unsigned side,uint32_t mask){
+        const uint32_t base[]={rgba(64,64,64),rgba(255,242,24),rgba(12,255,255),rgba(255,32,245)};
+        const uint32_t accent[]={base[0],rgba(255,187,72),rgba(22,218,239),rgba(255,118,252)};
+        const uint32_t core[]={base[0],rgba(255,251,183),rgba(191,255,255),rgba(255,211,255)};
         if(!tier)return (mask&0xff000000u)|(base[0]&0xffffffu);
-        // Advect a two-octave scalar field along a divergence-free curl,
-        // with the same outward-to-inward travel on both player sides.
+        // Move an ordered, one-pixel dot field through two octaves of
+        // advected curl, like the menu's pixel dither, but emitting light
+        // rather than cutting holes. Mirror the motion toward each edge.
         using Noise=xmvsf_home::FilmEdgeDither;
         const double t=double(frame%216000u)/60.0;
-        const double u=distance/13.0-t*1.6,v=(y-190)/4.0;
+        const double advected=double(outward)-t*26.0;
+        const double u=advected/15.0,v=(y-190)/5.0;
         const uint64_t seed=0xa4d782f1u+side*0x13ae91u;
         const auto curl=Noise::PotentialGradient(u,v,seed);
-        const auto detail=Noise::PotentialGradient(u+curl.dy*0.55,v-curl.dx*0.55,seed^0x9e3779b9u);
-        const double wave=std::clamp(0.50+0.28*curl.dy+0.22*detail.dx,0.0,1.0);
-        const unsigned mix=unsigned(wave*100.0);
-        const uint32_t color=portraitMix(base[tier],accent[tier],mix);
-        const double pulse=0.92+0.13*std::sin(t*2.8);
+        const auto detail=Noise::PotentialGradient(u*1.8+curl.dy*0.55,v*1.5-curl.dx*0.55,seed^0x9e3779b9u);
+        const double density=std::clamp(0.19+0.075*curl.dy+0.045*detail.dx,0.06,0.38);
+        const int ix=int(std::floor(advected+curl.dy*2.0+detail.dy));
+        const int iy=int(std::floor(double(y)-curl.dx*2.0-detail.dx));
+        const double threshold=(Noise::kBayer8[size_t((iy&7)*8+(ix&7))]+0.5)/64.0;
+        const uint32_t color=threshold<density*0.23?core[tier]:
+                             threshold<density?accent[tier]:base[tier];
+        // Bright emissive base with a gentle overall pulse. Preserve
+        // the darker authored gain-shadow pixels instead of bleaching them.
+        const double pulse=1.01+0.11*std::sin(t*2.8);
         const unsigned inkValue=std::max({mask&255u,(mask>>8)&255u,(mask>>16)&255u});
-        // Keep the source mask's dark lower edge as the gain's shadow.
         const double shade=pulse*double(inkValue)/255.0;
         const auto channel=[&](unsigned shift){return unsigned(std::clamp(double((color>>shift)&255u)*shade,0.0,255.0));};
         return (mask&0xff000000u)|channel(0)|(channel(8)<<8)|(channel(16)<<16);
@@ -328,15 +351,12 @@ class Hud {
             const unsigned side=x>=W/2;
             if(hcMask(c)){
                 const int distance=side?W-1-x:x;
-                const unsigned level=hcLevel_[side];
-                const int span=hcLast_[side]-hcFirst_[side]+1;
-                const int filled=int((unsigned(span)*hcGain_[side]+143u)/144u);
-                const bool next=distance-hcFirst_[side]<filled;
-                const unsigned tier=level==3?3u:level+unsigned(next);
-                c=hcInk(tier,distance,y,frame_,side,c);
+                const unsigned tier=HyperTier(hcLevel_[side],hcGain_[side],distance,hcFirst_[side],hcLast_[side]);
+                c=hcInk(tier,hcLast_[side]-distance,y,frame_,side,c);
             }
             pixel(x,y,c);
-            pixel(x,y,hcDigits_[hcLevel_[side]].pixels[size_t(y)*W+x]);
+            if(HyperDigitVisible(hcLevel_[side],hcGain_[side]))
+                pixel(x,y,hcDigits_[hcLevel_[side]].pixels[size_t(y)*W+x]);
         }
     }
     void timer(){
@@ -493,9 +513,9 @@ public:
             for(int x=0;x<W;++x){
             const auto n=size_t(y)*W+x;uint32_t c=overlay_[n];
             if(!(c>>24)||(!XM87392::visible(x,y,step)&&!XM87392::shineCore(x,y,step)))continue;
-            // Only actor/effect ink, never stage-owned scenery, is in
-            // front of the authored HUD. Keep authored canvas coordinates.
-            if(occlusion && width==W && occlusion[(y-cps2recomp::stun_depth::CaptureFirst)*W+x])continue;
+            // The upper HUD retains its original actor/effect occlusion.
+            // Hyper gauges are foreground UI, always above the fighters.
+            if(y<60 && occlusion && width==W && occlusion[(y-cps2recomp::stun_depth::CaptureFirst)*W+x])continue;
             if(step<XM87392::RevealFrames){
                 const uint32_t rgb=((c&255u)<<16)|(c&0xff00u)|((c>>16)&255u);
                 const uint32_t glow=XM87392::shineRGB(rgb,x,y,step);
