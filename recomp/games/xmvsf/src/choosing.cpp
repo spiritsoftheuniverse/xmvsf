@@ -36,6 +36,7 @@ namespace {
     unsigned g_palettePick[2][2]{};
     // The accepted character and slot form one immutable selection.
     unsigned g_committedPalette[2][2]{};
+    bool g_ryuNativeVsLogged[2][2]{};
     void CapturePickPalette(unsigned side,unsigned pick){
         g_committedPalette[side][pick]=port::xmvsf_select_palette::Current().Selected(side,g_committed[side][pick]);
     }
@@ -105,6 +106,7 @@ namespace {
         if (at >= 0) g_layout.index[n] = at;
         g_committed[n][undone] = 0xFFFFu;
         g_committedPalette[n][undone]=0;
+        g_ryuNativeVsLogged[n][undone]=false;
         g_accepted[n] = static_cast<uint8_t>(undone);
         g_soundAccepted[n] = static_cast<uint8_t>(undone);
         g_confirmQueued[n] = false;
@@ -380,6 +382,7 @@ void ChoosingLayoutBeforeCpu(Machine &machine) {
         g_committed[0][0] = g_committed[0][1] = 0xFFFFu;
         g_committed[1][0] = g_committed[1][1] = 0xFFFFu;
         for(auto& slots:g_committedPalette)slots[0]=slots[1]=0;
+        for(auto& slots:g_ryuNativeVsLogged)slots[0]=slots[1]=false;
         g_commitPending = false;
         g_soundAccepted[0] = g_soundAccepted[1] = 0u;
         g_firstConfirmHeard[0]=g_firstConfirmHeard[1]=false;
@@ -782,7 +785,19 @@ static void TransformSelectionPalette(native_video::PaletteUpload& upload){
             const unsigned selected=g_committedPalette[side][pick];
             // Native Ryu K was requested through the guest's kick
             // accept path. Leave all five native VS banks untouched.
-            if(Catalog::NativeRyuK(id,selected))continue;
+            if(Catalog::NativeRyuK(id,selected)){
+                if(!RunningAhead()&&!g_ryuNativeVsLogged[side][pick]){
+                    g_ryuNativeVsLogged[side][pick]=true;
+                    const unsigned first=4u+side*10u+pick*5u;
+                    for(unsigned bank=first;bank<first+5u;++bank){
+                        std::fprintf(stderr,"XMVSF RYU_NATIVE_K_VS P%u PICK%u bank=%02X",side+1u,pick+1u,bank);
+                        for(unsigned pen=0;pen<16u;++pen)
+                            std::fprintf(stderr," %04X",unsigned(colors[bank*16u+pen]));
+                        std::fprintf(stderr,"\n");
+                    }
+                }
+                continue;
+            }
             const auto* base=catalog.Get(id,0);const auto* wanted=catalog.Get(id,selected);
             if(!selected||!base||!wanted)continue;
             const unsigned first=4+side*10+pick*5;

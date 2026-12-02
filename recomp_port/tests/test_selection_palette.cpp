@@ -76,6 +76,12 @@ int main(int argc,char** argv){
     assert(ProjectSelectorPortraitPixel(18,0xfff0f0f0,92,9,ryu,ryuK)==0xfff0f0f0);
     assert(ProjectSelectorPortraitPixel(18,0xffb0c0b0,91,9,ryu,ryuK)==0xffb0c0b0);
     assert(ProjectSelectorPortraitPixel(18,0xfff0f0f0,51,38,ryu,ryuK)==0xfff0f0f0);
+    static_assert(RyuPortraitHeadInk(56,42)&&RyuPortraitHeadInk(0,52));
+    static_assert(RyuPortraitHeadInk(0,68)&&RyuPortraitHeadInk(18,60));
+    static_assert(!RyuPortraitHeadInk(48,49)&&!RyuPortraitHeadInk(33,60));
+    assert(ProjectSelectorPortraitPixel(18,0xfff0f0f0,35,50,ryu,ryuK)==0xfff0f0f0);
+    assert(ProjectSelectorPortraitPixel(18,0xff506050,0,66,ryu,ryuK)==0xff506050);
+    assert(ProjectSelectorPortraitPixel(18,0xfff0f0f0,35,61,ryu,ryuK)==0xff555544);
     assert(ProjectGridPixel(18,0xfff8f8f8,8,19,ryu,ryuK)==0xff555544);
     assert(ProjectGridPixel(18,0xfff8f8f8,18,11,ryu,ryuK)==0xfff8f8f8);
     uint16_t clothBank[16]={0xa111,0xafff,0xaced,0xabcb,0xa9a9,0xa787};

@@ -1020,9 +1020,8 @@ inline uint32_t ProjectGridPixel(unsigned rom,uint32_t pixel,unsigned x,unsigned
     if(pen<0)return pixel; // preserve authored ink and unknown colors
     return WithPixelRGB(pixel,ApplyAuthoredPortraitPen(rgb,base,wanted,{pen,100}));
 }
-// Ryu's source large portrait contains two identical white eye pixels at
-// (73,20)/(74,20); all other white components touch the cloth ramp.
-// Keep ownership separate even though Original P body pens 6/8 are equal.
+// Ryu's source large portrait shares the gi ramp with eye whites and
+// the two trailing headband ribbons. Their ownership is spatial, not RGB.
 inline int RyuGiPen(unsigned rgb){
     const unsigned k=(((rgb>>20)&15u)<<8)|(((rgb>>12)&15u)<<4)|((rgb>>4)&15u);
     switch(k){
@@ -1034,17 +1033,24 @@ inline int RyuGiPen(unsigned rgb){
     default:return -1;
     }
 }
+// Exact source portrait coordinates. Upper head is separate from ribbon tails.
+inline constexpr bool RyuPortraitHeadInk(unsigned x,unsigned y){
+    if(y<36u)return true;
+    constexpr std::array<unsigned,33> rightmost{{
+        52,52,52,53,54,55,56,55,53,51,49,47,45,42,40,38,35,
+        32,29,27,25,23,21,19,18,16,14,12,10,8,5,3,1
+    }};
+    return y<=68u&&x<=rightmost[y-36u];
+}
 inline uint32_t ProjectSelectorPortraitPixel(unsigned rom,uint32_t pixel,unsigned x,unsigned y,
                                              const Slot& base,const Slot& wanted){
     if(!(pixel>>24))return pixel;
     if(rom==0x12u){
         const unsigned rgb=PixelRGB(pixel);
         int pen=RyuGiPen(rgb);
-        // Source PNG: headband and eye share the entire gi white/gray
-        // ramp, not just the two white pixels at (73,20)/(74,20).
-        // Preserve authored facial/headband ink, including its trailing
-        // ribbon at the left. Cloth begins below the head region.
-        if(pen>=0&&(y<36u||(y<49u&&x<57u)))return pixel;
+        // Preserve every pixel of the original headband/eye ramp.
+        // The shoulder starts beside the ribbons, not below a flat cutoff.
+        if(pen>=0&&RyuPortraitHeadInk(x,y))return pixel;
         if(pen>=0)return WithPixelRGB(pixel,ApplyAuthoredPortraitPen(rgb,base,wanted,
             {pen, rgb==0x506050u?70u:100u}));
     }
