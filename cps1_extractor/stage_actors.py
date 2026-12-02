@@ -197,6 +197,11 @@ def extract_actors(p,g,out,stage_ids=None):
                            "round_over":scroll_clip(p,0x1eed0,sub)},
                     transition={"trigger":"controller activation or fight_over","native_flag":"A5+0x0AD1",
                                 "fight_clip_is_event_triggered":True,"active_ticks":112}))
+        if stage==2:
+            from blanka_stage import export_static
+            for actor in records:
+                if actor["pool"]==8 and actor["selector"]==1 and 6<=actor["subselector"]<=9:
+                    export_static(p,g,folder,actor)
         if stage==1:
             from honda_stage import describe_honda
             describe_honda(p,records,folder)
