@@ -51,6 +51,28 @@ class Hud {
         for(int y=0;y<a.h;++y)for(int x=0;x<a.w;++x)
             pixel(dx+x,dy+y,light(src.pixels[size_t(a.y+y)*src.width+a.x+x],brightness));
     }
+    // Exact three inks sampled from the authored sf2timer.png.
+    // Preserve glyph coverage/spacing; warm upper-left accents and
+    // the existing outline become the purple shadow.
+    void gradeTinyFont(){
+        const auto original=tiny_.pixels;
+        const auto face=[&](int x,int y){
+            const uint32_t c=original[size_t(y)*tiny_.width+x];
+            return (c>>24)&&(c&0x00ffffffu);
+        };
+        for(int y=0;y<tiny_.height;++y)for(int x=0;x<tiny_.width;++x){
+            const size_t i=size_t(y)*tiny_.width+x;
+            const uint32_t c=original[i];
+            if(!(c>>24))continue;
+            const uint32_t alpha=c&0xff000000u;
+            if(!(c&0x00ffffffu)){tiny_.pixels[i]=alpha|0x0080102du;continue;}
+            const bool top=y%7==0||!face(x,y-1);
+            const bool left=x%7==0||!face(x-1,y);
+            const bool warm=(c&0x00ffffffu)==0x00ffffffu&&
+                (top||(left&&y%7<=2));
+            tiny_.pixels[i]=alpha|(warm?0x0000c0f0u:0x0000f8d5u);
+        }
+    }
     static int TinyIndex(unsigned c){
         if(c>='A'&&c<='Z')return int(c-'A');
         if(c>='a'&&c<='z')return 26+int(c-'a');
@@ -74,7 +96,7 @@ class Hud {
         for(;*s;++s){
             auto g=TinyGlyph((unsigned char)*s);
             if(g.w){crop(tiny_,g,x,y,bright);x+=g.w+1;}
-            else {if(*s=='-'||*s=='.'){pixel(x+1,y+4,light(0xffffffffu,bright));if(*s=='-')pixel(x+2,y+4,light(0xffffffffu,bright));}x+=4;}
+            else {if(*s=='-'||*s=='.'){pixel(x+1,y+4,light(rgba(213,248,0),bright));if(*s=='-')pixel(x+2,y+4,light(rgba(213,248,0),bright));}x+=4;}
         }
     }
     void bar(unsigned side,const Actor& a,bool lower,int dx,int dy,int heightMix){
@@ -226,7 +248,7 @@ class Hud {
         // Text.png's two examples are exactly the tinyfont glyphs:
         // P1 0/60 at x94..116, P2 0\\60 at x267..289, both y45..51.
         // A digit advances five pixels; the six-pixel slash has one
-        // blank pixel on each side. Keep the source's shaded ink/outline.
+        // blank pixel on each side. Use the same SF2 ink palette as the character names.
         std::snprintf(total,sizeof(total),"%d%c%d",used,side?'\\':'/',reading.total);
         int totalWidth=0;
         for(const char* p=total;*p;++p){
@@ -288,6 +310,7 @@ public:
         ready_=canvas(bars_)&&canvas(braces_)&&canvas(timerBox_)&&
             timer_.Valid()&&timer_.width==96&&timer_.height==12&&tiny_.Valid()&&tiny_.width==56&&tiny_.height==84&&points_.sheet.Valid();
         if(ready_){
+            gradeTinyFont();
             // Timer sheet is proportional 1..9,0. Detect transparent gutters
             // rather than impose a uniform digit width.
             int start=-1,n=0;
