@@ -161,15 +161,18 @@ class CharacterSelectScreen {
         auto& result=coloredPortraits_[cell][choice];
         if(!result.Valid()){
             result=portraits_[cell];
-            for(auto& c:result.pixels)c=xmvsf_select_palette::ProjectProfilePixel(id,c,*base,*selected);
+            for(int y=0;y<result.height;++y)for(int x=0;x<result.width;++x){
+                auto& pixel=result.pixels[size_t(y)*result.width+x];
+                pixel=xmvsf_select_palette::ProjectSelectorPortraitPixel(id,pixel,unsigned(x),unsigned(y),*base,*selected);
+            }
         }
         return result;
     }
-    void DrawGridColors(){
+    void PrepareGridColors(){
         const auto& catalog=xmvsf_select_palette::Current();
         for(unsigned cell=0;cell<xmvsf_select::kSlots.size();++cell){
             const auto id=xmvsf_select::kSlots[cell].rom;
-            const unsigned choice=catalog.Selected(catalog.gridOwner[id/2],id);
+            const unsigned choice=catalog.GridSelected(id);
             const auto* base=catalog.Get(id,0);const auto* selected=catalog.Get(id,choice);
             if(!choice||!base||!selected)continue;
             const int x=xmvsf_select::X(int(cell)),y=xmvsf_select::Y(int(cell));
@@ -178,15 +181,17 @@ class CharacterSelectScreen {
                 result.width=xmvsf_select::kStepX;result.height=xmvsf_select::kStepY;
                 result.pixels.resize(size_t(result.width)*result.height);
                 for(int j=0;j<result.height;++j)for(int i=0;i<result.width;++i)
-                    result.pixels[size_t(j)*result.width+i]=xmvsf_select_palette::ProjectProfilePixel(id,
-                        characters_.pixels[size_t(y+j)*384+x+i],*base,*selected);
+                    result.pixels[size_t(j)*result.width+i]=xmvsf_select_palette::ProjectGridPixel(id,
+                        characters_.pixels[size_t(y+j)*384+x+i],unsigned(i),unsigned(j),*base,*selected);
             }
-            // Replace the source cell, not overlay it twice (alpha edges).
-            // The normal grid art is composited after this character layer.
         }
+    }
+    void DrawGridColors(){
+        PrepareGridColors(); // includes any palette changed after preload
+        const auto& catalog=xmvsf_select_palette::Current();
         for(unsigned cell=0;cell<xmvsf_select::kSlots.size();++cell){
             const auto id=xmvsf_select::kSlots[cell].rom;
-            const unsigned choice=catalog.Selected(catalog.gridOwner[id/2],id);
+            const unsigned choice=catalog.GridSelected(id);
             const auto& img=coloredGrid_[cell][choice];
             const int x=xmvsf_select::X(int(cell)),y=xmvsf_select::Y(int(cell));
             const Rect rect{x,y,xmvsf_select::kStepX,xmvsf_select::kStepY};
@@ -250,6 +255,7 @@ class CharacterSelectScreen {
                 if (!line.empty()) stageNames_.push_back(line);
             }
         }
+        if(valid_)PrepareGridColors(); // all remembered cells ready before the first visible frame
         if (!valid_)
             std::fprintf(stderr, "XMVSF character select: incomplete native composition/portraits\n");
         return valid_;
