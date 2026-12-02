@@ -106,6 +106,29 @@ inline constexpr int SkipTeamIndex(int from, int candidate,
     }
     return from;
 }
+// Replay 913..1774: FF515E is the BCD selection seconds and FF515F
+// is the frame subcounter. At 1543 the pair is 0001, at 1544 it
+// reloads 1432 and queues name A9 and confirm 82 with no input.
+// Freeze the native positive reload value, not the acceptance result.
+inline constexpr std::uint32_t kNativeSelectionCountdown=0xFF515Eu;
+inline constexpr std::uint16_t kNativeSelectionCountdownHold=0x1432u;
+inline constexpr bool HoldNativeSelectionCountdown(unsigned phase,bool customChoosing){
+    return customChoosing && phase==0u;
+}
+inline constexpr bool RewriteSelectionCountdownWrite(std::uint32_t address,
+        std::uint16_t& value,unsigned bytes){
+    address &= 0xffffffu;
+    if(address==kNativeSelectionCountdown && bytes==2u){
+        value=kNativeSelectionCountdownHold;return true;
+    }
+    if(address==kNativeSelectionCountdown && bytes==1u){
+        value=kNativeSelectionCountdownHold>>8;return true;
+    }
+    if(address==kNativeSelectionCountdown+1u && bytes==1u){
+        value=kNativeSelectionCountdownHold&0xffu;return true;
+    }
+    return false;
+}
 // Only a current A press may advance the native accepted count.
 // A repeated native write is allowed ONLY if it was already recorded at
 // the actual accepted-count bus write following an A press. The raw RAM

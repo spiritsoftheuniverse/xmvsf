@@ -163,6 +163,11 @@ def main():
     assert "inline constexpr int NextTeamIndex(" in layout
     assert "inline constexpr int SkipTeamIndex(" in layout
     assert "TeamIdentity(std::uint16_t rom)" in layout
+    # Replay-backed native selection clock suppression is upstream of audio.
+    assert "kNativeSelectionCountdown=0xFF515Eu" in layout
+    assert "kNativeSelectionCountdownHold=0x1432u" in layout
+    assert "RewriteSelectionCountdownWrite(address,value,bytes)" in chooser
+    assert "SetRam16(port::xmvsf_select::kNativeSelectionCountdown," in chooser
     # No native character can auto-confirm merely because the clock elapsed.
     assert "if (count > g_accepted[n] && count <= 2u)" in chooser
     # 87.524: B restores native phase AND native progress (F10: phase

@@ -69,7 +69,33 @@ static_assert(!FreshPickPress(true, true, 3, 1, false));  // B held
 static_assert(!FreshPickPress(true, false, 3, 1, true));  // duplicate fighter
 static_assert(Navigate(0, 1) == 1 && Navigate(8, 1) == 0);
 static_assert(Navigate(9, 1) == 10 && Navigate(9, 8) == 0);
+static_assert(HoldNativeSelectionCountdown(0,true));
+static_assert(!HoldNativeSelectionCountdown(1,true));
+static_assert(!HoldNativeSelectionCountdown(2,true));
+static_assert(!HoldNativeSelectionCountdown(3,true));
+static_assert(!HoldNativeSelectionCountdown(0,false));
 int main() {
+    // Reproduce the observed countdown expiry, then hold the real
+    // native reload against byte and word writes for > one minute.
+    std::uint16_t timer=kNativeSelectionCountdownHold;
+    for(unsigned frame=0;frame<4000;++frame){
+        assert((timer&0xffu)>1u);
+        std::uint16_t decrement=(timer&0xffu)-1u;
+        assert(RewriteSelectionCountdownWrite(kNativeSelectionCountdown+1u,decrement,1));
+        timer=std::uint16_t((timer&0xff00u)|decrement);
+        assert(timer==kNativeSelectionCountdownHold);
+        std::uint16_t word=timer-1u;
+        assert(RewriteSelectionCountdownWrite(kNativeSelectionCountdown,word,2));
+        assert(word==kNativeSelectionCountdownHold);
+        std::uint16_t seconds=0u;
+        assert(RewriteSelectionCountdownWrite(kNativeSelectionCountdown,seconds,1));
+        assert(seconds==0x14u);
+    }
+    std::uint16_t unrelated=0x1234u;
+    assert(!RewriteSelectionCountdownWrite(0xff5008u,unrelated,2));
+    assert(!RewriteSelectionCountdownWrite(0xff5140u,unrelated,1));
+    assert(!RewriteSelectionCountdownWrite(0xff5183u,unrelated,1));
+    assert(unrelated==0x1234u);
     // 87.519: captured NAME commands are native FF2648 ring bytes.
     // Never copy a ring-format request directly to QSound shared RAM.
     // The ROM's own sound transfer supplies that conversion.

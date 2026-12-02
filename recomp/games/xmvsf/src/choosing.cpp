@@ -181,8 +181,22 @@ namespace {
         CorrectNativeQueue(machine, Ram16(kSoundQueueEnd));
     }
 
+    bool SelectionCountdownHeld(){
+        return port::xmvsf_select::HoldNativeSelectionCountdown(
+            Ram8(0xFF5140u),g_layoutRunning&&Ram8(kPlaying)!=0u&&
+            Ram16(kGameStep)==kGameChoosing);
+    }
+
     void RemapSelectionWrite(Machine &machine, uint32_t address,
                              uint16_t &value, unsigned bytes) {
+        // Preserve the real native timer at the RAM write boundary.
+        // Native decrement/zero tests never see an expiring counter.
+        const uint32_t timerAt=address&0xFFFFFFu;
+        if((timerAt==port::xmvsf_select::kNativeSelectionCountdown||
+            timerAt==port::xmvsf_select::kNativeSelectionCountdown+1u)&&
+           SelectionCountdownHeld()&&
+           port::xmvsf_select::RewriteSelectionCountdownWrite(address,value,bytes))
+            return;
         const std::array<uint16_t, 2> selected{{
             IntendedNativeId(0u), IntendedNativeId(1u)
         }};
@@ -204,9 +218,9 @@ namespace {
         value = port::xmvsf_select::RewriteNativeSelectionWrite(
             address, value, bytes, selected, accepted);
 
-        // The original countdown can still run internally, but it has
-        // NO permission to accept a character or leave the selection
-        // phase. Only a real A press can authorize native acceptance.
+        // The native selection countdown is held independently above.
+        // Keep this authorization guard as defense against non-A writes.
+        // Only a real A press can authorize native acceptance.
         for (unsigned n = 0u; n < 2u; ++n) {
             const uint32_t record = kChoosing + n * kChoosingSize;
             if (at == record && (bytes == 1u || bytes == 2u)) {
@@ -546,6 +560,13 @@ void ChoosingLayoutBeforeCpu(Machine &machine) {
                     IntendedNativeId(static_cast<unsigned>(n)));
         }
     }
+    // Seed the nonzero native reload BEFORE the first guest CPU
+    // instruction, including a selection resumed with an expired timer.
+    // The bus guard holds both bytes until the native chooser leaves
+    // phase zero; stage announcement, VS and combat clocks stay native.
+    if(SelectionCountdownHeld())
+        SetRam16(port::xmvsf_select::kNativeSelectionCountdown,
+                 port::xmvsf_select::kNativeSelectionCountdownHold);
     // 87.504 F10-only observation of the exact custom positions sent to
     // native selection this frame. No navigation/ROM/audio changes.
     xmvsf_f10::Capture::Get().CustomGridBeforeCpu(
@@ -564,7 +585,7 @@ void ChoosingLayoutAfterFrame(Machine &machine) {
         const uint32_t record = kChoosing + static_cast<uint32_t>(n) * kChoosingSize;
         uint8_t accepted = Ram8(record + 3u);
         const uint8_t prior = g_accepted[n];
-        // The native countdown is still running internally. It must
+        // Even with the native countdown held, a stray native write must
         // never force a selection past our A-only control scheme, even
         // if a native write escaped the normal bus-write override.
         if (accepted > g_soundAccepted[n]) {
