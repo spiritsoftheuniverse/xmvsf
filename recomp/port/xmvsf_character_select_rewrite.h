@@ -267,6 +267,20 @@ struct SelectionAudioEvidence {
 // FF5149 00 -> 02, FF5113 00 -> 06, CPU picks 0012/0014 -> 0016/0006.
 // Announcement is the cancellation cutoff; the later VS raster still
 // owns the actual screen handoff. Ignore stale data while picks remain.
+// Later Arcade matches reuse step 04 with both chooser records cleared.
+// Replay 10652: transition 02/06, phases/counts all zero, fight 12.
+inline constexpr bool MatchupWithoutChooser(unsigned phase1,unsigned phase2,unsigned transition,unsigned fight){
+    return phase1==0u&&phase2==0u&&(transition>=1u&&transition<=3u||fight==0x12u);
+}
+inline constexpr bool SelectionPicksPending(unsigned joined,unsigned count1,unsigned count2,
+    unsigned phase1,unsigned phase2,unsigned transition,unsigned fight){
+    return !MatchupWithoutChooser(phase1,phase2,transition,fight)&&
+           (((joined&1u)&&count1<2u)||((joined&2u)&&count2<2u));
+}
+// Coverage of the grid only. The portrait and native fighter layers stay solid.
+inline constexpr unsigned GridDissolveCoverage(bool hadGrid,unsigned elapsed){
+    return !hadGrid||elapsed>=24u?0u:64u-(elapsed+1u)*64u/24u;
+}
 inline constexpr bool SelectionAnnouncement(bool picksPending,unsigned transition){
     return !picksPending&&transition>=1u&&transition<=3u;
 }
