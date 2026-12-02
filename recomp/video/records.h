@@ -73,6 +73,7 @@ namespace native_video {
         bool (*hideObject)(uint32_t tile, uint16_t attributes) = nullptr;
         bool hideP2Selector = false; // native palette-27 OAM object identity, XMVSF Training
         bool customCombatHud = false;
+        bool customHyperHud = false;
         void* customStageUser = nullptr;
         const uint32_t* (*customStageLine)(void*,int) = nullptr;
         bool hudShock = false;       // 87.482: original FBNeo source HUD materialization
