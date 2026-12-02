@@ -342,7 +342,8 @@ void ChoosingCancelBeforeRouting(Machine& machine){
     }
     const unsigned joined=Ram8(kPlayersIn);
     const unsigned p1=Ram8(kChoosing+3u),p2=Ram8(kChoosing+kChoosingSize+3u);
-    const bool pending=((joined&1u)&&p1<2u)||((joined&2u)&&p2<2u);
+    const bool pending=port::xmvsf_select::SelectionPicksPending(joined,p1,p2,
+        Ram8(kChoosing),Ram8(kChoosing+kChoosingSize),Ram8(0xFF5140u),Ram8(kFight));
     // The opponent/stage announcement starts before the actual VS wipe.
     if(port::xmvsf_select::SelectionAnnouncement(pending,Ram8(0xFF5140u)))
         g_cancelHandoff=true;
@@ -396,7 +397,9 @@ void ChoosingLayoutBeforeCpu(Machine &machine) {
     // arcade-replay/headless/online default ROM selection when it is off.
     const bool choosing = machine.video.hudShock &&
                           Ram8(kPlaying) != 0 &&
-                          Ram16(kGameStep) == kGameChoosing;
+                          Ram16(kGameStep) == kGameChoosing &&
+                          !port::xmvsf_select::MatchupWithoutChooser(
+                              Ram8(kChoosing),Ram8(kChoosing+kChoosingSize),Ram8(0xFF5140u),Ram8(kFight));
     if (!choosing) {
         machine.selectionRamWriteOverride = nullptr;
         // The second accepted pick can leave choosing in the SAME frame.
