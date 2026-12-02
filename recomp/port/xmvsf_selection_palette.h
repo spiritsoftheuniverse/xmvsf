@@ -194,10 +194,18 @@ struct Catalog {
     // explicit X/Y edits. Leaving a cell must not undo its visible color.
     bool RememberGridPreview(unsigned rom,unsigned choice){
         if(!Get(rom,choice))return false;
-        auto& stored=gridChoices[rom/2];
-        if(stored==choice)return false;
+        const unsigned id=rom/2;
+        auto& stored=gridChoices[id];
+        auto& owner=gridOwner[id];
+        const unsigned oldOwner=owner;
+        // Keep the saved owner consistent with the displayed preference.
+        // Otherwise an intentional default from P2 can be mistaken for
+        // stale P1 memory and "repaired" back to K on the next launch.
+        if(choices[owner][id]!=choice&&choices[1u-owner][id]==choice)
+            owner=1u-owner;
+        const bool changed=stored!=choice||owner!=oldOwner;
         stored=choice;
-        return true;
+        return changed;
     }
     void Save()const {
         if(choicePath.empty())return;

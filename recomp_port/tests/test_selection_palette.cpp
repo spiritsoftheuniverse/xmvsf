@@ -45,9 +45,11 @@ int main(int argc,char** argv){
     restored.ReadChoices(stale);
     assert(restored.GridSelected(18)==1);
     assert(restored.RememberGridPreview(18,0));
+    assert(restored.gridOwner[9]==1);
     const auto visible=restored.DisplayChoice(18,18,2,true,true,0xffff,0xffff,true,true);
     assert(visible==1&&restored.RememberGridPreview(18,visible));
     assert(!restored.RememberGridPreview(18,visible));
+    assert(restored.gridOwner[9]==0);
     assert(restored.DisplayChoice(18,2,4,true,true,0xffff,0xffff,true,true)==1);
     assert(restored.Selected(0,18)==1&&restored.Selected(1,18)==0);
     static_assert(Catalog::NativeRyuK(18,1));
