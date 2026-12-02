@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Tommy McLeroy. Part of cps2recomp.
 
 #include "video.h"
+#include "../port/xmvsf_character_select_rewrite.h"
 #include "xmvsf_stun_depth.h"
 #include "dummy_selector_sources.h" // 87.495 source-exact Training P2 selectors
 #include "../port/xmvsf_source_identity.h" // 87.490 native OAM wall exemption
@@ -340,6 +341,46 @@ void Video::PaintRecoverySparkles(uint32_t *dst, const int (&centers)[2][2][2]) 
                     const unsigned pen=pixels[flipX?15-col:col];
                     if(dx>=0&&dx<kWidth&&pen!=15u)
                         dst[size_t(dy)*kWidth+unsigned(dx)]=0xff000000u|m_palette[(attr&31u)*16u+pen];
+                }
+            }
+        }
+    }
+}
+
+// Reuse the actual latched object list and palette. No color keying,
+// reconstructed portraits, screenshot crops, or extra guest rendering.
+void Video::PaintSelectionFighters(uint32_t *dst) const {
+    if(!dst||!m_src.graphics||!m_src.objectRegs||hudShockGameStep!=4u)return;
+    const int xo=64-m_src.objectRegs[kObjXOffset],yo=16-m_src.objectRegs[kObjYOffset];
+    // Native order: later OAM entries cover earlier ones.
+    for(int i=0;i<=m_lastObject;i+=4){
+        const unsigned xw=m_objects[i],yw=m_objects[i+1],attr=m_objects[i+3];
+        const unsigned pal=attr&31u;
+        if(!port::xmvsf_select::SelectionFighterObject(xw>>13,pal))continue;
+        const unsigned code=m_objects[i+2]+((yw&0x6000u)<<3);
+        const int x=int(xw)+xo+((attr&0x80u)?m_src.objectRegs[kObjXOffset]:0);
+        const int y=int(yw)+yo+((attr&0x80u)?m_src.objectRegs[kObjYOffset]:0);
+        const int across=int((attr>>8)&15u)+1,down=int((attr>>12)&15u)+1;
+        const bool fx=(attr&0x20u)!=0,fy=(attr&0x40u)!=0;
+        const bool extra=m_extraGraphics&&m_objectsFromExtra[i/4];
+        const auto* gfx=extra?m_extraGraphics:m_src.graphics;
+        const size_t size=extra?m_extraGraphicsSize:m_src.graphicsSize;
+        for(int ty=0;ty<down;++ty)for(int tx=0;tx<across;++tx){
+            const int cx=fx?across-1-tx:tx,cy=fy?down-1-ty:ty;
+            const unsigned tile=(!fx&&!fy)?(code&~15u)+((code+unsigned(cx))&15u)+16u*unsigned(cy):
+                                  code+unsigned(cx)+16u*unsigned(cy);
+            const int left=((x+tx*16)&1023)-kFirstColumn;
+            const int top=((y+ty*16)&1023)-kFirstLine;
+            if(left<=-16||left>=kWidth||top<=-16||top>=kHeight)continue;
+            for(int row=0;row<16;++row){
+                const int dy=top+row;if(dy<0||dy>=kHeight)continue;
+                const size_t at=size_t(tile)*128u+unsigned(fy?15-row:row)*8u;
+                if(at+8u>size)continue;
+                uint8_t pens[16];Unpack(gfx+at,pens);Unpack(gfx+at+4,pens+8);
+                for(int col=0;col<16;++col){
+                    const int dx=left+col;const unsigned pen=pens[fx?15-col:col];
+                    if(dx>=0&&dx<kWidth&&pen!=15u)
+                        dst[size_t(dy)*kWidth+unsigned(dx)]=0xff000000u|m_palette[pal*16u+pen];
                 }
             }
         }
