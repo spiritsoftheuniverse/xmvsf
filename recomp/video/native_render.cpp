@@ -370,7 +370,7 @@ void Raster::DrawObjects(int rasterLine, const Layers &layers, const PictureOpti
             const uint8_t pen = pixels[t.flipX ? 15 - k : k];
             if (pen != 15) {
                 const bool shown = !((mask >> (priority[px] & 0x1F)) & 1);
-                if (shown && liveHp)
+                if (shown && liveHp && !options.customCombatHud)
                     xmvsf_vs::NoteCombatHudInk(static_cast<unsigned>(nativeHudPhase), options.hudShockFrame);
                 if (options.customCombatHud && hudSource) continue; // preserve underlying stage/OBJ priority
                 if (shown && shockTile &&
