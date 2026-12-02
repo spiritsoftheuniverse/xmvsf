@@ -41,9 +41,9 @@ def main():
             "Options compatibility")
     require(source, "iiPainter_.release()", "SDL renderer shutdown")
     require_matching_versions(input_menu, source, minimum=(87, 454))
-    require(mixer, 'music_.LoadOgg("music/guilestage.ogg")', "Guile stage main-menu track")
+    require(mixer, 'music_.LoadOgg("music/mainmenu.ogg")', "Main-menu soundtrack")
     require(mixer, 'OpenDecoder(path)', "existing native Ogg decoder")
-    assert (ROOT / "audio/music/guilestage.ogg").is_file()
+    assert (ROOT / "audio/music/mainmenu.ogg").is_file(), "missing main-menu soundtrack"
     require(mixer, 'crash_.Load("crash.wav")', "crash cue")
     require(mixer, 'welcome_.Load("xmvsf_welcome.wav")', "announcer cue")
     require(mixer, "XM87235Intro::MenuStart", "delayed menu music")
