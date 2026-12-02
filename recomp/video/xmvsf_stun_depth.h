@@ -8,7 +8,7 @@ namespace cps2recomp::stun_depth {
 inline constexpr unsigned Width=384, First=43, Last=50, Threshold=5;
 inline constexpr unsigned Size=Width*(Last-First+1);
 // Full authored HUD depth capture. Keep the standalone meter's strip API.
-inline constexpr unsigned CaptureFirst=0, CaptureTopLast=59, CaptureBottomFirst=180, CaptureLast=223;
+inline constexpr unsigned CaptureFirst=0, CaptureLast=59;
 inline constexpr unsigned CaptureSize=Width*(CaptureLast-CaptureFirst+1);
 // Original stage ownership: recomp/games/xmvsf/src/xmvsf.h documents
 // sets 0C..17 as fighter palettes and 1A..1E as stage-owned palettes.
