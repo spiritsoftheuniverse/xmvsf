@@ -514,7 +514,10 @@ public:
         if(active_&&frame<frame_)Reset();
         if(active_&&frame==frame_)return;
         const unsigned phase=r[0x5000];
-        if(phase<6){Reset();return;}
+        // A new Arcade match enters step 08 two frames before its stale
+        // result state 12h clears. Never paint either HUD band over the
+        // fully closed X-Men transition wall in those frames.
+        if(!cps2recomp::xmvsf_vs::AuthoredHudPhase(phase)){Reset();return;}
         const uint64_t elapsed=active_?std::min<uint64_t>(frame-frame_,120u):1u;
         if(!active_)std::fprintf(stderr,"XMVSF COMBAT_HUD AUTHORED_ACTIVE frame=%llu phase=%u\n",
             static_cast<unsigned long long>(frame),phase);
