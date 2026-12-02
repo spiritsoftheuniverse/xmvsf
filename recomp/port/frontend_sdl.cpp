@@ -20,6 +20,7 @@
 #include "xmvsf_menu_textures.h" // XMVSF_RECOMP_MENU_TEXTURES_87_441
 #include "xmvsf_stage_picker.h" // XMVSF_RECOMP_STAGES_87_455
 #include "xmvsf_custom_stages.h"
+#include "xmvsf_stage_audio.h"
 #include "xmvsf_select_reveal.h" // XMVSF_RECOMP_SELECT_REVEAL_87_468
 #include "xmvsf_native_capture.h" // XMVSF_NATIVE_CAPTURE_87_458
 #include "xmvsf_m68k_capture.h" // XMVSF_NATIVE_M68K_F10_87_472
@@ -519,6 +520,7 @@ int RunWindowed(Port &port) {
     xmvsf_home::TexturedMenu homeTextures(home);
     xmvsf_home::StagePicker stagePicker; // XMVSF_RECOMP_STAGES_87_455
     xmvsf_home::CustomStage customStage;
+    xmvsf_home::StageAudio stageAudio;
     bool selectTailPending=false;
     uint64_t selectTailStart=~uint64_t(0);
     xmvsf_home::SelectReveal selectReveal;
@@ -1158,7 +1160,7 @@ int RunWindowed(Port &port) {
                     EndSessionFeatures();
                     if(stageBeforeTraining>=0){SetFeatureForNow(session::kStageFeature,stageBeforeTraining);stageBeforeTraining=-1;}
                     if(trainingSelectSongOverride){SetFeatureForNow("custom_soundtrack",0);port.opt.soundtrack.clear();trainingSelectSongOverride=false;}
-                    customStage.Clear();selectTailPending=false;selectTailStart=~uint64_t(0);
+                    customStage.Clear();stageAudio.Clear();selectTailPending=false;selectTailStart=~uint64_t(0);
                     versusAudio.Stop();port.machine->Reset();home.Open();
                 }
                 latchMenuInput();
@@ -1184,6 +1186,7 @@ int RunWindowed(Port &port) {
                             }
                             SetFeatureForNow(session::kStageFeature,6); // native stage 05, original collision/camera
                         }
+                        stageAudio.Configure(customStage.Id());
                         selectTailPending=true;selectTailStart=~uint64_t(0);
                         if(audio)SDL_ClearAudioStream(audio);
                         // Capture this exact last visible stage-picker frame
@@ -1221,7 +1224,7 @@ int RunWindowed(Port &port) {
                 if (choice != xmvsf_home::Action::None) homeAudio.Select();
                 switch (choice) {
                 case xmvsf_home::Action::Arcade:
-                    customStage.Clear();selectTailPending=false;selectTailStart=~uint64_t(0);
+                    customStage.Clear();stageAudio.Clear();selectTailPending=false;selectTailStart=~uint64_t(0);
                     combatHud.SetMode(xmvsf_combat::Mode::Arcade);
                     CancelLocalVersusBoot();
                     localVersus=false;
@@ -1243,7 +1246,7 @@ int RunWindowed(Port &port) {
                     stagePicker.Open(); // select before training resets the machine
                     break;
                 case xmvsf_home::Action::Versus:
-                    customStage.Clear();selectTailPending=true;selectTailStart=~uint64_t(0);
+                    customStage.Clear();stageAudio.Clear();selectTailPending=true;selectTailStart=~uint64_t(0);
                     if(audio)SDL_ClearAudioStream(audio);
                     combatHud.SetMode(xmvsf_combat::Mode::Versus);
                     if (stageBeforeTraining >= 0) {
@@ -1519,7 +1522,8 @@ int RunWindowed(Port &port) {
         }
 
         homeAudio.Step(home.Visible() || options.Active()); // XMVSF_RECOMP_OPTIONS_87_442
-        if (home.Visible()) { versusAudio.Stop(); stunBar.Reset(); combatHud.Reset(); CancelLocalVersusBoot(); }
+        if (home.Visible()) { versusAudio.Stop(); stageAudio.Clear(); stunBar.Reset(); combatHud.Reset(); CancelLocalVersusBoot(); }
+        if(options.Active()||port.menu.IsOpen())stageAudio.Hold();
         if (options.Active()) { // XMVSF_RECOMP_OPTIONS_87_442: three native tabs
             if (presenter.Renderer()) {
                 presenter.UseClassicMenuCanvas(true);
@@ -1618,6 +1622,7 @@ int RunWindowed(Port &port) {
             port.machine->video.customCombatHud= combatHud.Ready();
             port.machine->captureStunDepth=stunVisible || combatHud.Ready();
             customStage.Prepare(port.machine->ram.data(),port.machine->ram.size(),uint64_t(port.machine->frame));
+            port.machine->soundtrack.customXmvsfStageMusic=stageAudio.Ready();
             port.machine->video.customStageUser=customStage.Id()?&customStage:nullptr;
             port.machine->video.customStageLine=customStage.Id()?&xmvsf_home::CustomStage::Scanline:nullptr;
         }
@@ -1759,6 +1764,9 @@ int RunWindowed(Port &port) {
             }
         }
 
+        const unsigned stageStatus=port.machine->ram[0x5000];
+        const bool stageScene=customStage.Id()&&port.machine->ram[0x5113]==5u&&step>=5u&&step<=8u&&stageStatus>=2u&&stageStatus<=12u;
+        stageAudio.Step(stageStatus==8u,stageScene,ran&&!port.paused&&!FastForward()&&!port.hurry,port.menu.muted||audioLog);
         if (audio && silent != (port.menu.muted || audioLog)) {
             silent = port.menu.muted || audioLog;
             SDL_SetAudioStreamGain(audio, silent ? 0.0f : 1.0f);
@@ -1991,6 +1999,7 @@ int RunWindowed(Port &port) {
     for (SDL_Gamepad *gp : gamepads) {
         SDL_CloseGamepad(gp);
     }
+    stageAudio.Clear();
     versusAudio.Stop();
     if (audio) {
         SDL_DestroyAudioStream(audio);
