@@ -139,12 +139,18 @@ inline bool HyperHudSource(int phase,unsigned priority,unsigned palette,
     if(scenery||phase!=8||priority!=7u||tall!=1u)return false;
     if(wide==1u&&y==200&&x>=24&&x<=344&&(x-24)%16==0){
         if(palette==3u)return tile>=0x15a49u&&tile<=0x15a4eu;
-        if(palette==2u)return (tile>=0x15800u&&tile<=0x15960u)||
+        if(palette==2u)return tile==0x15420u||
+                              (tile>=0x15800u&&tile<=0x15960u)||
                               (tile>=0x15a04u&&tile<=0x15a48u);
     }
     // Level glyph and shadow: two 16x16 tiles at the two outside edges.
-    return palette==2u&&wide==2u&&tile>=0x15b00u&&tile<=0x15b4bu&&
-        ((y==192&&(x==8||x==344))||(y==200&&(x==12||x==348)));
+    // Replay 3176..3858 confirms palette 1 for level zero, including
+    // 15B20 at y192 and 15B22 at y200, independently of palette 2.
+    if(wide!=2u)return false;
+    const bool upper=y==192&&(x==8||x==344);
+    const bool lower=y==200&&(x==12||x==348);
+    if(palette==1u)return (upper&&tile==0x15b20u)||(lower&&tile==0x15b22u);
+    return palette==2u&&tile>=0x15b00u&&tile<=0x15b4bu&&(upper||lower);
 }
 inline unsigned HudStep(unsigned phase, unsigned frame) {
     return CombatHud().Step(phase, frame);
