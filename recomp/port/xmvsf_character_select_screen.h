@@ -300,7 +300,8 @@ public:
                        bool controlsP1 = true, bool controlsP2 = true,
                        bool trainingRoster = false,
                        bool announcement = false, bool cpuOpponent = false,
-                       const uint32_t* nativeFighters = nullptr) {
+                       const uint32_t* nativeFighters = nullptr,
+                       unsigned gridCoverage = 64u) {
         if (!renderer || !LoadArt() || !background_.Open(renderer) ||
             !portraitVideo_.Open(renderer)) return nullptr;
         const Image *base = background_.Frame(nativeFrames);
@@ -328,9 +329,24 @@ public:
         // but below every authored grid pixel and its frame.
         if(announcement&&nativeFighters)
             for(size_t i=0;i<canvas_.pixels.size();++i)Blend(canvas_.pixels[i],nativeFighters[i]);
-        DrawGridColors(p1,p2,showP1,showP2,cursorP1,cursorP2,firstP1,firstP2,trainingRoster);
-        // This overlay is intentionally ABOVE the character sprites.
-        Blit(canvas_.pixels, 384, 224, grid_, {0,0,384,224}, {0,0,384,224});
+        // Dissolve only the authored grid artwork, in native pixel space.
+        // Later matchups have coverage zero from their first frame.
+        if(gridCoverage){
+            std::vector<uint32_t> underneath;
+            if(gridCoverage<64u)underneath=canvas_.pixels;
+            DrawGridColors(p1,p2,showP1,showP2,cursorP1,cursorP2,firstP1,firstP2,trainingRoster);
+            Blit(canvas_.pixels, 384, 224, grid_, {0,0,384,224}, {0,0,384,224});
+            if(gridCoverage<64u){
+                static constexpr unsigned bayer[64]={
+                    0,32,8,40,2,34,10,42,48,16,56,24,50,18,58,26,
+                    12,44,4,36,14,46,6,38,60,28,52,20,62,30,54,22,
+                    3,35,11,43,1,33,9,41,51,19,59,27,49,17,57,25,
+                    15,47,7,39,13,45,5,37,63,31,55,23,61,29,53,21};
+                for(int y=0;y<224;++y)for(int x=0;x<384;++x)
+                    if(bayer[(y&7)*8+(x&7)]>=gridCoverage)
+                        canvas_.pixels[size_t(y)*384+x]=underneath[size_t(y)*384+x];
+            }
+        }
         const bool ink = (nativeFrames / 4u) % 2u == 0u;
         // Once pick 1 is confirmed it remains visibly outlined while
         // the movable selector blinks for pick 2. The second confirmed
