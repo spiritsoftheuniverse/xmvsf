@@ -1727,12 +1727,8 @@ int RunWindowed(Port &port) {
             }
         }
         if(characterSelectWasActive&&!customChoosing){
-            // Real raster publication, not the stale fight=08 byte
-            // carried throughout a two-player challenger selection.
-            if(step==4u&&!picksPending&&xmvsf_select::VersusRasterPublished(
-                chooseRam[0x5140],chooseRam[0x5149],port.machine->cpsA[9],port.machine->cpsA[10],
-                word(0x53c6),word(0x53c8)))
-                xmvsf_vs::Current().PublishedVersus(static_cast<unsigned>(port.machine->frame));
+            // Raster handoff changes only presentation. The original
+            // native game-step edge owns the VS song and shock clock.
             if(xmvsf_replay::Current().Active())replayKeyEvidence("CUSTOM SELECT EXIT");
             const auto& ram=port.machine->ram;
             std::fprintf(stderr,"XMVSF SELECT NATIVE_PRESENTATION_HANDOFF frame=%llu step=%02X joined=%02X phase=%02X/%02X count=%u/%u\n",
@@ -1782,6 +1778,13 @@ int RunWindowed(Port &port) {
             // The exact original native FIGHT status ends VS playback.
             // Keep source Ogg one-shot; no restart on repeated frames.
             if(step==8u&&chooseRam[0x5000]!=8u)versusAwaitFreshCombat=false;
+            // The custom HUD is a presentation overlay. Native HP tiles
+            // may exist during the wall/intro long before that overlay is
+            // drawable. Anchor first ink to authored readiness instead.
+            // Latest(3): no authored HUD through 821; first ready at 822.
+            if(combatHud.Active()&&port.machine->video.customCombatHud&&
+               step==8u&&!versusAwaitFreshCombat)
+                xmvsf_vs::NoteCombatHudInk(8u,static_cast<unsigned>(port.machine->frame));
             const bool combat = step==8u&&chooseRam[0x5000u]==0x08u&&!versusAwaitFreshCombat;
             if (combat) {
                 versusAudio.Stop();
