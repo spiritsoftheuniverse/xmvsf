@@ -95,6 +95,14 @@ def extract_editable_scenes(p,g,out,stage_ids=None):
             totals["detached_actors"]+=sum(not a.get("contains_background",False) for a in isolated)
             totals["scroll_frames"]+=sum(a["frame_count"] for a in isolated)
             totals["scroll_clips"]+=sum(len(a["clips"]) for a in isolated)
+        if sid==5:
+            from chun_stage import export_chun
+            regions=export_chun(p,g,folder,maps,entries,original,actors)
+            scene_actors.extend(regions)
+            elephant_ids.update(a["actor"] for a in regions)
+            totals["scroll_frames"]+=sum(a["frame_count"] for a in regions if a.get("contains_background"))
+            totals["scroll_clips"]+=sum(len(a["clips"]) for a in regions if a.get("contains_background"))
+            totals["independent_obj_records"]=sum(a["frame_count"] for a in regions if not a.get("contains_background"))
         if sid==4:
             from ken_stage import export_ken
             regions=export_ken(p,g,folder,maps,entries,original,actors)
@@ -196,7 +204,7 @@ def extract_editable_scenes(p,g,out,stage_ids=None):
                     totals["scroll_frames"]+=1
                 manifest["rendering"]="raw tile patches; may include static scenery"
                 write_json(dest/f"raw_{state}.json",manifest)
-        unresolved=[a["actor"] for a in scene_actors if a.get("status") not in ("full pose isolated by pixel ownership","native mixed background region","native independent OBJ and scroll motion") and a.get("classification")!="controller"]
+        unresolved=[a["actor"] for a in scene_actors if a.get("status") not in ("full pose isolated by pixel ownership","native mixed background region","native independent OBJ and scroll motion","native randomized OBJ") and a.get("classification")!="controller"]
         totals["unresolved_actors"]+=len(unresolved)
         totals["per_stage"].append(dict(stage_id=sid,name=stage["name"],actor_records=len(actors),
             static_verified=len(static),detached=sum(a.get("status")=="full pose isolated by pixel ownership" for a in scene_actors),
