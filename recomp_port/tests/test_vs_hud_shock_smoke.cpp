@@ -149,12 +149,31 @@ int main() {
     state.Observe(8,7,7,8,16000,true);
     state.Observe(4,0,1,8,16100,true);
     state.Observe(4,0,7,8,16423,true);
-    state.PublishedVersus(16423);
-    assert(state.sequence==4&&clock.primed&&!clock.armed);
+    assert(state.sequence==3); // no song on the presentation-only wipe
     state.Observe(8,0,7,8,16471,true);
-    assert(state.sequence==4); // no duplicate at match setup
+    assert(state.sequence==4&&clock.primed&&!clock.armed);
     state.Observe(8,0,7,0,16473,true);
-    assert(state.sequence==4);
+    assert(state.sequence==4); // stale 08 does not reject or repeat the cue
+    // latest(3).xmr: ordinary Arcade. The visual wipe publishes at
+    // 570, step 08 at 639, first drawable authored HUD at 822.
+    clock.reset();
+    State ordinary;
+    ordinary.Observe(4,7,0,0,568,true);
+    ordinary.Observe(4,7,0,0,570,true);
+    assert(ordinary.sequence==0);
+    ordinary.Observe(4,7,0,0,638,true);
+    ordinary.Observe(8,7,0,0,639,true);
+    assert(ordinary.sequence==1&&clock.primed);
+    clock.startWithSong(1,639);
+    ordinary.Observe(8,7,0,4,719,true);
+    assert(!CombatHud().firstInkSeen&&HudStep(8,819)==0);
+    assert(HudStep(8,821)==0);
+    ordinary.Observe(8,7,0,6,822,true);
+    NoteCombatHudInk(8,822);
+    assert(HudStep(8,822)==0);
+    assert(HudStep(8,823)==1);
+    assert(HudStep(8,837)==15);
+    assert(HudStep(8,852)==30);
     assert(!XM87392::visible(0, 0, 0));
     assert(XM87392::visible(0, 0, 30));
     return 0;
