@@ -65,8 +65,8 @@ def main():
     assert 'Cursor(p2Cursor_, 8, b)' in screen
     # 87.511: after native acceptance, the selector stays outlined
     # steadily rather than disappearing; before acceptance it blinks.
-    assert "if (showP1 && a >= 0 && (!cursorP1 || ink))" in screen
-    assert "if (showP2 && b >= 0 && (!cursorP2 || ink))" in screen
+    assert "if (!announcement && showP1 && a >= 0 && (!cursorP1 || ink))" in screen
+    assert "if (!announcement && showP2 && b >= 0 && (!cursorP2 || ink))" in screen
     assert "if (ink && showP1 && cursorP1" not in screen
     assert "if (ink && showP2 && cursorP2" not in screen
     frontend = (SRC / "frontend_sdl.cpp").read_text()
@@ -194,6 +194,11 @@ def main():
     assert "g_confirmQueued[n] = false;" in chooser
     assert "if (bEdge && !session::InSession() && g_cancelGridOpen)" in chooser
     assert "port::xmvsf_select::SelectionAnnouncement(" in chooser
+    assert "const unsigned portraitP1=announcement?firstP1:p1;" in screen
+    assert "const unsigned portraitP2=announcement?firstP2:p2;" in screen
+    assert "cpuOpponent?nativePick(1u,0u)" in frontend
+    assert "port.machine->video.PaintSelectionFighters(selectFighters.data());" in frontend
+    assert screen.index("if(announcement&&nativeFighters)") < screen.index("DrawGridColors(p1,p2,showP1,showP2,")
     assert "TrainingCancelSide(p1,p2)" in chooser
     assert "session::RewindTrainingSelection();" in chooser
     assert game.index("ChoosingCancelBeforeRouting(machine);") < game.index("session::BeforeFrame(machine);")
@@ -295,13 +300,13 @@ def main():
     assert "if (count == 2u) g_commitPending = true;" in chooser
     assert "const bool wroteCounter" in chooser
     assert "const bool selecting = Ram8(record) <= 3u && Ram8(record + 3u) < 2u;" in chooser
-    assert "const bool p1CursorActive = ram[0x5183u] < 2u;" in frontend
+    assert "const bool p1CursorActive = !announcement && ram[0x5183u] < 2u;" in frontend
     # Selection stops flickering but its outlined cell remains visible.
     assert "(!cursorP1 || ink)" in screen
     assert "(!cursorP2 || ink)" in screen
     assert "if (ink && showP1 && cursorP1" not in screen
     assert "if (ink && showP2 && cursorP2" not in screen
-    assert "const bool p2CursorActive = ram[0x51A3u] < 2u;" in frontend
+    assert "const bool p2CursorActive = !announcement && ram[0x51A3u] < 2u;" in frontend
     assert "p1CursorActive, p2CursorActive," in frontend
     assert "cps2recomp::ChoosingVisualCommittedId(1u, 0u)," in frontend
     assert "(ram[0x5101u]&1u)!=0u&&ram[0x5180u]>=1u" in frontend
