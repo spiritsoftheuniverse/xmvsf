@@ -343,9 +343,9 @@ void ChoosingCancelBeforeRouting(Machine& machine){
     const unsigned joined=Ram8(kPlayersIn);
     const unsigned p1=Ram8(kChoosing+3u),p2=Ram8(kChoosing+kChoosingSize+3u);
     const bool pending=((joined&1u)&&p1<2u)||((joined&2u)&&p2<2u);
-    if(!pending&&port::xmvsf_select::VersusRasterPublished(
-        Ram8(0xFF5140u),Ram8(0xFF5149u),machine.cpsA[9],machine.cpsA[10],
-        Ram16(0xFF53C6u),Ram16(0xFF53C8u)))g_cancelHandoff=true;
+    // The opponent/stage announcement starts before the actual VS wipe.
+    if(port::xmvsf_select::SelectionAnnouncement(pending,Ram8(0xFF5140u)))
+        g_cancelHandoff=true;
     g_cancelGridOpen=!g_cancelHandoff;
     const bool held=(machine.players[0]&kKick2)!=0u;
     const bool edge=held&&!g_trainingCancelHeld;
@@ -548,7 +548,7 @@ void ChoosingLayoutBeforeCpu(Machine &machine) {
         // The custom grid is the sole character-navigation owner. The
         // native grid must NOT also process direction against remapped IDs.
         // Actual grid moves still queue the original 84/85 sound below.
-        if (count < 2u || (b && g_cancelGridOpen)) {
+        if (count < 2u || b) {
             machine.players[n] &= static_cast<uint16_t>(
                 ~(kPunch1 | kPunch2 | kPunch3 |
                   kKick1 | kKick2 | kKick3));
