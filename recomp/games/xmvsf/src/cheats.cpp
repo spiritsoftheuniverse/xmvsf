@@ -19,6 +19,42 @@ namespace {
     constexpr unsigned kNormalClockTicks=110;
     unsigned visualSeconds=99,visualTicks=0,trainingPoints=0;
     bool visualClockActive=false;
+
+    // Version 4 earns gauge on actual contact, not on move initiation.
+    // A team's two character records contain a mirrored native gauge.
+    // Capture the native values before the CPU, keep real hit/block
+    // awards, and reject only a net increase with no contact evidence.
+    // Never reconstruct gauge spending, level rollover, or training refill.
+    struct Gauge {unsigned level=0,bar=0;};
+    struct ContactSample {
+        unsigned hp=0,stop=0,action=0,combo=0,control=0;
+        uint32_t source=0;
+    };
+    struct WhiffMeterFrame {
+        bool active=false,damage=false;
+        Gauge gauge[2]{};
+        ContactSample fighters[4]{};
+    };
+    WhiffMeterFrame whiffMeter;
+    Gauge ReadGauge(uint32_t p){return {Ram8(p+kGaugeLevel),Ram16(p+kGaugeBar)};}
+    bool ValidGauge(Gauge g){return g.level<=kGaugeFull&&g.bar<=kGaugeBarFull;}
+    bool Increased(Gauge before,Gauge after){
+        return after.level>before.level||(after.level==before.level&&after.bar>before.bar);
+    }
+    ContactSample SampleContact(uint32_t p){
+        return {Ram16(p+kHealth),Ram8(p+kHitStop),Ram8(p+kAction),
+                Ram8(p+0x110),Ram16(p+kControl),Ram32(p+0x88)};
+    }
+    bool ContactOccurred(ContactSample before,ContactSample after){
+        if(after.hp<before.hp||after.combo>before.combo)return true;
+        const bool reloaded=after.stop>before.stop&&after.stop>=2u;
+        const bool reaction=after.action==kActionGuard||after.action==kActionCrouchGuard||
+                            after.action==kActionHit||after.control!=0u;
+        // Guard without chip damage still reloads the defender's
+        // hitstop. The source pointer may remain unchanged on multi-hit
+        // projectiles; a reaction plus reload is sufficient.
+        return reaction&&(reloaded||(after.source!=0u&&after.source!=before.source));
+    }
     unsigned DecodeClock(unsigned bcd){
         return (bcd>>4)<=9&&(bcd&15)<=9?(bcd>>4)*10+(bcd&15):99u;
     }
@@ -36,6 +72,7 @@ namespace {
         // Native D5 is the hypothetical damage before the no-KO, health,
         // or other cheat clamps. Keep scoring even at the dummy's HP floor.
         const int potentialDamage=static_cast<int16_t>(c.d[5]&0xffffu);
+        if(whiffMeter.active&&potentialDamage>0)whiffMeter.damage=true;
         if(!RunningAhead()&&session::InSession()&&Ram8(kFight)==kFighting&&potentialDamage>0)
             xmvsf_frames::data.damageTick(1-side,unsigned(potentialDamage));
         if(side==1 && session::InSession() && !RunningAhead() &&
@@ -58,6 +95,34 @@ namespace {
         return false;
     }
 } // namespace
+
+void XmvsfWhiffMeterBefore(bool enabled){
+    whiffMeter={};
+    if(!enabled)return;
+    whiffMeter.active=true;
+    for(unsigned side=0;side<2;++side)whiffMeter.gauge[side]=ReadGauge(xmvsf::Player(side));
+    for(unsigned i=0;i<4;++i)whiffMeter.fighters[i]=SampleContact(xmvsf::Player(i));
+}
+void XmvsfWhiffMeterAfter(){
+    if(!whiffMeter.active)return;
+    whiffMeter.active=false;
+    if(!Ram8(xmvsf::kPlaying)||Ram16(xmvsf::kGameStep)!=xmvsf::kGameMatch)return;
+    bool contact=whiffMeter.damage;
+    for(unsigned i=0;i<4;++i)
+        contact=contact||ContactOccurred(whiffMeter.fighters[i],SampleContact(xmvsf::Player(i)));
+    if(contact)return;
+    // This is before training refill, replay capture and presentation.
+    // Native meter costs remain untouched, including spent full levels.
+    for(unsigned side=0;side<2;++side){
+        const auto before=whiffMeter.gauge[side],after=ReadGauge(xmvsf::Player(side));
+        if(!ValidGauge(before)||!ValidGauge(after)||!Increased(before,after))continue;
+        for(unsigned partner=0;partner<2;++partner){
+            const uint32_t p=xmvsf::Player(side)+partner*xmvsf::kPartners;
+            SetRam8(p+xmvsf::kGaugeLevel,static_cast<uint8_t>(before.level));
+            SetRam16(p+xmvsf::kGaugeBar,static_cast<uint16_t>(before.bar));
+        }
+    }
+}
 
 void XmvsfHudCountersBefore(Machine& machine){
     if(RunningAhead())return;
