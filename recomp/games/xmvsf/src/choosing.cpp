@@ -28,6 +28,8 @@ namespace {
     bool g_start[2] = {false, false};  // each player's Start held this frame
     port::xmvsf_select::Navigation g_layout;
     bool g_layoutRunning = false;
+    bool g_cancelGridOpen = false, g_cancelHandoff = false;
+    bool g_trainingCancelHeld = false;
     uint8_t g_accepted[2] = {0, 0}; // real FF5183 / FF51A3 native accepted counts
     uint16_t g_committed[2][2] = {{0xFFFFu, 0xFFFFu}, {0xFFFFu, 0xFFFFu}};
     bool g_commitPending = false; // one native match handoff, not every arcade round
@@ -83,20 +85,8 @@ namespace {
         const uint32_t record = kChoosing + static_cast<uint32_t>(n) * kChoosingSize;
         const unsigned count = Ram8(record + 3u);
         const unsigned phase = Ram8(record);
-        // Local two-player selection remains editable while the opposing
-        // team is incomplete, even if this side has finished the hidden
-        // native mode/speed tail (phase 05..07). Never reopen a match
-        // handoff after both sides are committed, or Training's P1 owner.
-        const uint32_t other = kChoosing + (1u - n) * kChoosingSize;
-        const bool waitingForOpponent = !session::InSession() &&
-            (Ram8(kPlayersIn) & 3u) == 3u && count == 2u &&
-            phase >= 5u && phase <= kChoosingDone &&
-            Ram8(other + 3u) < 2u;
-        if (count > 2u || (phase > 4u && !waitingForOpponent)) return;
-        // B must cancel a pending A even if the ROM hasn't yet committed
-        // the first pick. Otherwise the old permission can remain latched.
-        if (count == 0u) {
-            g_confirmQueued[n] = false;
+        if (!port::xmvsf_select::CancelPickAllowed(g_cancelGridOpen,phase,count)) {
+            if(count==0u)g_confirmQueued[n]=false;
             return;
         }
         const unsigned undone = count - 1u;
@@ -110,7 +100,15 @@ namespace {
         g_accepted[n] = static_cast<uint8_t>(undone);
         g_soundAccepted[n] = static_cast<uint8_t>(undone);
         g_confirmQueued[n] = false;
+        // A cancelled team can no longer be committed at match setup.
         g_commitPending = false;
+        g_paletteTeam[n][undone]=0xffffu;
+        g_palettePick[n][undone]=0;
+        // Before the VS raster publishes, the native transition can
+        // already be armed. Return its known selection control bytes to
+        // the chooser state; never rewind a published VS or combat.
+        SetRam8(0xFF5140u,0u);
+        SetRam8(0xFF5149u,0u);
         // F10 native trace: phase 01 uses progress 00; phase 03 uses
         // progress 04. Reset ALL THREE fields when undoing a pick:
         // changing phase/count alone left the native animation stuck at
@@ -331,6 +329,54 @@ namespace {
     }
 } // namespace
 
+// Run BEFORE Training input ownership routing. A single physical B
+// edge remains a single cancellation even when it changes owner.
+void ChoosingCancelBeforeRouting(Machine& machine){
+    const bool choosing=machine.video.hudShock&&Ram8(kPlaying)!=0u&&
+                        Ram16(kGameStep)==kGameChoosing;
+    if(!choosing||!g_layoutRunning){
+        g_cancelGridOpen=choosing;
+        g_cancelHandoff=false;
+        g_trainingCancelHeld=(machine.players[0]&kKick2)!=0u;
+        return;
+    }
+    const unsigned joined=Ram8(kPlayersIn);
+    const unsigned p1=Ram8(kChoosing+3u),p2=Ram8(kChoosing+kChoosingSize+3u);
+    const bool pending=((joined&1u)&&p1<2u)||((joined&2u)&&p2<2u);
+    if(!pending&&port::xmvsf_select::VersusRasterPublished(
+        Ram8(0xFF5140u),Ram8(0xFF5149u),machine.cpsA[9],machine.cpsA[10],
+        Ram16(0xFF53C6u),Ram16(0xFF53C8u)))g_cancelHandoff=true;
+    g_cancelGridOpen=!g_cancelHandoff;
+    const bool held=(machine.players[0]&kKick2)!=0u;
+    const bool edge=held&&!g_trainingCancelHeld;
+    g_trainingCancelHeld=held;
+    if(!session::InSession()||!g_cancelGridOpen||!held)return;
+    // Suppress physical A/X/Y and B while cancelling/holding B.
+    // Ownership is routed only after the chosen record is restored.
+    machine.players[0]&=static_cast<uint16_t>(
+        ~(kPunch1|kPunch2|kPunch3|kKick1|kKick2|kKick3));
+    if(!edge)return;
+    const int target=port::xmvsf_select::TrainingCancelSide(p1,p2);
+    if(target<0){
+        g_confirmQueued[0]=false;
+        g_earlySecond[0]=0xffffu;
+        return;
+    }
+    const uint32_t record=kChoosing+unsigned(target)*kChoosingSize;
+    if(!port::xmvsf_select::CancelPickAllowed(true,Ram8(record),Ram8(record+3u)))return;
+    machine.players[0]&=static_cast<uint16_t>(~(kRight|kLeft|kUp|kDown));
+    CancelTeamPick(unsigned(target));
+    if(target==0&&p1==2u){
+        // Dummy has no accepted picks. Reset any pending input/preview
+        // state and hand the controller back to the reopened P1 slot.
+        g_confirmQueued[1]=false;g_earlySecond[1]=0xffffu;
+        g_aHeld[1]=g_bHeld[1]=false;g_paletteHeld[1]=0;
+        g_layout.Advance(1,0u,false);
+        session::RewindTrainingSelection();
+        machine.video.hideP2Selector=true;
+    }
+}
+
 void ChoosingBeforeFrame(Machine &machine) {
     // 87.479: draw the ROM's original selector frames and flicker.
     // A palette-27 blanket OAM filter hid real P1/P2 cursor pixels.
@@ -374,6 +420,7 @@ void ChoosingLayoutBeforeCpu(Machine &machine) {
             g_earlySecond[n] = 0xFFFFu;
         }
         g_layoutRunning = false;
+        g_cancelGridOpen=false;g_cancelHandoff=false;
         g_accepted[0] = g_accepted[1] = 0;
         return;
     }
@@ -394,6 +441,7 @@ void ChoosingLayoutBeforeCpu(Machine &machine) {
             g_paletteTeam[n][0]=g_paletteTeam[n][1]=0xffffu;
         }
         g_layoutRunning = true;
+        g_cancelGridOpen=true;g_cancelHandoff=false;
     }
     g_soundTailFrames = 0u; // fresh selection owns its own audio
     // Keep this active for the ROM's actual writes during RunFrame.
@@ -500,26 +548,20 @@ void ChoosingLayoutBeforeCpu(Machine &machine) {
         // The custom grid is the sole character-navigation owner. The
         // native grid must NOT also process direction against remapped IDs.
         // Actual grid moves still queue the original 84/85 sound below.
-        if (count < 2u || (bEdge && phase <= 4u && count == 2u)) {
+        if (count < 2u || (b && g_cancelGridOpen)) {
             machine.players[n] &= static_cast<uint16_t>(
                 ~(kPunch1 | kPunch2 | kPunch3 |
                   kKick1 | kKick2 | kKick3));
         }
-        if (bEdge && phase <= 4u) {
+        if (bEdge && !session::InSession() && g_cancelGridOpen) {
+            // Arcade and Versus: each joined player can undo their own
+            // last pick until the VS raster is actually handed off.
             CancelTeamPick(static_cast<unsigned>(n));
-        } else if (bEdge && !session::InSession() && count == 2u &&
-                   phase >= 5u && phase <= kChoosingDone &&
-                   (Ram8(kPlayersIn) & 3u) == 3u &&
-                   Ram8(kChoosing + static_cast<uint32_t>(1 - n) * kChoosingSize + 3u) < 2u) {
-            // The early finisher's B is a selection action, not a
-            // native mode/speed or combat button. Undo pick two and
-            // restore the same native phase/progress pair as ordinary B.
             machine.players[n] &= static_cast<uint16_t>(
-                ~(kPunch1 | kPunch2 | kPunch3 | kKick1 | kKick2 | kKick3));
-            CancelTeamPick(static_cast<unsigned>(n));
+                ~(kRight|kLeft|kUp|kDown));
         }
         const bool selecting = Ram8(record) <= 3u && Ram8(record + 3u) < 2u;
-        const unsigned direction = physical & (kRight | kLeft | kDown | kUp);
+        const unsigned direction = b ? 0u : physical & (kRight | kLeft | kDown | kUp);
         const int before = g_layout.index[n];
         g_layout.Advance(n, direction, selecting);
         if (selecting && Ram8(record + 3u) == 1u) {
