@@ -529,6 +529,8 @@ int RunWindowed(Port &port) {
     uint64_t selectTailStart=~uint64_t(0);
     xmvsf_home::SelectReveal selectReveal;
     bool characterSelectWasActive = false;
+    bool selectionGridVisited=false;
+    uint64_t selectionAnnouncementFrame=~uint64_t(0);
     xmvsf_select::SelectionPresentation selectionPresentation;
     unsigned selectTraceState[7]={~0u,~0u,~0u,~0u,~0u,~0u,~0u};
     std::array<unsigned,10> nativeSelectState{};
@@ -1670,8 +1672,11 @@ int RunWindowed(Port &port) {
         const auto& chooseRam=port.machine->ram;
         const unsigned step=unsigned(chooseRam[0x5104])*256u+chooseRam[0x5105];
         const unsigned joined=chooseRam[0x5101];
-        const bool picksPending=((joined&1u)&&chooseRam[0x5183]<2u)||
-                                ((joined&2u)&&chooseRam[0x51a3]<2u);
+        const bool laterMatchup=xmvsf_select::MatchupWithoutChooser(
+            chooseRam[0x5180],chooseRam[0x51a0],chooseRam[0x5140],chooseRam[0x5000]);
+        const bool picksPending=xmvsf_select::SelectionPicksPending(joined,
+            chooseRam[0x5183],chooseRam[0x51a3],chooseRam[0x5180],chooseRam[0x51a0],
+            chooseRam[0x5140],chooseRam[0x5000]);
         const auto word=[&](unsigned at){return unsigned(chooseRam[at])*256u+chooseRam[at+1];};
         const bool customChoosing=homeEnabled&&selectionPresentation.ShowCharacterGrid(
             step,chooseRam[0x5100]!=0,picksPending,chooseRam[0x5140],chooseRam[0x5149],
@@ -1719,6 +1724,20 @@ int RunWindowed(Port &port) {
         if (customChoosing && !characterSelectWasActive)
             characterSelectEnteredFrame = static_cast<std::uint64_t>(port.machine->frame);
         characterSelectWasActive = customChoosing;
+        const bool matchupAnnouncement=customChoosing&&
+            (laterMatchup||xmvsf_select::SelectionAnnouncement(picksPending,chooseRam[0x5140]));
+        if(!customChoosing){
+            selectionGridVisited=false;
+            selectionAnnouncementFrame=~uint64_t(0);
+        }else if(!matchupAnnouncement){
+            selectionGridVisited=true;
+            selectionAnnouncementFrame=~uint64_t(0);
+        }else if(selectionAnnouncementFrame==~uint64_t(0)){
+            selectionAnnouncementFrame=port.machine->frame;
+        }
+        const unsigned gridCoverage=matchupAnnouncement?
+            xmvsf_select::GridDissolveCoverage(selectionGridVisited&&!laterMatchup,
+                unsigned(std::min<uint64_t>(24u,port.machine->frame-selectionAnnouncementFrame))):64u;
         if (homeEnabled) {
             const std::uint64_t sequence = xmvsf_vs::Current().sequence;
             if (sequence != versusSeen) {
@@ -1918,7 +1937,7 @@ int RunWindowed(Port &port) {
             // F10 87.504: the ROM sometimes leaves cursor FF518C/FF51AC
             // pointing at a different character than the accepted ID.
             // The custom grid remains the authoritative visual location.
-            const bool announcement=xmvsf_select::SelectionAnnouncement(picksPending,ram[0x5140u]);
+            const bool announcement=matchupAnnouncement;
             const bool cpuOpponent=announcement&&(ram[0x5101u]&2u)==0u;
             const bool p1Show = true;
             const bool p2Show = announcement||((ram[0x5101u] & 2u) != 0u &&
@@ -1942,16 +1961,16 @@ int RunWindowed(Port &port) {
                 characterSelectEnteredFrame;
             if (const auto *image = homeTextures.ComposeCharacterSelect(
                     presenter.Renderer(), elapsed,
-                    cps2recomp::ChoosingVisualCharacterId(0u),
-                    cpuOpponent?nativePick(1u,1u):cps2recomp::ChoosingVisualCharacterId(1u),
+                    announcement?nativePick(0u,1u):cps2recomp::ChoosingVisualCharacterId(0u),
+                    announcement?nativePick(1u,1u):cps2recomp::ChoosingVisualCharacterId(1u),
                     p1Show, p2Show,
                     p1CursorActive, p2CursorActive,
-                    cps2recomp::ChoosingVisualCommittedId(0u, 0u),
-                    cpuOpponent?nativePick(1u,0u):cps2recomp::ChoosingVisualCommittedId(1u, 0u),
+                    announcement?nativePick(0u,0u):cps2recomp::ChoosingVisualCommittedId(0u, 0u),
+                    announcement?nativePick(1u,0u):cps2recomp::ChoosingVisualCommittedId(1u, 0u),
                     (ram[0x5101u]&1u)!=0u&&ram[0x5180u]>=1u&&ram[0x5180u]<=3u,
                     (ram[0x5101u]&2u)!=0u&&ram[0x51A0u]>=1u&&ram[0x51A0u]<=3u,
                     session::InSession()&&!localVersus,announcement,cpuOpponent,
-                    announcement?selectFighters.data():nullptr)) {
+                    announcement?selectFighters.data():nullptr,gridCoverage)) {
                 presenter.UseClassicMenuCanvas(false);
                 if(xmvsf_replay::Current().Active()){
                     // Read the completed machine framebuffer directly. Windowed()
