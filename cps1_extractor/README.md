@@ -1,5 +1,10 @@
 # CPS-1 extractor — SF2 Hyper Fighting
 
+## Current target: Sagat (first pass)
+
+Run `OFFLINE.bat --stage Sagat` (also the default) against local SF2HF World 921209. Only stage 09 is regenerated. Three original atlases, editable scenery, native actor registry and `assembled_preview.png` are exported under `exports/sf2hf/stages/09_Sagat/`. Preview uses the ROM display-order word (including OBJ plane position) and the same world crop as prior stages; it is not live row-scroll emulation. Two native actor records are expected. `sagat_actor_audit.json` records actual HF handler bytes and unverified LEA leads for animation/OBJ tracing. Do not substitute World Warrior script addresses, invent scenery, or mark the actor extraction complete. Share the small audit JSON for the next pass; no ROM archive or graphics binary needed. Ceiling strip remains user-authored. Bison and earlier stage exports are untouched.
+
+
 Dedicated local FBNeo workspace, independent of XMVSF recomp and its stable FBNeo tree.
 
 ## Current target: M. Bison only

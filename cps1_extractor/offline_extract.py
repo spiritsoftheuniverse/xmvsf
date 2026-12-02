@@ -72,7 +72,7 @@ def main():
     ap.add_argument("--rom", type=Path, default=Path(r"F:\xmvsf-recomp\rom\sf2hf.zip"))
     ap.add_argument("--out", type=Path, default=Path(__file__).resolve().parent/"exports"/"sf2hf")
     from stage_extract import NAMES
-    ap.add_argument('--stage', choices=(*NAMES,'all'), default='M_Bison', help='Extract only this stage; default M_Bison')
+    ap.add_argument('--stage', choices=(*NAMES,'all'), default='Sagat', help='Extract only this stage; default Sagat')
     args = ap.parse_args()
     stage_ids=tuple(range(len(NAMES))) if args.stage=='all' else (NAMES.index(args.stage),)
     with zipfile.ZipFile(args.rom) as z:
@@ -105,10 +105,13 @@ def main():
     report['scroll_atlases_exported'] = 3*len(stage_ids)
     from scene_export import extract_editable_scenes
     coverage = extract_editable_scenes(program, graphics, args.out / 'stages', stage_ids)
-    for sid in (2,4,5,6,8):
+    for sid in (2,4,5,6,8,9):
         if sid in stage_ids:
             from compose_reference import compose
             compose(args.out/'stages'/f'{sid:02d}_{NAMES[sid]}')
+    if 9 in stage_ids:
+        from sagat_stage import audit_sagat
+        report['sagat_actor_audit'] = audit_sagat(program, args.out/'stages'/'09_Sagat')
     report['stage_layout'] = 'Native block atlases plus editable scenery, independent actors and static OBJ placement'
     report['stage_actor_records'] = coverage['actor_records']
     report['editable_scene_coverage'] = coverage
