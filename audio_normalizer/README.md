@@ -1,6 +1,6 @@
 # XMVSF OST Normalization Studio 1.1
 
-All studio code and the launcher live in this **audio_normalizer/** directory. Audio files remain in the existing repository **audio/** folder.
+All studio code and the launcher live in this **audio_normalizer/** directory. Audio files remain in the existing repository **audio/** folder. WAV files (including uppercase .WAV) are excluded from discovery, playback, analysis and editing; existing WAVs and their backups are not modified.
 
 ## Launch
 
