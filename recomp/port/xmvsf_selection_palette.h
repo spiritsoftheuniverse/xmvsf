@@ -179,35 +179,27 @@ struct Catalog {
         const unsigned slot=gridChoices[rom/2];
         return Get(rom,slot)?slot:0;
     }
-    // One shared grid cell cannot show two different costumes at once.
-    // The active cursor takes priority over a frozen selection; ties use
-    // the last editor. Off-cursor cells retain their remembered grid slot.
+    // One visible selector: the WHOLE roster belongs to that player's
+    // saved palette choices, not a mixture of stale shared-grid owners.
+    // Training transfers the entire roster when P2 becomes the selector.
+    // Two simultaneous selectors: hovered cells show that player's choice;
+    // a contested cell and all unhovered cells use the last explicit edit.
+    // This is presentation only. Merely moving a cursor never writes memory.
     unsigned DisplayChoice(unsigned rom,unsigned p1,unsigned p2,bool active1,bool active2,
                            unsigned first1,unsigned first2,bool show1,bool show2)const{
         if(!ValidId(rom))return 0;
-        const bool a=show1&&active1&&p1==rom,b=show2&&active2&&p2==rom;
-        if(a||b)return Selected(a&&b?gridOwner[rom/2]:b?1u:0u,rom);
-        const bool c=show1&&(p1==rom||first1==rom),d=show2&&(p2==rom||first2==rom);
-        if(c||d)return Selected(c&&d?gridOwner[rom/2]:d?1u:0u,rom);
+        const bool a=show1&&active1,b=show2&&active2;
+        if(a!=b)return Selected(b?1u:0u,rom);
+        if(a&&b){
+            const bool h1=p1==rom,h2=p2==rom;
+            if(h1!=h2)return Selected(h2?1u:0u,rom);
+            if(h1&&h2)return GridSelected(rom);
+        }
+        // A frozen pick is not an active hover and must not overwrite
+        // the other side's roster. The arguments remain for callers that
+        // render separate fixed-selection outlines.
+        (void)first1;(void)first2;
         return GridSelected(rom);
-    }
-    // Persist the same palette that was actually displayed, not just
-    // explicit X/Y edits. Leaving a cell must not undo its visible color.
-    bool RememberGridPreview(unsigned rom,unsigned choice){
-        if(!Get(rom,choice))return false;
-        const unsigned id=rom/2;
-        if(choice!=choices[0][id]&&choice!=choices[1][id])return false;
-        auto& stored=gridChoices[id];
-        auto& owner=gridOwner[id];
-        const unsigned oldOwner=owner;
-        // Keep the saved owner consistent with the displayed preference.
-        // Otherwise an intentional default from P2 can be mistaken for
-        // stale P1 memory and "repaired" back to K on the next launch.
-        if(choices[owner][id]!=choice&&choices[1u-owner][id]==choice)
-            owner=1u-owner;
-        const bool changed=stored!=choice||owner!=oldOwner;
-        stored=choice;
-        return changed;
     }
     void Save()const {
         if(choicePath.empty())return;
