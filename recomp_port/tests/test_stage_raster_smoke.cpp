@@ -77,6 +77,29 @@ int main(){
     StageBlend(coldExpected[0],cold,255,255);
     StageBlit(coldTarget,1,1,cyanPixel,{0,0,1,1},{0,0,1,1},255,255,false,0,255);
     assert(coldTarget==coldExpected);
+    // Cave registration follows depth, shares each A/B coordinate,
+    // and never exposes the back canvas edge during a super jump.
+    for(int x=0;x<=384;++x)for(int y:{-14,128,256})for(int rate:{30,65}){
+        const auto r=CaveLayerRect(x,y,rate);
+        assert(r.x<=0&&r.x+r.w>=384&&r.y<=0&&r.y+r.h>=224);
+    }
+    assert(CaveLayerRect(0,256,30).x==-135);
+    assert(CaveLayerRect(384,256,30).x==-249);
+    assert(CaveLayerRect(192,256,65).x==-192);
+    static_assert(CaveFade(0,120)==0&&CaveFade(60,120)==255&&CaveFade(120,120)==0);
+    static_assert(CaveFade(0,360)==0&&CaveFade(180,360)==255&&CaveFade(360,360)==0);
+    const uint32_t under=0xff302010u,aInk=0xff0000ffu,bInk=0xffff0000u;
+    assert(CaveBlend(under,aInk,bInk,0)==aInk);
+    assert(CaveBlend(under,aInk,bInk,255)==bInk);
+    assert(CaveBlend(under,aInk,bInk,128)==0xff80007fu);
+    const uint32_t halfAlpha=0x80abcdefu;
+    assert(CaveBlend(under,halfAlpha,halfAlpha,0)==CaveBlend(under,halfAlpha,halfAlpha,128));
+    assert(CaveBlend(under,0,0,128)==under);
+    Image ca,cb;ca.width=cb.width=ca.height=cb.height=1;
+    ca.pixels={aInk};cb.pixels={bInk};
+    std::vector<uint32_t> cave(2,under);
+    CavePairBlit(cave,2,1,ca,cb,{1,0,1,1},128);
+    assert(cave[0]==under&&cave[1]==0xff80007fu);
     Image moon;moon.pixels.assign(size_t(moon.width*moon.height),0);
     moon.pixels[2*moon.width+4]=0x20000000;
     moon.pixels[8*moon.width+6]=0xff000000;
