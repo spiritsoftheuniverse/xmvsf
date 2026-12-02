@@ -179,16 +179,18 @@ struct Catalog {
         const unsigned slot=gridChoices[rom/2];
         return Get(rom,slot)?slot:0;
     }
-    // One visible selector: the WHOLE roster belongs to that player's
-    // saved palette choices, not a mixture of stale shared-grid owners.
-    // Training transfers the entire roster when P2 becomes the selector.
-    // Two simultaneous selectors: hovered cells show that player's choice;
-    // a contested cell and all unhovered cells use the last explicit edit.
-    // This is presentation only. Merely moving a cursor never writes memory.
+    // Training alone restores the entire active player's roster.
+    // Arcade/Versus use original P art for every unhovered cell, even
+    // when only one player has joined. Hover previews are read-only.
     unsigned DisplayChoice(unsigned rom,unsigned p1,unsigned p2,bool active1,bool active2,
-                           unsigned first1,unsigned first2,bool show1,bool show2)const{
+                           unsigned first1,unsigned first2,bool show1,bool show2,bool trainingRoster)const{
         if(!ValidId(rom))return 0;
         const bool a=show1&&active1,b=show2&&active2;
+        if(!trainingRoster){
+            const bool h1=a&&p1==rom,h2=b&&p2==rom;
+            if(h1&&h2)return GridSelected(rom);
+            return h1?Selected(0u,rom):h2?Selected(1u,rom):0u;
+        }
         if(a!=b)return Selected(b?1u:0u,rom);
         if(a&&b){
             const bool h1=p1==rom,h2=p2==rom;
