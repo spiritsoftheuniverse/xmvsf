@@ -65,8 +65,8 @@ def main():
     assert 'Cursor(p2Cursor_, 8, b)' in screen
     # 87.511: after native acceptance, the selector stays outlined
     # steadily rather than disappearing; before acceptance it blinks.
-    assert "if (!announcement && showP1 && a >= 0 && (!cursorP1 || ink))" in screen
-    assert "if (!announcement && showP2 && b >= 0 && (!cursorP2 || ink))" in screen
+    assert "if (!announcement && !retainedP1 && showP1 && a >= 0 && (!cursorP1 || ink))" in screen
+    assert "if (!announcement && !retainedP2 && showP2 && b >= 0 && (!cursorP2 || ink))" in screen
     assert "if (ink && showP1 && cursorP1" not in screen
     assert "if (ink && showP2 && cursorP2" not in screen
     frontend = (SRC / "frontend_sdl.cpp").read_text()
@@ -300,13 +300,13 @@ def main():
     assert "if (count == 2u) g_commitPending = true;" in chooser
     assert "const bool wroteCounter" in chooser
     assert "const bool selecting = Ram8(record) <= 3u && Ram8(record + 3u) < 2u;" in chooser
-    assert "const bool p1CursorActive = !announcement && ram[0x5183u] < 2u;" in frontend
+    assert "const bool p1CursorActive = !announcement && !retainedP1" in frontend
     # Selection stops flickering but its outlined cell remains visible.
     assert "(!cursorP1 || ink)" in screen
     assert "(!cursorP2 || ink)" in screen
     assert "if (ink && showP1 && cursorP1" not in screen
     assert "if (ink && showP2 && cursorP2" not in screen
-    assert "const bool p2CursorActive = !announcement && ram[0x51A3u] < 2u;" in frontend
+    assert "const bool p2CursorActive = !announcement && !retainedP2" in frontend
     assert "p1CursorActive, p2CursorActive," in frontend
     assert "cps2recomp::ChoosingVisualCommittedId(1u, 0u)," in frontend
     assert "(ram[0x5101u]&1u)!=0u&&ram[0x5180u]>=1u" in frontend
