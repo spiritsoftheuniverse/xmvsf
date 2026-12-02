@@ -102,9 +102,9 @@ def main():
     from scene_export import extract_editable_scenes
     coverage = extract_editable_scenes(program, graphics, args.out / 'stages')
     report['stage_layout'] = 'Native block atlases plus editable scenery, independent actors and static OBJ placement'
-    report['stage_actor_records'] = 123
+    report['stage_actor_records'] = coverage['actor_records']
     report['editable_scene_coverage'] = coverage
-    report['actor_coverage'] = 'Seven native scroll action selectors, two static Guile OBJ assets; other actors and fighters unresolved'
+    report['actor_coverage'] = 'Static-only merge; elephant child states and expanded stage scroll clips; see per-stage unresolved actor audit'
     (args.out/'report.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
     print(f"Send report.json from {args.out}. Keep ROM-derived binaries local.")
 
