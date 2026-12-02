@@ -147,6 +147,17 @@ inline constexpr bool FreshPickPress(bool aEdge, bool bHeld,
            ((count == 0u && phase == 1u) ||
             (count == 1u && phase == 3u));
 }
+// Selection is editable through native mode/speed phases 04..07,
+// but never once the actual versus presentation has been published.
+inline constexpr bool CancelPickAllowed(bool gridOpen,unsigned phase,unsigned count){
+    return gridOpen&&phase>=1u&&phase<=7u&&count>=1u&&count<=2u;
+}
+// One physical Training controller unwinds the current team first.
+// With no dummy picks left, a further B rewinds P1's second character.
+inline constexpr int TrainingCancelSide(unsigned p1Count,unsigned dummyCount){
+    if(p1Count==2u&&dummyCount>0u&&dummyCount<=2u)return 1;
+    return p1Count>=1u&&p1Count<=2u?0:-1;
+}
 struct Navigation {
     int index[2] = {9, 8}; // literal artwork: P1 Ryu (lower-left), P2 Akuma (upper-right).
     unsigned held[2] = {};
