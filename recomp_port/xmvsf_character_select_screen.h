@@ -328,7 +328,7 @@ public:
         }
         // Native animated fighters sit over the large portrait panels,
         // but below every authored grid pixel and its frame.
-        if(announcement&&nativeFighters)
+        if(nativeFighters)
             for(size_t i=0;i<canvas_.pixels.size();++i)Blend(canvas_.pixels[i],nativeFighters[i]);
         // Dissolve only the authored grid artwork, in native pixel space.
         // Later matchups have coverage zero from their first frame.
