@@ -193,7 +193,7 @@ def main():
     assert "g_confirmPulse[n]++" not in chooser
     assert "g_confirmQueued[n] = false;" in chooser
     assert "if (bEdge && !session::InSession() && g_cancelGridOpen)" in chooser
-    assert "port::xmvsf_select::VersusRasterPublished(" in chooser
+    assert "port::xmvsf_select::SelectionAnnouncement(" in chooser
     assert "TrainingCancelSide(p1,p2)" in chooser
     assert "session::RewindTrainingSelection();" in chooser
     assert game.index("ChoosingCancelBeforeRouting(machine);") < game.index("session::BeforeFrame(machine);")
