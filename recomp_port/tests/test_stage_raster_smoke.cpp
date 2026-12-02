@@ -52,18 +52,21 @@ int main(){
     moon.pixels[2*moon.width+4]=0x20000000;
     moon.pixels[8*moon.width+6]=0xff000000;
     assert(AkumaMoonCenterY2(moon)==10);
-    // Nine seconds untouched; fifteen seconds of eased, synchronized color.
-    static_assert(AkumaTransition(0)==0&&AkumaTransition(539)==0&&AkumaTransition(540)==0);
-    static_assert(AkumaTransition(990)==768&&AkumaTransition(1440)==1536&&AkumaTransition(999999)==1536);
+    // Nine-second hold, then one degree per ten seconds, with no abrupt fade.
+    static_assert(AkumaHueOffset(0)==0&&AkumaHueOffset(539)==0&&AkumaHueOffset(540)==0);
+    static_assert(AkumaHueOffset(540+600)==4&&AkumaHueOffset(540+36000)==256);
+    static_assert(AkumaHueOffset(540+108000)==768&&AkumaHueOffset(540+216000)==0);
+    static_assert(AkumaHueOffset(540+216000-1)==1535&&AkumaHueOffset(540+216000+600)==4);
     const uint32_t teal=0x80787800u;
     assert(AkumaShiftHue(teal,0)==teal);
-    assert(AkumaShiftHue(teal,768)==0x8078003cu);
-    assert(AkumaShiftHue(teal,1536)==0x80000078u);
-    assert(AkumaShiftHue(0x80777777u,1536)==0x80777777u);
-    assert(AkumaShiftHue(0x00787800u,768)==0x00787800u);
-    for(unsigned t=1;t<=1441;++t){
-        const int p=AkumaTransition(t),prev=AkumaTransition(t-1);
-        assert(p>=prev&&p-prev<=3);
+    assert(AkumaShiftHue(teal,256)==0x80780000u);
+    assert(AkumaShiftHue(teal,384)==0x8078003cu);
+    assert(AkumaShiftHue(teal,768)==0x80000078u);
+    assert(AkumaShiftHue(0x80777777u,768)==0x80777777u);
+    assert(AkumaShiftHue(0x00787800u,384)==0x00787800u);
+    for(unsigned t=1;t<=216540;++t){
+        const int p=AkumaHueOffset(t),prev=AkumaHueOffset(t-1);
+        assert((p-prev+1536)%1536<=1);
         const auto c=AkumaShiftHue(teal,p);
         assert((c>>24)==128u);
         const int r=int(c&255u),g=int((c>>8)&255u),b=int((c>>16)&255u);
@@ -72,7 +75,7 @@ int main(){
     Image tint;tint.width=2;tint.height=1;tint.pixels={0xff787800u,0x00787800u};
     for(int scaled:{2,4}){
         std::vector<uint32_t> target(scaled,0xff101010u);
-        StageBlit(target,scaled,1,tint,{0,0,2,1},{0,0,scaled,1},255,255,false,1536);
+        StageBlit(target,scaled,1,tint,{0,0,2,1},{0,0,scaled,1},255,255,false,768);
         for(int x=0;x<scaled;++x)assert(target[x]==(x<scaled/2?0xff000078u:0xff101010u));
         tint.pixels[0]=0xff0000ffu;
         StageBlit(target,scaled,1,tint,{0,0,2,1},{0,0,scaled,1});

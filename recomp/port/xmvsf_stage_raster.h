@@ -54,24 +54,24 @@ template<class Image> inline int AkumaMoonCenterY2(const Image& a){
     return last<0?a.height-1:first+last;
 }
 
-// Stage-entry clock, nominal 60 native frames/sec. Hold teal for 9s,
-// then ease both the hue rotation and the red foreground over 15s.
-inline constexpr unsigned kAkumaHoldFrames=9u*60u,kAkumaFadeFrames=15u*60u;
-inline constexpr int AkumaTransition(unsigned elapsed){
+// Stage-entry clock, nominal 60 native frames/sec. After nine seconds,
+// rotate continuously at one degree per ten seconds (one hour per wheel).
+inline constexpr unsigned kAkumaHoldFrames=9u*60u,kAkumaFramesPerDegree=10u*60u;
+inline constexpr int AkumaHueOffset(unsigned elapsed){
     if(elapsed<=kAkumaHoldFrames)return 0;
-    if(elapsed>=kAkumaHoldFrames+kAkumaFadeFrames)return 1536;
-    const uint64_t t=elapsed-kAkumaHoldFrames,n=kAkumaFadeFrames;
-    return int((1536u*t*t*(3u*n-2u*t)+n*n*n/2u)/(n*n*n));
+    constexpr unsigned cycle=360u*kAkumaFramesPerDegree;
+    const unsigned t=(elapsed-kAkumaHoldFrames)%cycle;
+    return int(uint64_t(t)*1536u/cycle);
 }
-// Packed RGBA: rotate the teal bank by up to half a hue wheel, via
-// blue and violet. Preserve alpha, chroma and maximum channel value.
+// Packed RGBA: rotate the original teal artwork, without changing alpha,
+// chroma, maximum channel value or any geometry.
 inline uint32_t AkumaShiftHue(uint32_t c,int progress){
     if(progress<=0||(c>>24)==0)return c;
     const int r=int(c&255u),g=int((c>>8)&255u),b=int((c>>16)&255u);
     const int hi=std::max({r,g,b}),lo=std::min({r,g,b}),d=hi-lo;
     if(!d)return c;
     int hue=hi==r?256*(g-b)/d:hi==g?512+256*(b-r)/d:1024+256*(r-g)/d;
-    hue=(hue+1536+progress/2)%1536;
+    hue=(hue+1536+progress)%1536;
     const int part=hue%256;
     const int up=lo+(d*part+128)/256,down=hi-(d*part+128)/256;
     int rr=0,gg=0,bb=0;

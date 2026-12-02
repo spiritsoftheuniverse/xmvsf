@@ -67,7 +67,7 @@ class CustomStage {
             last=elapsed;
         }
     } reaper_;
-    int boomerOffset_=0,boomerSpread_=0,akumaMoonAlignY_=0;
+    int boomerOffset_=0,boomerSpread_=0;
     FdVideo fdVideo_;
     uint64_t fdCombatStart_=~uint64_t(0);
     struct Rail {float x0,y0,x1,y1;unsigned repeat,speed,phase;};
@@ -438,24 +438,20 @@ class CustomStage {
                 Draw(l.image,l.x-groundX_-crop,l.y-groundY_+H-groundH_+256-y);
             }
         }else if(id_==5){
-            const int progress=AkumaTransition(elapsed);
-            const int blend=(progress*255+768)/1536;
-            // Keep each original red layer in front of its hue-shifted teal layer.
+            // Only the registered teal artwork is drawn. Never crossfade
+            // mismatched A/B geometry; all three layers share one hue clock.
+            const int hue=AkumaHueOffset(elapsed);
             for(int i=2;i>=0;--i){
-                for(unsigned bank=0;bank<2;++bank){
-                    if(bank&&!blend)continue;
-                    const int hue=bank?0:progress;
-                    const auto& a=layers_[size_t(i)+bank*3].image;
-                    const int rate=i==2?30:i==1?55:100;
-                    const int w=a.width,h=a.height;
-                    if(i==2){
-                        const int tw=std::max(1,(w+1)/2),th=std::max(1,(h+1)/2);
-                        Tile(a,(WorldW-tw)/2-x*rate/100+int(elapsed/10),top+(WorldH-th)/2+WorldH*30/100,false,tw,th,bank?blend:255,hue);
-                    }else if(i==1){
-                        const auto r=AkumaMoonRect(w,h,x,y,bank?akumaMoonAlignY_:0);
-                        Draw(a,r.x,r.y,0,0,bank?blend:255,hue);
-                    }else Draw(a,(WorldW-w)/2-x*rate/100,H-h+256-y,0,0,bank?blend:255,hue);
-                }
+                const auto& a=layers_[size_t(i)].image;
+                const int rate=i==2?30:i==1?55:100;
+                const int w=a.width,h=a.height;
+                if(i==2){
+                    const int tw=std::max(1,(w+1)/2),th=std::max(1,(h+1)/2);
+                    Tile(a,(WorldW-tw)/2-x*rate/100+int(elapsed/10),top+(WorldH-th)/2+WorldH*30/100,false,tw,th,255,hue);
+                }else if(i==1){
+                    const auto r=AkumaMoonRect(w,h,x,y);
+                    Draw(a,r.x,r.y,0,0,255,hue);
+                }else Draw(a,(WorldW-w)/2-x*rate/100,H-h+256-y,0,0,255,hue);
             }
         }else if(id_==6){
             for(const char* role:{"skytop","skybottom","roof3","roof2","roof","ground"}){
@@ -495,7 +491,7 @@ class CustomStage {
 public:
     unsigned Id()const{return id_;}
     double LastPaintMs()const{return lastPaintMs_;}
-    void Clear(){id_=0;layers_.clear();guileActors_.clear();wily_={};skyFill_={};natural_={};chimney_={};vapor_={};factoryCycle_.clear();factoryCells_.clear();wilyActors_.clear();sigmaFrames_.clear();reaper_=Reaper{};boomerOffset_=boomerSpread_=akumaMoonAlignY_=0;fdVideo_.Clear();fdMask_.clear();fdSky_.clear();fdCombatStart_=~uint64_t(0);camera_={};profileCount_=0;profileSum_=profileMax_=lastPaintMs_=0;painted_=entered_=~uint64_t(0);}
+    void Clear(){id_=0;layers_.clear();guileActors_.clear();wily_={};skyFill_={};natural_={};chimney_={};vapor_={};factoryCycle_.clear();factoryCells_.clear();wilyActors_.clear();sigmaFrames_.clear();reaper_=Reaper{};boomerOffset_=boomerSpread_=0;fdVideo_.Clear();fdMask_.clear();fdSky_.clear();fdCombatStart_=~uint64_t(0);camera_={};profileCount_=0;profileSum_=profileMax_=lastPaintMs_=0;painted_=entered_=~uint64_t(0);}
     bool Select(unsigned id){
         Clear();if(!id)return true;
         try{
@@ -505,15 +501,8 @@ public:
             case 3:Manifest("guilestage/extracted/",true);break;
             case 4:Add("sigmastage/sigmastage.png","base");LoadSigma();break;
             case 5:
-                for(const char* name:{"sf3akuma1_a1.png","sf3akuma1_a2.png","sf3akuma1_a3.png",
-                                      "sf3akuma1_b.png","sf3akuma1_b2.png","sf3akuma1_b3.png"})
+                for(const char* name:{"sf3akuma1_a1.png","sf3akuma1_a2.png","sf3akuma1_a3.png"})
                     Add(std::string("sf3akuma/")+name,"layer");
-                // The A/B moons occupy different rows inside equal
-                // transparent canvases. Align their visible alpha centers
-                // once at load, as in the previous FBNeo painter.
-                akumaMoonAlignY_=(AkumaMoonCenterY2(layers_[1].image)-
-                                  AkumaMoonCenterY2(layers_[4].image))/2+
-                                  layers_[4].image.height-layers_[1].image.height;
                 break;
             case 6:Manifest("ryustage/extracted/",false);Add("ryustage/ryustage.png","ground");break;
             case 7:
