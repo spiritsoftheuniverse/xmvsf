@@ -192,7 +192,11 @@ def main():
     assert "g_confirmQueued[n] = false;\n        // Native phase writes" in chooser
     assert "g_confirmPulse[n]++" not in chooser
     assert "g_confirmQueued[n] = false;" in chooser
-    assert "if (bEdge && phase <= 4u)" in chooser
+    assert "if (bEdge && !session::InSession() && g_cancelGridOpen)" in chooser
+    assert "port::xmvsf_select::VersusRasterPublished(" in chooser
+    assert "TrainingCancelSide(p1,p2)" in chooser
+    assert "session::RewindTrainingSelection();" in chooser
+    assert game.index("ChoosingCancelBeforeRouting(machine);") < game.index("session::BeforeFrame(machine);")
     # Never roll phase 02/04 backward after legitimate native progression.
     assert "if (accepted == 0u && Ram8(record) >= 2u)" not in chooser
     assert "if (accepted == 1u && Ram8(record) >= 4u)" not in chooser
