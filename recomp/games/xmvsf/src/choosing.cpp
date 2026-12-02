@@ -345,7 +345,9 @@ void ChoosingCancelBeforeRouting(Machine& machine){
     const bool pending=port::xmvsf_select::SelectionPicksPending(joined,p1,p2,
         Ram8(kChoosing),Ram8(kChoosing+kChoosingSize),Ram8(0xFF5140u),Ram8(kFight));
     // The opponent/stage announcement starts before the actual VS wipe.
-    if(port::xmvsf_select::SelectionAnnouncement(pending,Ram8(0xFF5140u)))
+    if(port::xmvsf_select::SelectionAnnouncement(pending,Ram8(0xFF5140u))||
+        port::xmvsf_select::TwoTeamAnnouncement(joined,pending,Ram8(kChoosing),
+            Ram8(kChoosing+kChoosingSize),p1,p2,Ram8(kFight)))
         g_cancelHandoff=true;
     g_cancelGridOpen=!g_cancelHandoff;
     const bool held=(machine.players[0]&kKick2)!=0u;
@@ -441,7 +443,12 @@ void ChoosingLayoutBeforeCpu(Machine &machine) {
             g_aHeld[n] = g_bHeld[n] = g_confirmQueued[n] = false;
             g_earlySecond[n] = 0xFFFFu;
             g_paletteHeld[n]=0;
-            g_paletteTeam[n][0]=g_paletteTeam[n][1]=0xffffu;
+            // Retain the accepted costume of an incumbent Arcade team.
+            // A challenger still gets a completely fresh selection.
+            const unsigned phase=Ram8(kChoosing+n*kChoosingSize);
+            const unsigned other=Ram8(kChoosing+(1u-n)*kChoosingSize);
+            if(!port::xmvsf_select::RetainedTeam(Ram8(kPlayersIn),n,phase,other,Ram8(kFight)))
+                g_paletteTeam[n][0]=g_paletteTeam[n][1]=0xffffu;
         }
         g_layoutRunning = true;
         g_cancelGridOpen=true;g_cancelHandoff=false;
