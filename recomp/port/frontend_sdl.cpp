@@ -517,6 +517,7 @@ int RunWindowed(Port &port) {
     xmvsf_home::MenuAudio homeAudio(homeEnabled);
     xmvsf_home::VersusAudio versusAudio;
     std::uint64_t versusSeen = 0;
+    bool versusAwaitFreshCombat=false;
     // The request filter is XMVSF-only and music-only: native SFX remain.
     port.machine->soundtrack.suppressXmvsfVsMusic = homeEnabled;
     port.machine->video.hudShock = combatHud.Ready(); // timing/first-source clock only
@@ -532,6 +533,7 @@ int RunWindowed(Port &port) {
     bool characterSelectWasActive = false;
     bool selectionGridVisited=false;
     uint64_t selectionAnnouncementFrame=~uint64_t(0);
+    std::array<uint64_t,2> fighterRevealSince{{~uint64_t(0),~uint64_t(0)}};
     xmvsf_select::SelectionPresentation selectionPresentation;
     unsigned selectTraceState[7]={~0u,~0u,~0u,~0u,~0u,~0u,~0u};
     std::array<unsigned,10> nativeSelectState{};
@@ -1725,6 +1727,12 @@ int RunWindowed(Port &port) {
             }
         }
         if(characterSelectWasActive&&!customChoosing){
+            // Real raster publication, not the stale fight=08 byte
+            // carried throughout a two-player challenger selection.
+            if(step==4u&&!picksPending&&xmvsf_select::VersusRasterPublished(
+                chooseRam[0x5140],chooseRam[0x5149],port.machine->cpsA[9],port.machine->cpsA[10],
+                word(0x53c6),word(0x53c8)))
+                xmvsf_vs::Current().PublishedVersus(static_cast<unsigned>(port.machine->frame));
             if(xmvsf_replay::Current().Active())replayKeyEvidence("CUSTOM SELECT EXIT");
             const auto& ram=port.machine->ram;
             std::fprintf(stderr,"XMVSF SELECT NATIVE_PRESENTATION_HANDOFF frame=%llu step=%02X joined=%02X phase=%02X/%02X count=%u/%u\n",
@@ -1741,6 +1749,7 @@ int RunWindowed(Port &port) {
         if(!customChoosing){
             selectionGridVisited=false;
             selectionAnnouncementFrame=~uint64_t(0);
+            fighterRevealSince.fill(~uint64_t(0));
         }else if(!matchupAnnouncement){
             selectionGridVisited=true;
             selectionAnnouncementFrame=~uint64_t(0);
@@ -1754,6 +1763,10 @@ int RunWindowed(Port &port) {
             const std::uint64_t sequence = xmvsf_vs::Current().sequence;
             if (sequence != versusSeen) {
                 versusSeen = sequence;
+                // Challenger keeps FF5000=08 until two frames AFTER
+                // entering step 08. Wait for the new intro before
+                // interpreting 08 as actual combat.
+                versusAwaitFreshCombat=step!=8u||chooseRam[0x5000]==8u;
                 const bool cueOpened = versusAudio.Start(sequence);
                 if (cueOpened) {
                     if (music) SDL_ClearAudioStream(music);
@@ -1768,8 +1781,8 @@ int RunWindowed(Port &port) {
             }
             // The exact original native FIGHT status ends VS playback.
             // Keep source Ogg one-shot; no restart on repeated frames.
-            const bool combat = port.machine->ram.size() > 0x5000u &&
-                                port.machine->ram[0x5000u] == 0x08u;
+            if(step==8u&&chooseRam[0x5000]!=8u)versusAwaitFreshCombat=false;
+            const bool combat = step==8u&&chooseRam[0x5000u]==0x08u&&!versusAwaitFreshCombat;
             if (combat) {
                 versusAudio.Stop();
                 // The native character theme takes over at combat. Never
@@ -1961,7 +1974,17 @@ int RunWindowed(Port &port) {
                 return std::uint16_t((unsigned(ram[at])<<8)|ram[at+1]);
             };
             static std::vector<uint32_t> selectFighters;
-            if(announcement){
+            const bool revealTeam[2]={announcement||retainedP1,announcement||retainedP2};
+            std::array<unsigned,2> fighterCoverage{};
+            for(unsigned side=0;side<2;++side){
+                if(!revealTeam[side])fighterRevealSince[side]=~uint64_t(0);
+                else{
+                    if(fighterRevealSince[side]==~uint64_t(0))fighterRevealSince[side]=port.machine->frame;
+                    fighterCoverage[side]=xmvsf_select::FighterRevealCoverage(
+                        unsigned(std::min<uint64_t>(24u,port.machine->frame-fighterRevealSince[side])));
+                }
+            }
+            if(revealTeam[0]||revealTeam[1]){
                 selectFighters.assign(384u*224u,0u);
                 // Four source banks, each assigned to its accepted team slot.
                 // Unjoined sides retain the native CPU colors verbatim.
@@ -1976,7 +1999,7 @@ int RunWindowed(Port &port) {
                         customBanks|=1u<<i;
                     }
                 }
-                port.machine->video.PaintSelectionFighters(selectFighters.data(),fighterPens,customBanks);
+                port.machine->video.PaintSelectionFighters(selectFighters.data(),fighterPens,customBanks,fighterCoverage);
             }
             // Real ROM acceptance counts: the selector's inversion/blink
             // ends as soon as a side accepts its second character, while
@@ -1997,7 +2020,7 @@ int RunWindowed(Port &port) {
                     (ram[0x5101u]&1u)!=0u&&ram[0x5180u]>=1u&&ram[0x5180u]<=3u,
                     (ram[0x5101u]&2u)!=0u&&ram[0x51A0u]>=1u&&ram[0x51A0u]<=3u,
                     session::InSession()&&!localVersus,announcement,cpuOpponent,
-                    announcement?selectFighters.data():nullptr,gridCoverage,retainedP1,retainedP2)) {
+                    (revealTeam[0]||revealTeam[1])?selectFighters.data():nullptr,gridCoverage,retainedP1,retainedP2)) {
                 presenter.UseClassicMenuCanvas(false);
                 if(xmvsf_replay::Current().Active()){
                     // Read the completed machine framebuffer directly. Windowed()
