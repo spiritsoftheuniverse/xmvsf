@@ -1,4 +1,4 @@
-// XMVSF 87.487: bounded 18-stage picker, no 4-panel horizontal wrap.
+// XMVSF 87.487: bounded 19-stage picker, no 4-panel horizontal wrap.
 // XMVSF_RECOMP_STAGES_87_455: shared runtime/source installer marker.
 // Original stage IDs are 0..10 at FF5113. Custom stages use the original
 // stage-05 donor and the source-backed CustomStage compositor.
@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <fstream>
 #include <string>
 #include <utility>
 #include <vector>
@@ -21,7 +22,7 @@ class StagePicker {
 public:
     enum class Action { None, Move, Back, Confirm, Unavailable };
     static constexpr int kOriginals = 11;
-    static constexpr int kExtras = 7;
+    static constexpr int kExtras = 8;
     static constexpr int kCount = kOriginals + kExtras;
     static constexpr int kColumns = 5;
     static constexpr int kPageSize = 10;
@@ -64,33 +65,53 @@ private:
 
     void Load() {
         entries_.clear();
-        const std::array<const char *, kOriginals> names{{
-            "Apocalypse's lair", "The garden pond", "The cavern",
-            "The waterfall", "The snowy temple", "The great tree",
-            "Manhattan at night", "The refinery", "The space base",
-            "The TV studio", "The shopping mall"
+        // CSV rows are the fixed native IDs 0..10, then custom IDs 1..8.
+        // The authored list is also the fallback for packaged builds lacking CSV.
+        std::array<std::string, kCount> names{{
+            "Apocalypse Now!",
+            "Showdown in the Park",
+            "Death Valley",
+            "The Cataract",
+            "The Temple of Fists",
+            "On The Hilltop",
+            "Manhatten",
+            "Raging Inferno",
+            "Code Red: Blackbird",
+            "Dead or Live: The Show",
+            "Mall Mayhem",
+            "Dr. Wily's Military Base",
+            "Final Destination",
+            "Air Force Base",
+            "Final Weapon",
+            "Kousyu Street",
+            "Suzaku Castle",
+            "Kuwanger's Tower",
+            "Mystic Cavern"
         }};
-        // The user-indexed 0.png..10.png correspond exactly to native
-        // stage byte FF5113. No name heuristics or alphabetical reordering.
+        std::ifstream nameFile(FindAsset("stagethumbs/levelnames.csv"));
+        auto authored=names;
+        std::string line;
+        int rows=0;
+        while(std::getline(nameFile,line)){
+            if(!line.empty()&&line.back()=='\r')line.pop_back();
+            if(rows>=kCount||line.empty()){rows=-1;break;}
+            authored[size_t(rows++)]=line;
+        }
+        if(rows==kCount)names=std::move(authored);
         for (int i = 0; i < kOriginals; ++i)
             Add(names[size_t(i)], std::string("stagethumbs/") + std::to_string(i) + ".png");
 
-        // Seven XMVSF2 thumbnails from feature/menu-film-strip. Fixed order.
         const std::array<const char *, kExtras> extraFiles{{
             "01_wilystage.png", "02_finaldestination.png", "03_guilestage.png",
             "04_sigmastage.png", "05_akumastage.png", "06_ryustage.png",
-            "07_boomerstage.png"
-        }};
-        const std::array<const char *, kExtras> extraNames{{
-            "Wily Stage", "Final Destination", "Guile Stage",
-            "Sigma Stage", "Akuma Stage", "Ryu Stage", "Boomer Stage"
+            "07_boomerstage.png", "08_mvc2cave.png"
         }};
         for (int i = 0; i < kExtras; ++i)
-            Add(extraNames[size_t(i)], std::string("stagethumbs/xmvsf2/") + extraFiles[size_t(i)]);
+            Add(names[size_t(kOriginals+i)], std::string("stagethumbs/xmvsf2/") + extraFiles[size_t(i)]);
         labels_.Load("sf2fontsmall.png", 8);
         int ready = 0;
         for (int i = 0; i < kCount; ++i) ready += entries_[size_t(i)].image.Valid() ? 1 : 0;
-        std::fprintf(stderr, "XMVSF 87.466 stage picker: %d/18 images loaded (11 native + 7 XMVSF2 previews)\n", ready);
+        std::fprintf(stderr, "XMVSF 87.466 stage picker: %d/19 images loaded (11 native + 8 XMVSF2 previews)\n", ready);
     }
 
     void Text(SDL_Renderer *r, const std::string &str, int anchorX, int y,
