@@ -52,6 +52,33 @@ int main(){
     moon.pixels[2*moon.width+4]=0x20000000;
     moon.pixels[8*moon.width+6]=0xff000000;
     assert(AkumaMoonCenterY2(moon)==10);
+    // Nine seconds untouched; fifteen seconds of eased, synchronized color.
+    static_assert(AkumaTransition(0)==0&&AkumaTransition(539)==0&&AkumaTransition(540)==0);
+    static_assert(AkumaTransition(990)==768&&AkumaTransition(1440)==1536&&AkumaTransition(999999)==1536);
+    const uint32_t teal=0x80787800u;
+    assert(AkumaShiftHue(teal,0)==teal);
+    assert(AkumaShiftHue(teal,768)==0x8078003cu);
+    assert(AkumaShiftHue(teal,1536)==0x80000078u);
+    assert(AkumaShiftHue(0x80777777u,1536)==0x80777777u);
+    assert(AkumaShiftHue(0x00787800u,768)==0x00787800u);
+    for(unsigned t=1;t<=1441;++t){
+        const int p=AkumaTransition(t),prev=AkumaTransition(t-1);
+        assert(p>=prev&&p-prev<=3);
+        const auto c=AkumaShiftHue(teal,p);
+        assert((c>>24)==128u);
+        const int r=int(c&255u),g=int((c>>8)&255u),b=int((c>>16)&255u);
+        assert(std::max({r,g,b})==120&&std::min({r,g,b})==0);
+    }
+    Image tint;tint.width=2;tint.height=1;tint.pixels={0xff787800u,0x00787800u};
+    for(int scaled:{2,4}){
+        std::vector<uint32_t> target(scaled,0xff101010u);
+        StageBlit(target,scaled,1,tint,{0,0,2,1},{0,0,scaled,1},255,255,false,1536);
+        for(int x=0;x<scaled;++x)assert(target[x]==(x<scaled/2?0xff000078u:0xff101010u));
+        tint.pixels[0]=0xff0000ffu;
+        StageBlit(target,scaled,1,tint,{0,0,2,1},{0,0,scaled,1});
+        for(int x=0;x<scaled;++x)assert(target[x]==(x<scaled/2?0xff0000ffu:0xff101010u));
+        tint.pixels[0]=0xff787800u;
+    }
     std::vector<uint8_t> ram(0x10000);
     auto word=[&](size_t i,int n){ram[i]=uint8_t(unsigned(n)>>8);ram[i+1]=uint8_t(n);};
     ram[0x5000]=8;ram[0x5113]=5;word(0x5104,8);word(0x524c,-64);word(0x5250,256);

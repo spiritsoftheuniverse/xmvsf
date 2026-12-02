@@ -276,9 +276,9 @@ class CustomStage {
         // Optional scenery actor: malformed exports never disable the stage.
         if(sigmaFrames_.size()!=19)sigmaFrames_.clear();
     }
-    void Draw(const Image& a,int x,int y,int w=0,int h=0,int opacity=255){
+    void Draw(const Image& a,int x,int y,int w=0,int h=0,int opacity=255,int hue=0){
         if(!a.Valid())return;
-        StageBlit(pixels_,W,H,a,{0,0,a.width,a.height},{x,y,w?w:a.width,h?h:a.height},255,opacity);
+        StageBlit(pixels_,W,H,a,{0,0,a.width,a.height},{x,y,w?w:a.width,h?h:a.height},255,opacity,false,hue);
     }
     void Flip(const Image& a,int x,int y,bool flip,int w=0,int h=0){
         if(!a.Valid())return;
@@ -343,12 +343,12 @@ class CustomStage {
         }
     }
     static int Mod(int a,int n){return ((a%n)+n)%n;}
-    void Tile(const Image& a,int x,int y,bool vertical=false,int w=0,int h=0,int opacity=255){
+    void Tile(const Image& a,int x,int y,bool vertical=false,int w=0,int h=0,int opacity=255,int hue=0){
         if(!a.Valid())return;
         w=w?w:a.width;h=h?h:a.height;if(w<=0||h<=0)return;
         const int top=vertical?Mod(y,h)-h:y;
         for(int yy=top;yy<H;yy+=h){
-            for(int xx=Mod(x,w)-w;xx<W;xx+=w)Draw(a,xx,yy,w,h,opacity);
+            for(int xx=Mod(x,w)-w;xx<W;xx+=w)Draw(a,xx,yy,w,h,opacity,hue);
             if(!vertical)break;
         }
     }
@@ -438,19 +438,23 @@ class CustomStage {
                 Draw(l.image,l.x-groundX_-crop,l.y-groundY_+H-groundH_+256-y);
             }
         }else if(id_==5){
-            const unsigned blend=std::min(255u,elapsed>300u?(elapsed-300u)*255u/180u:0u);
+            const int progress=AkumaTransition(elapsed);
+            const int blend=(progress*255+768)/1536;
+            // Keep each original red layer in front of its hue-shifted teal layer.
             for(int i=2;i>=0;--i){
                 for(unsigned bank=0;bank<2;++bank){
+                    if(bank&&!blend)continue;
+                    const int hue=bank?0:progress;
                     const auto& a=layers_[size_t(i)+bank*3].image;
                     const int rate=i==2?30:i==1?55:100;
                     const int w=a.width,h=a.height;
                     if(i==2){
                         const int tw=std::max(1,(w+1)/2),th=std::max(1,(h+1)/2);
-                        Tile(a,(WorldW-tw)/2-x*rate/100+int(elapsed/10),top+(WorldH-th)/2+WorldH*30/100,false,tw,th,bank?int(blend):255);
+                        Tile(a,(WorldW-tw)/2-x*rate/100+int(elapsed/10),top+(WorldH-th)/2+WorldH*30/100,false,tw,th,bank?blend:255,hue);
                     }else if(i==1){
                         const auto r=AkumaMoonRect(w,h,x,y,bank?akumaMoonAlignY_:0);
-                        Draw(a,r.x,r.y,0,0,bank?int(blend):255);
-                    }else Draw(a,(WorldW-w)/2-x*rate/100,H-h+256-y,0,0,bank?int(blend):255);
+                        Draw(a,r.x,r.y,0,0,bank?blend:255,hue);
+                    }else Draw(a,(WorldW-w)/2-x*rate/100,H-h+256-y,0,0,bank?blend:255,hue);
                 }
             }
         }else if(id_==6){

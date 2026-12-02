@@ -54,9 +54,42 @@ template<class Image> inline int AkumaMoonCenterY2(const Image& a){
     return last<0?a.height-1:first+last;
 }
 
-inline void StageBlend(uint32_t& dst,uint32_t src,int opacity,int light){
+// Stage-entry clock, nominal 60 native frames/sec. Hold teal for 9s,
+// then ease both the hue rotation and the red foreground over 15s.
+inline constexpr unsigned kAkumaHoldFrames=9u*60u,kAkumaFadeFrames=15u*60u;
+inline constexpr int AkumaTransition(unsigned elapsed){
+    if(elapsed<=kAkumaHoldFrames)return 0;
+    if(elapsed>=kAkumaHoldFrames+kAkumaFadeFrames)return 1536;
+    const uint64_t t=elapsed-kAkumaHoldFrames,n=kAkumaFadeFrames;
+    return int((1536u*t*t*(3u*n-2u*t)+n*n*n/2u)/(n*n*n));
+}
+// Packed RGBA: rotate the teal bank by up to half a hue wheel, via
+// blue and violet. Preserve alpha, chroma and maximum channel value.
+inline uint32_t AkumaShiftHue(uint32_t c,int progress){
+    if(progress<=0||(c>>24)==0)return c;
+    const int r=int(c&255u),g=int((c>>8)&255u),b=int((c>>16)&255u);
+    const int hi=std::max({r,g,b}),lo=std::min({r,g,b}),d=hi-lo;
+    if(!d)return c;
+    int hue=hi==r?256*(g-b)/d:hi==g?512+256*(b-r)/d:1024+256*(r-g)/d;
+    hue=(hue+1536+progress/2)%1536;
+    const int part=hue%256;
+    const int up=lo+(d*part+128)/256,down=hi-(d*part+128)/256;
+    int rr=0,gg=0,bb=0;
+    switch(hue/256){
+    case 0:rr=hi;gg=up;bb=lo;break;
+    case 1:rr=down;gg=hi;bb=lo;break;
+    case 2:rr=lo;gg=hi;bb=up;break;
+    case 3:rr=lo;gg=down;bb=hi;break;
+    case 4:rr=up;gg=lo;bb=hi;break;
+    default:rr=hi;gg=lo;bb=down;break;
+    }
+    return (c&0xff000000u)|uint32_t(rr)|(uint32_t(gg)<<8)|(uint32_t(bb)<<16);
+}
+
+inline void StageBlend(uint32_t& dst,uint32_t src,int opacity,int light,int hue=0){
     const int alpha=int(src>>24)*opacity/255;
     if(alpha<1)return;
+    if(hue)src=AkumaShiftHue(src,hue);
     if(alpha==255&&light==255){dst=src;return;}
     const int inv=255-alpha;
     const int sr=int(src&255u)*light/255,sg=int((src>>8)&255u)*light/255,sb=int((src>>16)&255u)*light/255;
@@ -68,7 +101,7 @@ inline void StageBlend(uint32_t& dst,uint32_t src,int opacity,int light){
 
 template<class Image>
 inline void StageBlit(std::vector<uint32_t>& target,int width,int height,const Image& source,
-                      StageRect crop,StageRect rect,int brightness=255,int opacity=255,bool flip=false){
+                      StageRect crop,StageRect rect,int brightness=255,int opacity=255,bool flip=false,int hue=0){
     if(!source.Valid()||width<1||width>384||height<1||crop.w<=0||crop.h<=0||rect.w<=0||rect.h<=0||opacity<=0)return;
     const int x0=std::max(0,rect.x),y0=std::max(0,rect.y);
     const int x1=std::min(width,rect.x+rect.w),y1=std::min(height,rect.y+rect.h);
@@ -86,9 +119,9 @@ inline void StageBlit(std::vector<uint32_t>& target,int width,int height,const I
         auto* dst=target.data()+size_t(y)*width+x0;
         if(direct){
             const auto* src=row+crop.x+x0-rect.x;
-            for(int x=0;x<x1-x0;++x)StageBlend(dst[x],src[x],opacity,brightness);
+            for(int x=0;x<x1-x0;++x)StageBlend(dst[x],src[x],opacity,brightness,hue);
         }else{
-            for(int x=0;x<x1-x0;++x)StageBlend(dst[x],row[columns[size_t(x)]],opacity,brightness);
+            for(int x=0;x<x1-x0;++x)StageBlend(dst[x],row[columns[size_t(x)]],opacity,brightness,hue);
         }
     }
 }
