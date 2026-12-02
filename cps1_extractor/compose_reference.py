@@ -13,18 +13,23 @@ def compose(folder):
     folder=Path(folder)
     scene=json.loads((folder/"scene.json").read_text(encoding="utf-8"))
     sid=scene["stage_id"]
-    if sid not in (1,2,4,5,7): raise ValueError("Reference composition not implemented for this stage")
+    if sid not in (1,2,4,5,6,7): raise ValueError("Reference composition not implemented for this stage")
     # Resting Dhalsim uses Scroll 2 temple and Scroll 3 foreground
     # elephants. Scroll 1 is alternate elephant art, not another pair.
-    layers=[3,2,1] if sid in (1,5) else [1,2,3] if sid in (2,4) else [2,3]
+    layers=[3,2,1] if sid in (1,5,6) else [1,2,3] if sid in (2,4) else [2,3]
     canvas=bytearray(W*H*4)
     for layer in layers:
+        if sid==6 and layer==1: continue
         w,h,pix=png_pixels(folder/f"scroll{layer}.png")
         if (w,h)!=(W,H): raise ValueError("Unexpected source atlas dimensions")
         stamp(canvas,W,H,pix,w,h,0,0,True)
     obj=folder/"static_objects.png"
     if obj.exists():
         w,h,pix=png_pixels(obj)
+        stamp(canvas,W,H,pix,w,h,0,0,True)
+    if sid==6:
+        # Native display order 0x12c0: Scroll 3, 2, OBJ, Scroll 1.
+        w,h,pix=png_pixels(folder/"scroll1.png")
         stamp(canvas,W,H,pix,w,h,0,0,True)
     # Native 768-wide world envelope, bottom aligned to ROM atlas.
     # Include upper source art beyond the normal 224-line viewport.
@@ -37,7 +42,7 @@ def compose(folder):
     save(folder/"assembled_preview.png",pixels,width,height)
     meta=dict(stage=scene["name"],source="ROM-derived original scroll atlases and static OBJ overlay",
         width=width,height=height,atlas_crop=[left,top,width,height],
-        layers_back_to_front=layers,ground_y=scene["ground"]["atlas_boundary_y"]-top,
+        layers_back_to_front=layers,composition_order=[3,2,"OBJ",1] if sid==6 else [*layers,"OBJ"],ground_y=scene["ground"]["atlas_boundary_y"]-top,
         omitted_state_layers=[1] if sid==7 else [],
         limitations=["orthographic reference, not live row-scroll composition",
                      "unresolved OBJ art and live palette effects are not included",
@@ -48,10 +53,10 @@ def compose(folder):
 
 def main():
     ap=argparse.ArgumentParser()
-    ap.add_argument("--stage",choices=("Chun_Li","Ken","Blanka","E_Honda","Dhalsim","all"),default="Chun_Li")
+    ap.add_argument("--stage",choices=("Zangief","Chun_Li","Ken","Blanka","E_Honda","Dhalsim","all"),default="Zangief")
     ap.add_argument("--root",type=Path,default=Path(__file__).resolve().parent/"exports"/"sf2hf"/"stages")
     args=ap.parse_args()
-    names={"Chun_Li":"05_Chun_Li","Ken":"04_Ken","Blanka":"02_Blanka","E_Honda":"01_E_Honda","Dhalsim":"07_Dhalsim"}
+    names={"Zangief":"06_Zangief","Chun_Li":"05_Chun_Li","Ken":"04_Ken","Blanka":"02_Blanka","E_Honda":"01_E_Honda","Dhalsim":"07_Dhalsim"}
     for stage in names.values() if args.stage=="all" else (names[args.stage],):
         compose(args.root/stage)
 if __name__=="__main__":
