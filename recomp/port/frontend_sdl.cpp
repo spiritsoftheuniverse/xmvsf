@@ -517,6 +517,7 @@ int RunWindowed(Port &port) {
     port.machine->soundtrack.suppressXmvsfVsMusic = homeEnabled;
     port.machine->video.hudShock = combatHud.Ready(); // timing/first-source clock only
     port.machine->video.customCombatHud = combatHud.Ready();
+    port.machine->video.customHyperHud = combatHud.HasHyperArt();
     xmvsf_home::TexturedMenu homeTextures(home);
     xmvsf_home::StagePicker stagePicker; // XMVSF_RECOMP_STAGES_87_455
     xmvsf_home::CustomStage customStage;
@@ -1625,6 +1626,7 @@ int RunWindowed(Port &port) {
         if (port.machine) {
             port.machine->video.hudShock= combatHud.Ready();
             port.machine->video.customCombatHud= combatHud.Ready();
+            port.machine->video.customHyperHud= combatHud.HasHyperArt();
             port.machine->captureStunDepth=stunVisible || combatHud.Ready();
             port.machine->soundtrack.customXmvsfStageMusic=stageAudio.Ready();
             port.machine->video.customStageUser=customStage.Id()?&customStage:nullptr;
