@@ -197,7 +197,7 @@ def main():
     assert "const unsigned portraitP1=announcement?firstP1:p1;" in screen
     assert "const unsigned portraitP2=announcement?firstP2:p2;" in screen
     assert "announcement?nativePick(1u,0u)" in frontend
-    assert "port.machine->video.PaintSelectionFighters(selectFighters.data());" in frontend
+    assert "port.machine->video.PaintSelectionFighters(selectFighters.data(),fighterPens,customBanks);" in frontend
     assert screen.index("if(announcement&&nativeFighters)") < screen.index("DrawGridColors(p1,p2,showP1,showP2,")
     assert "TrainingCancelSide(p1,p2)" in chooser
     assert "session::RewindTrainingSelection();" in chooser
