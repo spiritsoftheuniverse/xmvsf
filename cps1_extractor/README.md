@@ -2,6 +2,13 @@
 
 Dedicated local FBNeo workspace, independent of XMVSF recomp and its stable FBNeo tree.
 
+## Current target: E. Honda only
+
+`OFFLINE.bat` now defaults to E_Honda. Explicit `OFFLINE.bat --stage E_Honda` is equivalent. Use `--stage <stage name>` to select a different stage or `--stage all` only when intentionally rebuilding all stages. All three export passes honor selection; other stage folders remain untouched and index.json retains previous entries. Dhalsim, Ryu and Guile are skipped for the current task.
+
+Visual reference: https://www.spriters-resource.com/arcade/streetfighter2/asset/27199/ (arcade rip; compare, do not substitute for the HF ROM).
+Honda: 11 native spawn records; selector 09 water strips at 0x1FD92 (four 21-tile patterns, retain live attributes); selector 0A round-over mural at 0x1FE9E (three 3x3 native scroll-3 patches with 10/14/18-tick durations, loop back to second frame); selector 01 subselector 0 changes OBJ palette bank 31/30/31/29 every 10 ticks after round end. Native effects in 01_E_Honda/native_effects/. Falling droplets, splash child actors, OBJ images and palette timing still need assembly/verification. Do not cut background pixels out of native mixed patches.
+
 ## Primary workflow: direct-ROM stage extraction
 
 ```powershell
