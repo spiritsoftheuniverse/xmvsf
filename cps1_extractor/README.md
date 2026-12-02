@@ -1,17 +1,38 @@
-# CPS-1 extractor
+# CPS-1 extractor — SF2 Hyper Fighting
 
-Dedicated workspace for runtime-assisted CPS-1 level extraction, separate from the XMVSF recomp frontend and its stable FBNeo tree.
+Dedicated local FBNeo workspace, independent of XMVSF recomp and its stable FBNeo tree.
 
-## Local donor setup (Windows)
+## First capture
+
+ROM: `F:\xmvsf-recomp\rom\sf2hf.zip` (local only). Use the same UCRT64 toolchain as the existing project.
 
 ```powershell
-.\cps1_extractor\COPY_FBNEO.ps1
+Set-Location F:\xmvsf-recomp
+git pull --ff-only
+# Only if the donor has not already been copied:
+powershell -ExecutionPolicy Bypass -File .\cps1_extractor\COPY_FBNEO.ps1
+.\cps1_extractor\BUILD.bat
+.\cps1_extractor\RUN.bat
 ```
 
-The default donor is `F:\dev\FBNeo`. Override with `-Donor <path>` if needed. The script copies tracked source/build inputs from the donor's working tree into `cps1_extractor/FBNeo/`, including tracked local edits. It does not copy ROM archives, saves, build outputs, or Git metadata. Keep ROMs local. Preserve FBNeo license notices.
+The default donor is `F:\dev\FBNeo`. Use `-Donor <path>` if that is not the source checkout. The importer copies tracked source/build inputs including tracked local edits, excluding ROM archives, saves, Git metadata and build outputs. Do not rerun it over an instrumented donor unless refreshing the source intentionally. BUILD installs an idempotent capture hook in the isolated copy; no stable tree edits or GitHub Actions. If the donor differs from the known renderer layout, the installer refuses rather than guessing.
 
-## Architecture
+Enter a match. From a second PowerShell window in the repository root:
 
-Use the original FBNeo CPS-1 driver and renderer to capture decoded tile IDs and indexed pixels, live tile maps, palettes, scroll/row-scroll registers, layer priority, and objects. Reconstruct world-space transparent layers from that evidence. Do not import XMVSF-specific CPS-2 assumptions or modify the existing stable build tree. Start with a known stage and verify pixel parity against native FBNeo output before automating level traversal.
+```powershell
+.\cps1_extractor\CAPTURE.bat
+.\cps1_extractor\EXPORT.bat
+```
 
-Build and test locally. No GitHub Actions. This folder is scaffolding; the extractor itself has not yet been implemented.
+Use 32-bit video. Wait for the new shot directory's STATUS.txt to read COMPLETE before exporting. CAPTURE requests one frame via START.flag; repeat at different camera positions. EXPORT converts all completed shots without external Python packages.
+
+Each `captures/shot_NNNN/` contains native and background-composite PNGs, isolated Scroll 1/2/3 and object PNGs with alpha, raw RGBA, video RAM (including live tilemaps and row-scroll tables), the effective native palette, and frame metadata. The shared `captures/graphics.bin` is FBNeo's decoded graphics buffer. Keep captures and ROMs local.
+
+## Extraction architecture
+
+1. Establish exact native viewport parity and layer separation. The object pass still includes fighters, HUD objects and stage sprites; the background pass is scroll scenery only, not a complete clean stage.
+2. Decode all live tilemap entries against the SF2HF graphics mapper and effective palette, including offscreen tiles. Verify against captured native pixels. Preserve flips, row scroll and priority.
+3. Track camera movement and animated object/tile changes, distinguish environmental objects from actors, then export world-space stage layers and their parallax/animation metadata.
+4. Trace the ROM's map streaming/loading routines if viewport traversal does not expose complete maps.
+
+No CPS-2-specific rendering assumptions in the capture hook. Start with whichever stage is easiest to reach and compare the native and isolated images before automating traversal. Local Windows build and actual ROM capture must be verified; they cannot be run from the remote source editor.
