@@ -30,6 +30,15 @@ int main(int argc,char** argv){
     std::istringstream newChoices("0 9 0\n1 9 1\n2 9 1\n3 9 2\n");
     restored.ReadChoices(newChoices);
     assert(restored.Selected(0,18)==0&&restored.Selected(1,18)==1&&restored.GridSelected(18)==2);
+    // Shared grid memory must not substitute the other player's choice
+    // when a cursor is displaying this character's own saved palette.
+    assert(restored.DisplayChoice(18,18,2,true,true,0xffff,0xffff,true,true)==0);
+    assert(restored.DisplayChoice(18,2,18,true,true,0xffff,0xffff,true,true)==1);
+    assert(restored.DisplayChoice(18,2,4,true,true,0xffff,0xffff,true,true)==2);
+    assert(restored.DisplayChoice(18,2,4,true,true,18,0xffff,true,true)==0);
+    std::istringstream damaged("0 9 1\ninvalid row\n1 9 1\n3 9 2\n");
+    restored.ReadChoices(damaged);
+    assert(restored.Selected(0,18)==1&&restored.Selected(1,18)==1&&restored.GridSelected(18)==2);
     Slot base{},changed{};
     base.pens.fill(0x111);changed.pens.fill(0x234);
     assert(ProjectRGB(0x111111,base,base)==0x111111);
@@ -49,6 +58,9 @@ int main(int argc,char** argv){
     // cloth and eye. The authored pixel locations resolve that collision.
     assert(ProjectSelectorPortraitPixel(18,0xfff0f0f0,60,65,ryu,ryuK)==0xff555544);
     assert(ProjectSelectorPortraitPixel(18,0xfff0f0f0,73,20,ryu,ryuK)==0xfff0f0f0);
+    assert(ProjectSelectorPortraitPixel(18,0xfff0f0f0,92,9,ryu,ryuK)==0xfff0f0f0);
+    assert(ProjectSelectorPortraitPixel(18,0xffb0c0b0,91,9,ryu,ryuK)==0xffb0c0b0);
+    assert(ProjectSelectorPortraitPixel(18,0xfff0f0f0,51,38,ryu,ryuK)==0xfff0f0f0);
     assert(ProjectGridPixel(18,0xfff8f8f8,8,19,ryu,ryuK)==0xff555544);
     assert(ProjectGridPixel(18,0xfff8f8f8,18,11,ryu,ryuK)==0xfff8f8f8);
     uint16_t clothBank[16]={0xa111,0xafff,0xaced,0xabcb,0xa9a9,0xa787};

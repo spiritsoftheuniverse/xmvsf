@@ -168,11 +168,11 @@ class CharacterSelectScreen {
         }
         return result;
     }
-    void PrepareGridColors(){
+    void PrepareGridColors(const std::array<unsigned,18>& choices){
         const auto& catalog=xmvsf_select_palette::Current();
         for(unsigned cell=0;cell<xmvsf_select::kSlots.size();++cell){
             const auto id=xmvsf_select::kSlots[cell].rom;
-            const unsigned choice=catalog.GridSelected(id);
+            const unsigned choice=choices[cell];
             const auto* base=catalog.Get(id,0);const auto* selected=catalog.Get(id,choice);
             if(!choice||!base||!selected)continue;
             const int x=xmvsf_select::X(int(cell)),y=xmvsf_select::Y(int(cell));
@@ -186,12 +186,16 @@ class CharacterSelectScreen {
             }
         }
     }
-    void DrawGridColors(){
-        PrepareGridColors(); // includes any palette changed after preload
+    void DrawGridColors(unsigned p1,unsigned p2,bool showP1,bool showP2,
+                        bool cursorP1,bool cursorP2,unsigned firstP1,unsigned firstP2){
         const auto& catalog=xmvsf_select_palette::Current();
+        std::array<unsigned,18> choices{};
+        for(unsigned cell=0;cell<choices.size();++cell)
+            choices[cell]=catalog.DisplayChoice(xmvsf_select::kSlots[cell].rom,p1,p2,
+                cursorP1,cursorP2,firstP1,firstP2,showP1,showP2);
+        PrepareGridColors(choices);
         for(unsigned cell=0;cell<xmvsf_select::kSlots.size();++cell){
-            const auto id=xmvsf_select::kSlots[cell].rom;
-            const unsigned choice=catalog.GridSelected(id);
+            const unsigned choice=choices[cell];
             const auto& img=coloredGrid_[cell][choice];
             const int x=xmvsf_select::X(int(cell)),y=xmvsf_select::Y(int(cell));
             const Rect rect{x,y,xmvsf_select::kStepX,xmvsf_select::kStepY};
@@ -255,7 +259,10 @@ class CharacterSelectScreen {
                 if (!line.empty()) stageNames_.push_back(line);
             }
         }
-        if(valid_)PrepareGridColors(); // all remembered cells ready before the first visible frame
+        if(valid_)std::array<unsigned,18> initialChoices{};
+        for(unsigned cell=0;cell<initialChoices.size();++cell)
+            initialChoices[cell]=xmvsf_select_palette::Current().GridSelected(xmvsf_select::kSlots[cell].rom);
+        PrepareGridColors(initialChoices); // all remembered cells ready before the first visible frame
         if (!valid_)
             std::fprintf(stderr, "XMVSF character select: incomplete native composition/portraits\n");
         return valid_;
@@ -305,7 +312,7 @@ public:
             const Image &portrait = ColoredPortrait(static_cast<unsigned>(b),xmvsf_select_palette::Current().Selected(1,p2));
             Blit(canvas_.pixels, 384, 224, portrait, {0,0,160,120}, {218,6,160,120});
         }
-        DrawGridColors();
+        DrawGridColors(p1,p2,showP1,showP2,cursorP1,cursorP2,firstP1,firstP2);
         // This overlay is intentionally ABOVE the character sprites.
         Blit(canvas_.pixels, 384, 224, grid_, {0,0,384,224}, {0,0,384,224});
         const bool ink = (nativeFrames / 4u) % 2u == 0u;

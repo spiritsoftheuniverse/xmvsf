@@ -155,8 +155,12 @@ struct Catalog {
     void ReadChoices(std::istream& f){
         choices={};gridOwner={};gridChoices={};
         std::array<bool,19> ownerSeen{},gridSeen{};
-        unsigned side,id,slot;
-        while(f>>side>>id>>slot){
+        // A malformed or interrupted line must not erase the remaining roster.
+        std::string line;
+        while(std::getline(f,line)){
+            std::istringstream record(line);
+            unsigned side=0,id=0,slot=0;
+            if(!(record>>side>>id>>slot))continue;
             if(id>=19)continue;
             if(side<2&&slot<9&&rows[id][slot].valid)choices[side][id]=slot;
             if(side==2&&slot<2){gridOwner[id]=slot;ownerSeen[id]=true;}
@@ -171,6 +175,18 @@ struct Catalog {
         if(!ValidId(rom))return 0;
         const unsigned slot=gridChoices[rom/2];
         return Get(rom,slot)?slot:0;
+    }
+    // One shared grid cell cannot show two different costumes at once.
+    // The active cursor takes priority over a frozen selection; ties use
+    // the last editor. Off-cursor cells retain their remembered grid slot.
+    unsigned DisplayChoice(unsigned rom,unsigned p1,unsigned p2,bool active1,bool active2,
+                           unsigned first1,unsigned first2,bool show1,bool show2)const{
+        if(!ValidId(rom))return 0;
+        const bool a=show1&&active1&&p1==rom,b=show2&&active2&&p2==rom;
+        if(a||b)return Selected(a&&b?gridOwner[rom/2]:b?1u:0u,rom);
+        const bool c=show1&&(p1==rom||first1==rom),d=show2&&(p2==rom||first2==rom);
+        if(c||d)return Selected(c&&d?gridOwner[rom/2]:d?1u:0u,rom);
+        return GridSelected(rom);
     }
     void Save()const {
         if(choicePath.empty())return;
@@ -1002,7 +1018,11 @@ inline uint32_t ProjectSelectorPortraitPixel(unsigned rom,uint32_t pixel,unsigne
     if(rom==0x12u){
         const unsigned rgb=PixelRGB(pixel);
         int pen=RyuGiPen(rgb);
-        if(pen==8&&y==20u&&(x==73u||x==74u))pen=6;
+        // Source PNG: headband and eye share the entire gi white/gray
+        // ramp, not just the two white pixels at (73,20)/(74,20).
+        // Preserve authored facial/headband ink, including its trailing
+        // ribbon at the left. Cloth begins below the head region.
+        if(pen>=0&&(y<36u||(y<49u&&x<57u)))return pixel;
         if(pen>=0)return WithPixelRGB(pixel,ApplyAuthoredPortraitPen(rgb,base,wanted,
             {pen, rgb==0x506050u?70u:100u}));
     }

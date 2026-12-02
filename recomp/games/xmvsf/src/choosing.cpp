@@ -34,6 +34,11 @@ namespace {
     unsigned g_paletteHeld[2]{};
     uint16_t g_paletteTeam[2][2]={{0xffffu,0xffffu},{0xffffu,0xffffu}};
     unsigned g_palettePick[2][2]{};
+    // The accepted character and slot form one immutable selection.
+    unsigned g_committedPalette[2][2]{};
+    void CapturePickPalette(unsigned side,unsigned pick){
+        g_committedPalette[side][pick]=port::xmvsf_select_palette::Current().Selected(side,g_committed[side][pick]);
+    }
 
     // 87.519: NO extra per-player/pick voice queue and NO direct QSound
     // injection. The game's own FF2648 sound queue is rewritten at the
@@ -99,6 +104,7 @@ namespace {
         const int at = port::xmvsf_select::Find(old);
         if (at >= 0) g_layout.index[n] = at;
         g_committed[n][undone] = 0xFFFFu;
+        g_committedPalette[n][undone]=0;
         g_accepted[n] = static_cast<uint8_t>(undone);
         g_soundAccepted[n] = static_cast<uint8_t>(undone);
         g_confirmQueued[n] = false;
@@ -273,6 +279,7 @@ namespace {
                 const unsigned pick = count - 1u;
                 const std::uint16_t selected = IntendedNativeId(n);
                 g_committed[n][pick] = selected;
+                CapturePickPalette(n,pick);
                 std::fprintf(stderr,
                     "XMVSF 87.519 ACCEPT P%u PICK%u rom=%04X name=%02X frame=%llu\n",
                     n + 1u, count, static_cast<unsigned>(selected),
@@ -282,7 +289,10 @@ namespace {
             }
             if (count > g_accepted[n] && count <= 2u) {
                 const unsigned pick = count - 1u;
-                g_committed[n][pick] = IntendedNativeId(n);
+                if(g_committed[n][pick]==0xFFFFu){
+                    g_committed[n][pick] = IntendedNativeId(n);
+                    CapturePickPalette(n,pick);
+                }
                 if (count == 2u) g_commitPending = true;
                 std::fprintf(stderr,
                     "XMVSF 87.500 BUS_ACCEPT P%u PICK%u: id=%04X count=%u\n",
@@ -369,6 +379,7 @@ void ChoosingLayoutBeforeCpu(Machine &machine) {
         g_layout.Reset();
         g_committed[0][0] = g_committed[0][1] = 0xFFFFu;
         g_committed[1][0] = g_committed[1][1] = 0xFFFFu;
+        for(auto& slots:g_committedPalette)slots[0]=slots[1]=0;
         g_commitPending = false;
         g_soundAccepted[0] = g_soundAccepted[1] = 0u;
         g_firstConfirmHeard[0]=g_firstConfirmHeard[1]=false;
@@ -595,6 +606,7 @@ void ChoosingLayoutAfterFrame(Machine &machine) {
                 // legal only during THIS actual A-press frame.
                 g_soundAccepted[n] = accepted;
                 g_committed[n][accepted - 1u] = IntendedNativeId(n);
+                CapturePickPalette(n,accepted-1u);
             } else {
                 if (!RunningAhead())
                     std::fprintf(stderr,
@@ -623,7 +635,9 @@ void ChoosingLayoutAfterFrame(Machine &machine) {
                 // already moved to the following character.
                 const uint16_t fixed = g_committed[n][pick] != 0xFFFFu
                     ? g_committed[n][pick] : committed;
+                const bool uncaptured=g_committed[n][pick]==0xFFFFu;
                 g_committed[n][pick] = fixed;
+                if(uncaptured)CapturePickPalette(n,pick);
                 if (native != fixed) SetRam16(pickAt, fixed);
                 std::fprintf(stderr,
                     "XMVSF 87.500 native select P%d PICK%d: native=%04X mapped=%04X count=%u\n",
@@ -735,7 +749,7 @@ void ApplyCustomTeamPicksBeforeMatch() {
             SetRam16(kPicks + static_cast<uint32_t>(n * 4u + pick * 2u),
                      g_committed[n][pick]);
             g_paletteTeam[n][pick]=g_committed[n][pick];
-            g_palettePick[n][pick]=port::xmvsf_select_palette::Current().Selected(n,g_committed[n][pick]);
+            g_palettePick[n][pick]=g_committedPalette[n][pick];
         }
     }
     g_commitPending = false;
@@ -758,7 +772,7 @@ static void TransformSelectionPalette(native_video::PaletteUpload& upload){
         for(unsigned side=0;side<2;++side)for(unsigned pick=0;pick<2;++pick){
             const unsigned id=g_committed[side][pick];
             if(!Catalog::ValidId(id)||!(Ram8(kPlayersIn)&(1u<<side)))continue;
-            const unsigned selected=catalog.Selected(side,id);
+            const unsigned selected=g_committedPalette[side][pick];
             const auto* base=catalog.Get(id,0);const auto* wanted=catalog.Get(id,selected);
             if(!selected||!base||!wanted)continue;
             const unsigned first=4+side*10+pick*5;
