@@ -13,6 +13,21 @@ No emulator, gameplay, screenshots, or compilation required. Python standard lib
 
 Verified ROM anchors: map pointer tables 0xAD090/0xAD0E0/0xAD130, scroll 1 metatiles 0x110000 and block table 0x116800, scroll 2 blocks 0x120000, scroll 3 blocks 0x118000, stage palettes 0x100000/0x105000/0x10A000. Graphics mapping follows FBNeo S9263B. All assets stay local.
 
+## Stage actors and stateful animation
+
+The three scroll atlases alone are NOT a complete stage. SF2HF loads 123 native stage actors across the 12 fighter stages via the pointer table at 0xA3A20 (count-minus-one, 12-byte spawn records). Every stage exports `actors.json` with native coordinates, scroll, depth, selector, subselector, and resolved pool-8 handler. Unresolved actors are explicitly marked. Native dispatch 0x1C76A, stage OBJ palette 0xADC80, image coordinate lookup 0xA1284. Guile selector 0x19 exports `jet_cockpit.png` and `jet_tail.png` from actual OBJ image records, not screenshots. Guile selector 0x00 and Balrog selector 0x06 export original 8-byte scroll-animation records with duration, flags, image patch tile data and loop target. Balrog includes the round-over transition, position changes, and bird child-spawn metadata; the bird trajectory/frame data is still pending. Frame patches are stored as tile data, not yet animated by a viewer.
+
+Reference sources (do not substitute other revisions' addresses or third-party ripped artwork for the local ROM):
+- [SF2 World Warrior rewrite: stage actor initializer](https://github.com/dasi/sf2ww/blob/main/FistBlue/lib.c)
+- [Actor state handlers](https://github.com/dasi/sf2ww/blob/main/FistBlue/actions/actions.c)
+- [Native sprite assembly](https://github.com/dasi/sf2ww/blob/main/FistBlue/sprite.c)
+- [CPS-1 graphics study](https://fabiensanglard.net/cps1_gfx/index.html) (Guile cockpit/tail are OBJ)
+- [SF2 row scrolling](https://sf2platinum.wordpress.com/2020/10/15/row-scrolling-for-parallax-effects/)
+- [SF2 ROM lineage](https://github.com/ROMArchaeology/sf2-lineage)
+- [Arcade sprite sheet comparison](https://www.spriters-resource.com/arcade/streetfighter2/)
+
+Next: complete native actor/image coverage, including all animation types (scroll patches, OBJ clips, child actors, interactive props), then camera/row-scroll composition and a state-selectable stage/character viewer. Validate completeness against the original ROM and use ripped images as visual comparisons only.
+
 ## Optional runtime reference capture
 
 ROM: `F:\xmvsf-recomp\rom\sf2hf.zip` (local only). Use the same UCRT64 toolchain as the existing project.
