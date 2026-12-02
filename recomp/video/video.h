@@ -137,6 +137,8 @@ public:
     bool customCombatHud = false; // keep native HUD hidden when authored art is ready
     void* customStageUser = nullptr;
     const uint32_t* (*customStageLine)(void*,int) = nullptr;
+    // Camera snapshot travels with the actual CPS-2 latched object list.
+    void (*customStageLatch)(void*,const uint8_t*,size_t,uint64_t) = nullptr;
     unsigned hudShockFrame = 0;
     int hudShockPhase = -1;
     unsigned hudShockGameStep = 0; // native FF5104, separate from FF5000 status

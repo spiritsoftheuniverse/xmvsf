@@ -62,6 +62,9 @@ def main() -> int:
     assert "customStage.Select(" in frontend
     assert "SetFeatureForNow(session::kStageFeature,6)" in frontend
     assert "customStageLine" in frontend
+    assert "customStageLatch" in frontend and "customStage.Prepare(" not in frontend
+    machine = (RECOMP / "machine/machine.cpp").read_text(encoding="utf-8")
+    assert "video.customStageLatch(video.customStageUser,ram.data(),ram.size(),frame);" in machine
     stage = (RECOMP / "port/xmvsf_custom_stages.h").read_text(encoding="utf-8")
     video = (RECOMP / "port/xmvsf_fd_video.h").read_text(encoding="utf-8")
     audio = (RECOMP / "port/xmvsf_stage_audio.h").read_text(encoding="utf-8")
@@ -106,6 +109,9 @@ def main() -> int:
         subprocess.run([compiler, "-std=c++20", str(smoke), "-o",
                         str(exe)], check=True)
         subprocess.run([str(exe)], check=True)
+        raster = Path(tmp) / "stage_raster.exe"
+        subprocess.run([compiler, "-std=c++20", str(SRC / "tests/test_stage_raster_smoke.cpp"), "-o", str(raster)], check=True)
+        subprocess.run([str(raster)], check=True)
         # Compile the real stage headers together, not merely their path strings.
         stage_smoke = Path(tmp) / "stage_smoke.cpp"
         stage_smoke.write_text(

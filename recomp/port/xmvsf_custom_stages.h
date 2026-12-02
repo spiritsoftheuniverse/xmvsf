@@ -3,6 +3,9 @@
 #pragma once
 #include "xmvsf_home.h"
 #include "xmvsf_fd_video.h"
+#include "xmvsf_stage_raster.h"
+#include <chrono>
+#include <cstdlib>
 #include <array>
 #include <cmath>
 #include <map>
@@ -18,6 +21,7 @@ class CustomStage {
     struct Atlas { Image base,sheet; int x=0,y=0,columns=1; std::vector<Cell> cells; };
     struct WilyLayer { double xs=1,ys=1,xoff=0,yoff=0; std::array<Atlas,3> atlas; };
     std::vector<Layer> layers_;
+    std::map<std::string,std::vector<size_t>> guileActors_;
     std::array<WilyLayer,3> wily_{};
     Layer skyFill_,natural_;
     struct PoseSheet { Image image; int x=0,y=0,w=0,h=0; std::vector<int> cycle; };
@@ -73,6 +77,7 @@ class CustomStage {
     };
     struct RailPixel {int16_t along=0,normal=0;uint8_t lane=0,alpha=0;};
     std::vector<RailPixel> fdMask_;
+    std::vector<uint32_t> fdSky_;
     static void AddColor(uint32_t& dst,unsigned r,unsigned g,unsigned b){
         dst=0xff000000u|std::min(255u,(dst&255u)+r)|
             (std::min(255u,((dst>>8)&255u)+g)<<8)|
@@ -113,14 +118,18 @@ class CustomStage {
                 ((c>>8)&255u)*30u*alpha/25500u,((c>>16)&255u)*30u*alpha/25500u);
         }
     }
-    void DrawFdSky(int cameraX,int cameraY,unsigned elapsed){
+    void PrepareFdSky(){
+        fdSky_.resize(W*H);
         for(int y=0;y<H;++y)for(int x=0;x<W;++x){
             const int blue=std::max(0,100-std::abs(x-238)*100/270);
             const int red=std::max(0,100-std::abs(x-82)*100/190);
-            pixels_[size_t(y)*W+x]=0xff000000u|unsigned(3+red/15+y/110)|
+            fdSky_[size_t(y)*W+x]=0xff000000u|unsigned(3+red/15+y/110)|
                 (unsigned(4+blue/25)<<8)|(unsigned(13+blue/9+(H-y)/90)<<16);
         }
-        const unsigned status=ram_[0x5000];
+    }
+    void DrawFdSky(int cameraX,int cameraY,unsigned elapsed){
+        std::copy(fdSky_.begin(),fdSky_.end(),pixels_.begin());
+        const unsigned status=camera_.phase;
         if(status<8u)fdCombatStart_=~uint64_t(0);
         else if(fdCombatStart_==~uint64_t(0)||frame_<fdCombatStart_)fdCombatStart_=frame_;
         if(fdCombatStart_!=~uint64_t(0))fdVideo_.Paint(frame_-fdCombatStart_,pixels_);
@@ -147,12 +156,12 @@ class CustomStage {
     static std::vector<int> Ints(const std::string& row){
         std::vector<int> out;for(const auto& n:Fields(row,','))out.push_back(std::stoi(n));return out;
     }
-    std::array<uint32_t,W*H> canvas_{};
     std::vector<uint32_t> pixels_;
     unsigned id_=0;
-    const uint8_t* ram_=nullptr;
-    size_t ramSize_=0;
+    StageCamera camera_{};
     uint64_t frame_=0,painted_=~uint64_t(0),entered_=~uint64_t(0);
+    unsigned profileCount_=0;
+    double profileSum_=0,profileMax_=0;
     int groundX_=-81,groundY_=0,groundW_=1106,groundH_=471,cropStart_=205;
     static std::vector<std::string> Fields(const std::string& s,char sep='\t'){
         std::vector<std::string> fields;std::istringstream in(s);std::string f;
@@ -190,6 +199,8 @@ class CustomStage {
             }
         }
         if(layers_.empty())throw std::runtime_error("empty stage manifest");
+        if(guile)for(size_t i=0;i<layers_.size();++i)
+            if(layers_[i].role=="actor")guileActors_[layers_[i].group].push_back(i);
     }
     void LoadPose(const std::string& root,const char* name,PoseSheet& p){
         std::ifstream in(FindAsset((root+name).c_str()));
@@ -256,17 +267,12 @@ class CustomStage {
     }
     void Draw(const Image& a,int x,int y,int w=0,int h=0,int opacity=255){
         if(!a.Valid())return;
-        Blit(pixels_,W,H,a,{0,0,a.width,a.height},{x,y,w?w:a.width,h?h:a.height},255,opacity);
+        StageBlit(pixels_,W,H,a,{0,0,a.width,a.height},{x,y,w?w:a.width,h?h:a.height},255,opacity);
     }
     void Flip(const Image& a,int x,int y,bool flip,int w=0,int h=0){
         if(!a.Valid())return;
         w=w?w:a.width;h=h?h:a.height;
-        if(!flip){Draw(a,x,y,w,h);return;}
-        const int x0=std::max(0,x),x1=std::min(W,x+w),y0=std::max(0,y),y1=std::min(H,y+h);
-        for(int py=y0;py<y1;++py)for(int px=x0;px<x1;++px){
-            const int sx=a.width-1-int(int64_t(px-x)*a.width/w),sy=int(int64_t(py-y)*a.height/h);
-            Blend(pixels_[size_t(py)*W+px],a.pixels[size_t(sy)*a.width+sx]);
-        }
+        StageBlit(pixels_,W,H,a,{0,0,a.width,a.height},{x,y,w,h},255,255,flip);
     }
     const Layer* Sigma(const std::string& role)const{
         for(const auto& l:sigmaFrames_)if(l.role==role)return &l;return nullptr;
@@ -317,10 +323,10 @@ class CustomStage {
             for(int y=yy;y<H;y+=b.height){
                 if(side){
                     for(int px=edge;px<W;px+=w)if(px+w>0)
-                        Blit(pixels_,W,H,b,{sx,0,w,b.height},{px,y,w,b.height});
+                        StageBlit(pixels_,W,H,b,{sx,0,w,b.height},{px,y,w,b.height});
                 }else{
                     for(int px=edge;px+w>0;px-=w)if(px<W)
-                        Blit(pixels_,W,H,b,{sx,0,w,b.height},{px,y,w,b.height});
+                        StageBlit(pixels_,W,H,b,{sx,0,w,b.height},{px,y,w,b.height});
                 }
             }
         }
@@ -342,7 +348,7 @@ class CustomStage {
         if(!p.image.Valid()||p.cycle.empty()||p.w<1||p.h<1)return;
         const int n=p.cycle[phase%p.cycle.size()];
         if(n<0||p.w>p.image.width||n>=p.image.height/p.h)return;
-        Blit(pixels_,W,H,p.image,{0,n*p.h,p.w,p.h},{p.x-sx,p.y-sy,p.w,p.h});
+        StageBlit(pixels_,W,H,p.image,{0,n*p.h,p.w,p.h},{p.x-sx,p.y-sy,p.w,p.h});
     }
     void DrawWily(int x,int y,unsigned elapsed){
         x=std::clamp(x,-64,317);y=std::clamp(y,-14,256);
@@ -360,7 +366,7 @@ class CustomStage {
                     if(c.state<0||!a.sheet.Valid())continue;
                     const int tx=(c.state%a.columns)*16,ty=(c.state/a.columns)*16;
                     if(tx<0||ty<0||tx+c.w>a.sheet.width||ty+c.h>a.sheet.height)continue;
-                    Blit(pixels_,W,H,a.sheet,{tx,ty,c.w,c.h},{a.x+c.x-sx,a.y+c.y-sy,c.w,c.h});
+                    StageBlit(pixels_,W,H,a.sheet,{tx,ty,c.w,c.h},{a.x+c.x-sx,a.y+c.y-sy,c.w,c.h});
                 }
             }
             if(i==0){
@@ -369,7 +375,7 @@ class CustomStage {
                 if(alpha){
                     const auto& upper=l.atlas[0];const auto& a=l.atlas[2];
                     const int cap=std::clamp(328-upper.y,0,upper.base.height);
-                    if(cap)Blit(pixels_,W,H,upper.base,{0,0,upper.base.width,cap},
+                    if(cap)StageBlit(pixels_,W,H,upper.base,{0,0,upper.base.width,cap},
                         {upper.x-sx,upper.y-sy,upper.base.width,cap},255,alpha);
                     for(const auto& c:a.cells){
                         auto it=factoryCycle_.find({c.x,c.y});if(it==factoryCycle_.end())continue;
@@ -377,7 +383,7 @@ class CustomStage {
                         if(state<0||!a.sheet.Valid())continue;
                         const int tx=(state%a.columns)*16,ty=(state/a.columns)*16;
                         if(tx+c.w>a.sheet.width||ty+c.h>a.sheet.height)continue;
-                        Blit(pixels_,W,H,a.sheet,{tx,ty,c.w,c.h},
+                        StageBlit(pixels_,W,H,a.sheet,{tx,ty,c.w,c.h},
                             {a.x+c.x-sx,a.y+c.y-256-sy,c.w,c.h},255,alpha);
                     }
                 }
@@ -414,10 +420,8 @@ class CustomStage {
                 if(l->role=="sky")Tile(l->image,px-int(elapsed/18),py);
                 else Draw(l->image,px,py);
             }
-            std::map<std::string,std::vector<const Layer*>> actors;
-            for(const auto& l:layers_)if(l.role=="actor")actors[l.group].push_back(&l);
-            for(const auto& [name,frames]:actors){
-                (void)name;const auto& l=*frames[(elapsed/10)%frames.size()];
+            for(const auto& [name,frames]:guileActors_){
+                (void)name;const auto& l=layers_[frames[(elapsed/10)%frames.size()]];
                 Draw(l.image,l.x-groundX_-crop,l.y-groundY_+H-groundH_+256-y);
             }
         }else if(id_==5){
@@ -448,30 +452,35 @@ class CustomStage {
             DrawBoomerWalls(b,x,top,elapsed);
             Draw(a,(WorldW-a.width)/2-x,top+WorldH-a.height+boomerOffset_);
         }
-        std::copy(pixels_.begin(),pixels_.end(),canvas_.begin());
-    }
-    int Word(size_t at)const{
-        const unsigned word=unsigned(ram_[at])*256u+ram_[at+1];
-        return word&0x8000u?int(word)-65536:int(word);
     }
     const uint32_t* Line(int line){
-        if(!id_||!ram_||ramSize_<=0x5251u||line<0||line>=H)return nullptr;
-        const unsigned phase=ram_[0x5000],step=unsigned(ram_[0x5104])*256u+ram_[0x5105];
-        // Same stage-05 camera and lifecycle as the original SDL2 scenes.
-        if(ram_[0x5113]!=5u||phase<2u||phase>12u||step<5u||step>8u){entered_=fdCombatStart_=~uint64_t(0);return nullptr;}
+        if(!id_||!camera_.active||line<0||line>=H)return nullptr;
         if(entered_==~uint64_t(0)||frame_<entered_)entered_=frame_;
-        if(painted_!=frame_){Paint(Word(0x524c)+64,Word(0x5250));painted_=frame_;}
-        return canvas_.data()+size_t(line)*W;
+        if(painted_!=frame_){
+            static const bool profile=std::getenv("XMVSF_STAGE_PROFILE")!=nullptr;
+            const auto start=profile?std::chrono::steady_clock::now():std::chrono::steady_clock::time_point{};
+            Paint(camera_.x,camera_.y);painted_=frame_;
+            if(profile){
+                const double ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
+                profileSum_+=ms;profileMax_=std::max(profileMax_,ms);
+                if(++profileCount_==120){
+                    std::fprintf(stderr,"XMVSF_STAGE_PROFILE id=%u frame=%llu paint_avg_ms=%.3f paint_max_ms=%.3f camera=%d,%d\n",
+                        id_,static_cast<unsigned long long>(frame_),profileSum_/profileCount_,profileMax_,camera_.x,camera_.y);
+                    profileCount_=0;profileSum_=profileMax_=0;
+                }
+            }
+        }
+        return pixels_.data()+size_t(line)*W;
     }
 public:
     unsigned Id()const{return id_;}
-    void Clear(){id_=0;layers_.clear();wily_={};skyFill_={};natural_={};chimney_={};vapor_={};factoryCycle_.clear();wilyActors_.clear();sigmaFrames_.clear();reaper_=Reaper{};boomerOffset_=boomerSpread_=0;fdVideo_.Clear();fdMask_.clear();fdCombatStart_=~uint64_t(0);ram_=nullptr;painted_=entered_=~uint64_t(0);}
+    void Clear(){id_=0;layers_.clear();guileActors_.clear();wily_={};skyFill_={};natural_={};chimney_={};vapor_={};factoryCycle_.clear();wilyActors_.clear();sigmaFrames_.clear();reaper_=Reaper{};boomerOffset_=boomerSpread_=0;fdVideo_.Clear();fdMask_.clear();fdSky_.clear();fdCombatStart_=~uint64_t(0);camera_={};profileCount_=0;profileSum_=profileMax_=0;painted_=entered_=~uint64_t(0);}
     bool Select(unsigned id){
         Clear();if(!id)return true;
         try{
             switch(id){
             case 1:LoadWily();break;
-            case 2:Add("finaldestination.png","platform");PrepareFdMask(layers_.front().image);fdVideo_.Start();break;
+            case 2:Add("finaldestination.png","platform");PrepareFdMask(layers_.front().image);PrepareFdSky();fdVideo_.Start();break;
             case 3:Manifest("guilestage/extracted/",true);break;
             case 4:Add("sigmastage/sigmastage.png","base");LoadSigma();break;
             case 5:
@@ -496,8 +505,15 @@ public:
             std::fprintf(stderr,"XMVSF custom stage %u unavailable: %s\n",id,e.what());Clear();return false;
         }
     }
+    // Called at the actual OAM latch, before the visible raster starts.
+    // Capture by value: never re-read live work RAM halfway through a picture.
     void Prepare(const uint8_t* ram,size_t size,uint64_t frame){
-        ram_=ram;ramSize_=size;frame_=frame;
+        camera_=StageCamera::Read(ram,size);
+        frame_=frame;painted_=~uint64_t(0);
+        if(!camera_.active)entered_=fdCombatStart_=~uint64_t(0);
+    }
+    static void Latch(void* self,const uint8_t* ram,size_t size,uint64_t frame){
+        if(self)static_cast<CustomStage*>(self)->Prepare(ram,size,frame);
     }
     static const uint32_t* Scanline(void* self,int line){return self?static_cast<CustomStage*>(self)->Line(line):nullptr;}
 };

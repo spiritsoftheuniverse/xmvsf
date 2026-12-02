@@ -260,6 +260,8 @@ void Machine::RunLine() {
         } else {
             video.latchedObjectBank = m_objectBank;
             video.LatchObjects(&objectRam[m_objectBank ? 0x2000 : 0], m_extra ? objectsFromExtra[m_objectBank ? 1 : 0] : nullptr);
+            if(video.customStageLatch)
+                video.customStageLatch(video.customStageUser,ram.data(),ram.size(),frame);
             if (nativeVideo.Active()) {
                 nativeVideo.frame = frame;
                 nativeVideo.BoardObjects(native_video::DecodeObjects(&objectRam[m_objectBank ? 0x2000 : 0], objectRegs,

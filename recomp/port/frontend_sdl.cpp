@@ -1621,10 +1621,10 @@ int RunWindowed(Port &port) {
             port.machine->video.hudShock= combatHud.Ready();
             port.machine->video.customCombatHud= combatHud.Ready();
             port.machine->captureStunDepth=stunVisible || combatHud.Ready();
-            customStage.Prepare(port.machine->ram.data(),port.machine->ram.size(),uint64_t(port.machine->frame));
             port.machine->soundtrack.customXmvsfStageMusic=stageAudio.Ready();
             port.machine->video.customStageUser=customStage.Id()?&customStage:nullptr;
             port.machine->video.customStageLine=customStage.Id()?&xmvsf_home::CustomStage::Scanline:nullptr;
+            port.machine->video.customStageLatch=customStage.Id()?&xmvsf_home::CustomStage::Latch:nullptr;
         }
         // Optional one-shot automatic diagnostic: begin before the next
         // native selection tick. Never use a keyboard event to arm it.

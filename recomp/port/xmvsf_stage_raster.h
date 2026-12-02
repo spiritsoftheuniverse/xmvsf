@@ -1,0 +1,68 @@
+// Native stage-05 camera snapshot and exact nearest-neighbor CPU stage blitter.
+// No SDL, guest writes, allocations or per-pixel coordinate division.
+#pragma once
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
+namespace port::xmvsf_home {
+struct StageCamera {
+    int x=0,y=256;
+    unsigned phase=0;
+    bool active=false;
+    static StageCamera Read(const uint8_t* ram,size_t size){
+        StageCamera out;
+        if(!ram||size<=0x5251u)return out;
+        const auto word=[&](size_t at){
+            const unsigned v=unsigned(ram[at])*256u+ram[at+1];
+            return v&0x8000u?int(v)-65536:int(v);
+        };
+        out.phase=ram[0x5000];
+        const int step=word(0x5104);
+        out.active=ram[0x5113]==5u&&out.phase>=2u&&out.phase<=12u&&step>=5&&step<=8;
+        if(out.active){out.x=word(0x524c)+64;out.y=word(0x5250);}
+        return out;
+    }
+};
+struct StageRect {int x,y,w,h;};
+
+inline void StageBlend(uint32_t& dst,uint32_t src,int opacity,int light){
+    const int alpha=int(src>>24)*opacity/255;
+    if(alpha<1)return;
+    if(alpha==255&&light==255){dst=src;return;}
+    const int inv=255-alpha;
+    const int sr=int(src&255u)*light/255,sg=int((src>>8)&255u)*light/255,sb=int((src>>16)&255u)*light/255;
+    const int r=(int(dst&255u)*inv+sr*alpha+127)/255;
+    const int g=(int((dst>>8)&255u)*inv+sg*alpha+127)/255;
+    const int b=(int((dst>>16)&255u)*inv+sb*alpha+127)/255;
+    dst=0xff000000u|uint32_t(b)<<16|uint32_t(g)<<8|uint32_t(r);
+}
+
+template<class Image>
+inline void StageBlit(std::vector<uint32_t>& target,int width,int height,const Image& source,
+                      StageRect crop,StageRect rect,int brightness=255,int opacity=255,bool flip=false){
+    if(!source.Valid()||width<1||width>384||height<1||crop.w<=0||crop.h<=0||rect.w<=0||rect.h<=0||opacity<=0)return;
+    const int x0=std::max(0,rect.x),y0=std::max(0,rect.y);
+    const int x1=std::min(width,rect.x+rect.w),y1=std::min(height,rect.y+rect.h);
+    if(x0>=x1||y0>=y1)return;
+    std::array<int,384> columns;
+    for(int x=x0;x<x1;++x){
+        const int sx=int(int64_t(x-rect.x)*crop.w/rect.w);
+        columns[size_t(x-x0)]=std::clamp(crop.x+(flip?crop.w-1-sx:sx),0,source.width-1);
+    }
+    const bool direct=!flip&&crop.w==rect.w&&crop.x+x0-rect.x>=0&&crop.x+x1-rect.x<=source.width;
+    for(int y=y0;y<y1;++y){
+        const int sy=std::clamp(crop.y+int(int64_t(y-rect.y)*crop.h/rect.h),0,source.height-1);
+        const auto* row=source.pixels.data()+size_t(sy)*source.width;
+        auto* dst=target.data()+size_t(y)*width+x0;
+        if(direct){
+            const auto* src=row+crop.x+x0-rect.x;
+            for(int x=0;x<x1-x0;++x)StageBlend(dst[x],src[x],opacity,brightness);
+        }else{
+            for(int x=0;x<x1-x0;++x)StageBlend(dst[x],row[columns[size_t(x)]],opacity,brightness);
+        }
+    }
+}
+}
