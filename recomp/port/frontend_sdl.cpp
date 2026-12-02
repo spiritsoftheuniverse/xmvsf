@@ -51,6 +51,7 @@
 namespace cps2recomp {
 uint16_t ChoosingVisualCharacterId(unsigned side);
 uint16_t ChoosingVisualCommittedId(unsigned side, unsigned pick);
+int ChoosingMatchPalette(unsigned side,unsigned pick,unsigned id);
 void StartLocalVersusBoot(Machine& machine);
 bool LocalVersusBooting();
 void CancelLocalVersusBoot();
@@ -1662,8 +1663,17 @@ int RunWindowed(Port &port) {
                 replayKeyEvidence("AUTO SELECT STOP");
             }
         }
+        std::array<int,4> matchPalette{{-1,-1,-1,-1}};
+        if(homeEnabled){
+            const auto& ram=port.machine->ram;
+            for(unsigned side=0;side<2;++side)for(unsigned pick=0;pick<2;++pick){
+                const unsigned at=0x50b0u+side*4u+pick*2u;
+                matchPalette[side*2u+pick]=ChoosingMatchPalette(side,pick,
+                    unsigned(ram[at])*256u+ram[at+1]);
+            }
+        }
         combatHud.Observe(port.machine->ram,static_cast<std::uint64_t>(port.machine->frame),
-                          homeEnabled&&!cps2recomp::model::On(),XmvsfHudClock(port.machine->ram[0x5008]),XmvsfTrainingPoints());
+                          homeEnabled&&!cps2recomp::model::On(),XmvsfHudClock(port.machine->ram[0x5008]),XmvsfTrainingPoints(),matchPalette);
         stunBar.Observe(port.machine->ram,static_cast<std::uint64_t>(port.machine->frame),
                         stunVisible && !cps2recomp::model::On());
         // The captured ROM stays in step 04 throughout the VS screen.
@@ -1949,7 +1959,20 @@ int RunWindowed(Port &port) {
             static std::vector<uint32_t> selectFighters;
             if(announcement){
                 selectFighters.assign(384u*224u,0u);
-                port.machine->video.PaintSelectionFighters(selectFighters.data());
+                // Four source banks, each assigned to its accepted team slot.
+                // Unjoined sides retain the native CPU colors verbatim.
+                std::array<std::array<uint16_t,16>,4> fighterPens{};
+                unsigned customBanks=0;
+                for(unsigned side=0;side<2;++side)for(unsigned pick=0;pick<2;++pick){
+                    const unsigned i=side*2u+pick;
+                    const int slot=matchPalette[i];
+                    const auto* chosen=slot>=0?xmvsf_select_palette::Current().Get(nativePick(side,pick),unsigned(slot)):nullptr;
+                    if(chosen){
+                        std::copy_n(chosen->pens.begin(),16,fighterPens[i].begin());
+                        customBanks|=1u<<i;
+                    }
+                }
+                port.machine->video.PaintSelectionFighters(selectFighters.data(),fighterPens,customBanks);
             }
             // Real ROM acceptance counts: the selector's inversion/blink
             // ends as soon as a side accepts its second character, while
