@@ -3,13 +3,13 @@ import struct,json
 from pathlib import Path
 from export_png import encode_png
 
-def export_static(p,g,folder,actor):
+def export_static(p,g,folder,actor,stage=2):
     sub=actor["subselector"]
     table=0x1cb18
     pc=table+struct.unpack_from(">H",p,table+2*sub)[0]
     ticks,flags,img=struct.unpack_from(">HHI",p,pc)
     count,attr,dim,ox,oy=struct.unpack_from(">3H2h",p,img)
-    if (ticks,flags)!=(0xffff,0x8000) or not 6<=sub<=9:
+    if (ticks,flags)!=(0xffff,0x8000) or not (stage==2 and 6<=sub<=9 or stage==4 and 10<=sub<=11):
         raise ValueError("Blanka fixed OBJ signature mismatch")
     paired=bool(count&0x8000);count&=0x7fff
     coord=0xa1284+struct.unpack_from(">H",p,0xa1284+2*dim)[0]
@@ -31,7 +31,7 @@ def export_static(p,g,folder,actor):
         raise ValueError("Unsupported Blanka OBJ descriptor")
     left=min(t[2] for t in tiles);top=min(t[3] for t in tiles)
     width=max(t[2] for t in tiles)+16-left;height=max(t[3] for t in tiles)+16-top
-    pix=bytearray(width*height*4);pal=struct.unpack_from(">256H",p,0xadc80+2*0x200)
+    pix=bytearray(width*height*4);pal=struct.unpack_from(">256H",p,0xadc80+stage*0x200)
     for tile,a,x,y in tiles:
         for ty in range(16):
             for tx in range(16):
@@ -44,17 +44,17 @@ def export_static(p,g,folder,actor):
     name=f"static_prop_{actor['index']:03d}.png"
     (folder/name).write_bytes(encode_png(pix,width,height))
     actor["classification"]="static_verified"
-    actor["static_evidence"]="selector 01 subselectors 6-9 use fixed image, no animation tick or position update"
+    actor["static_evidence"]="selector 01 fixed-image subselector %d; no animation tick or position update"%sub
     actor["status"]="native stationary OBJ image extracted"
     actor["clips"]["static"]=dict(script=hex(pc),image=hex(img),file=name,width=width,height=height,
                                   origin_x=left,origin_y=top,tiles=tiles,ticks=ticks,flags=flags)
 
-def export_regions(p,g,folder,maps,entries,original,actors):
+def export_regions(p,g,folder,maps,entries,original,actors,selector=8,expected=9):
     from scene_export import W,H,SIZE,LAYER,frame_tiles,stamp,save
     from stage_extract import tile_rgba
     results=[]
     for actor in actors:
-        if actor["pool"]!=8 or actor["selector"]!=8: continue
+        if actor["pool"]!=8 or actor["selector"]!=selector: continue
         idx=actor["index"];layer=LAYER[actor["scroll"]];size=SIZE[layer]
         origin=(actor["x"]//size,((~actor["y"])&511)//size)
         dest=folder/"actors"/f"{idx:03d}";dest.mkdir(parents=True,exist_ok=True)
@@ -80,5 +80,5 @@ def export_regions(p,g,folder,maps,entries,original,actors):
                             native_x=actor["x"],native_y=actor["y"],scroll_attachment=actor["scroll"],
                             contains_background=True,composite="replace_rgba",clips=clips,transition=actor.get("transition"),
                             frame_count=sum(len(v["frames"]) for v in actor["clips"].values())))
-    if len(results)!=9: raise ValueError("Expected nine Blanka crowd regions")
+    if len(results)!=expected: raise ValueError(f"Expected {expected} native animation regions")
     return results
