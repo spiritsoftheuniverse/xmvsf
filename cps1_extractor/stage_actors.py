@@ -183,11 +183,11 @@ def extract_actors(p,g,out):
                 "delay_ticks":[60,120,180,60,120,60,180,120],"active_ticks":112,
                 "round_over":"wait until active trumpets finish, then start all four round-over clips"}
             for sub in range(4):
-                scroll=p[0x1ed62+sub]
-                x,y=struct.unpack_from(">2H",p,0x1ed66+sub*4)
+                scroll=p[0x1ed64+sub]
+                x,y=struct.unpack_from(">2H",p,0x1ed68+sub*4)
                 # Native child initialization: scroll/x/y from the table,
                 # subselector 1..4. Animation is triggered, not continuous.
-                records.append(dict(index=len(records),record=hex(0x1ed66+sub*4),
+                records.append(dict(index=len(records),record=hex(0x1ed68+sub*4),
                     pool=8,selector=7,subselector=sub+1,step=0,scroll=scroll,user=0,
                     depth=0,x=x,y=y,handler="0x1ec1a",classification="stateful",
                     parent=controller["index"],status="native elephant resting pose and triggered animation",
