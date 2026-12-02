@@ -37,6 +37,47 @@ inline constexpr int RyuParallaxX(int layerX,int nativeX,int rate){
     return layerX-192-(nativeX-296)*rate/100;
 }
 struct StageRect {int x,y,w,h;};
+// Mystic Cavern's five source layers share the full 768x471 canvas.
+// Each A/B pair uses one registration and one emulated-frame fade clock.
+inline constexpr StageRect CaveLayerRect(int cameraX,int cameraY,int rate){
+    return {-(192+(std::clamp(cameraX,0,384)-192)*rate/100),
+            224-471+(256-std::clamp(cameraY,-14,256))*rate/100,768,471};
+}
+inline constexpr int CaveFade(unsigned elapsed,unsigned period){
+    const unsigned t=elapsed%period,half=period/2;
+    const unsigned p=(t<=half?t:period-t)*255u/half;
+    return int((p*p*(765u-2u*p)+32512u)/65025u);
+}
+// Blend A/B in premultiplied space directly onto the backdrop, not
+// two successive translucent draws (which dim identical transparent art).
+inline uint32_t CaveBlend(uint32_t dst,uint32_t a,uint32_t b,int fade){
+    const unsigned wa=(a>>24)*unsigned(255-fade),wb=(b>>24)*unsigned(fade);
+    const unsigned coverage=wa+wb;
+    if(!coverage)return dst;
+    if(a==b&&coverage==65025u)return a;
+    const unsigned wd=65025u-coverage;
+    uint32_t out=0xff000000u;
+    for(unsigned shift:{0u,8u,16u}){
+        const unsigned v=(((a>>shift)&255u)*wa+((b>>shift)&255u)*wb+
+                         ((dst>>shift)&255u)*wd+32512u)/65025u;
+        out|=v<<shift;
+    }
+    return out;
+}
+template<class Image>
+inline void CavePairBlit(std::vector<uint32_t>& target,int width,int height,
+                         const Image& a,const Image& b,StageRect rect,int fade){
+    if(!a.Valid()||!b.Valid()||a.width!=rect.w||a.height!=rect.h||
+       b.width!=rect.w||b.height!=rect.h)return;
+    for(int y=std::max(0,rect.y);y<std::min(height,rect.y+rect.h);++y){
+        const size_t start=size_t(y-rect.y)*rect.w;
+        for(int x=std::max(0,rect.x);x<std::min(width,rect.x+rect.w);++x){
+            const size_t src=start+size_t(x-rect.x),dest=size_t(y)*width+x;
+            target[dest]=CaveBlend(target[dest],a.pixels[src],b.pixels[src],fade);
+        }
+    }
+}
+
 // Sigma: rear art travels at 45% of the native foreground camera.
 inline constexpr StageRect SigmaBackgroundRect(int w,int h,int cameraX,int cameraY){
     return {-(192+(std::clamp(cameraX,0,384)-192)*45/100),
