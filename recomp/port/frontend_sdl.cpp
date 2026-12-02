@@ -2023,7 +2023,8 @@ int RunWindowed(Port &port) {
                     (ram[0x5101u]&1u)!=0u&&ram[0x5180u]>=1u&&ram[0x5180u]<=3u,
                     (ram[0x5101u]&2u)!=0u&&ram[0x51A0u]>=1u&&ram[0x51A0u]<=3u,
                     session::InSession()&&!localVersus,announcement,cpuOpponent,
-                    (revealTeam[0]||revealTeam[1])?selectFighters.data():nullptr,gridCoverage,retainedP1,retainedP2)) {
+                    (revealTeam[0]||revealTeam[1])?selectFighters.data():nullptr,gridCoverage,retainedP1,retainedP2,
+                    matchPalette[0],matchPalette[2])) {
                 presenter.UseClassicMenuCanvas(false);
                 if(xmvsf_replay::Current().Active()){
                     // Read the completed machine framebuffer directly. Windowed()
