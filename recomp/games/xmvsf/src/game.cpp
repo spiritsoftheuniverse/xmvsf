@@ -85,6 +85,84 @@ static bool AkumaV4Live(){
         Ram8(xmvsf::kPlaying)!=0 && Ram8(xmvsf::kFight)==xmvsf::kFighting;
 }
 
+// Storm HP grab: replay 1934..2010, six hold ticks at 4 stun and
+// the release at 7 stun. Clamp those native B9 deductions individually.
+// Keep HP, animation, hitstop, and every other throw's stun untouched.
+namespace {
+struct StormGrabTick {
+    unsigned before=0,id=0,pick=0;
+    bool held=false,filtered=false;
+};
+StormGrabTick stormGrabTick[2]{};
+unsigned GrabWord(const uint8_t* r,unsigned at){
+    return unsigned(r[at])*256u+r[at+1];
+}
+bool StormGrabHeld(const uint8_t* r,unsigned side,bool release){
+    const unsigned a=0x4000u+side*0x400u,v=0x4400u-side*0x400u;
+    const unsigned action=GrabWord(r,a+0x60),victimAction=GrabWord(r,v+0x60);
+    const unsigned source=(unsigned(r[v+0x89])<<16)|(unsigned(r[v+0x8a])<<8)|r[v+0x8b];
+    return GrabWord(r,a+0x52)==4u&&GrabWord(r,a+0x40)==0x22u&&
+        GrabWord(r,a+6)==4u&&GrabWord(r,a+0xa0)==0x3202u&&
+        (action==0x2002u||(release&&action==0x2004u))&&
+        GrabWord(r,v+6)==8u&&GrabWord(r,v+0xa0)==0x3400u&&
+        (victimAction==0x2200u||victimAction==0x2204u||
+         (release&&victimAction==0x1c22u))&&source==(0xff0000u|a);
+}
+unsigned GrabStun(unsigned old,unsigned next){
+    if(!old||old>60u)return next;
+    const unsigned delta=(old-next)&255u;
+    // Native byte subtraction can wrap at zero. Preserve a true one-point
+    // threshold crossing, but not an original 4/7-point overdraw.
+    if(delta==4u||delta==7u||(next==0u&&old<=7u))return old-1u;
+    return next;
+}
+void StormGrabStunWrite(Machine& m,uint32_t address,uint16_t& value,unsigned size){
+    if(size!=1u&&size!=2u)return;
+    for(unsigned side=0;side<2;++side){
+        const unsigned v=0x4400u-side*0x400u;
+        if(address!=(0xff0000u|v)+(size==1u?0xb9u:0xb8u))continue;
+        auto& tick=stormGrabTick[side];
+        const auto* ram=m.ram.data();
+        if(!StormGrabHeld(ram,side,tick.held))return;
+        const unsigned old=ram[v+0xb9u],next=value&255u;
+        const unsigned clamped=GrabStun(old,next);
+        if(clamped!=next){
+            value=uint16_t((value&0xff00u)|clamped);
+            tick.filtered=true;
+        }
+        return;
+    }
+}
+void StormGrabBefore(Machine& m,bool enabled){
+    for(unsigned side=0;side<2;++side){
+        auto& tick=stormGrabTick[side];tick={};
+        if(!enabled)continue;
+        const unsigned v=0x4400u-side*0x400u;
+        const auto* ram=m.ram.data();
+        tick.held=StormGrabHeld(ram,side,false);
+        tick.before=ram[v+0xb9u];
+        tick.id=GrabWord(ram,v+0x52);tick.pick=ram[v+0x220]&1u;
+    }
+    // Selection has its own RAM override; the combat-only filter must
+    // never replace it while the chooser owns the bus.
+    if(enabled&&!m.selectionRamWriteOverride)
+        m.selectionRamWriteOverride=&StormGrabStunWrite;
+}
+void StormGrabAfter(Machine& m){
+    // A translated direct-RAM store may bypass the Machine bus. Repair
+    // only a captured hold/release deduction when no bus clamp ran.
+    for(unsigned side=0;side<2;++side){
+        auto& tick=stormGrabTick[side];
+        if(!tick.held||tick.filtered||!StormGrabHeld(m.ram.data(),side,true))continue;
+        const unsigned v=0x4400u-side*0x400u;
+        auto* ram=m.ram.data();
+        if(tick.id!=GrabWord(ram,v+0x52)||tick.pick!=(ram[v+0x220]&1u))continue;
+        ram[v+0xb9u]=uint8_t(GrabStun(tick.before,ram[v+0xb9u]));
+    }
+    if(m.selectionRamWriteOverride==&StormGrabStunWrite)m.selectionRamWriteOverride=nullptr;
+}
+}
+
 void DescribeEngine(); // engine.cpp
 void RegisterCoins(); // coins.cpp
 void CoinsFrame(Machine &machine);
@@ -196,6 +274,7 @@ void RegisterGame() {
         akumaMechanics.before(machine.ram.data(),machine.cpu.rom,machine.cpu.romSize,
             static_cast<unsigned>(machine.frame+1),AkumaV4Live());
         XmvsfWhiffMeterBefore(AkumaV4Live());
+        StormGrabBefore(machine,AkumaV4Live());
         xmvsf_f10::Capture::Get().BeforeCpu(machine);
     };
     // (the training aids see what the frame did before the cheats put things back)
@@ -208,6 +287,7 @@ void RegisterGame() {
             Ram8(xmvsf::kChoosing + xmvsf::kChoosingSize),
             Ram8(xmvsf::kFight), static_cast<unsigned>(machine.frame),
             Ram8(xmvsf::kPlaying) != 0 && machine.video.hudShock);
+        StormGrabAfter(machine); // before the native dizzy/replay observers
         XmvsfWhiffMeterAfter(); // before replay, HUD and training refill
         stormLightning.Frame(machine.ram.data(),AkumaV4Live());
         xmvsf_frames::After(machine); // sample native results before training and V4 host writes
