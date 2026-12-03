@@ -1,0 +1,135 @@
+{
+  "state": "fight",
+  "layer": 3,
+  "composite": "replace_rgba",
+  "contains_background": true,
+  "loop_target": "0x1f894",
+  "frames": [
+    {
+      "file": "native_fight_000.png",
+      "rect": [
+        800,
+        384,
+        32,
+        32
+      ],
+      "ticks": 60,
+      "pc": "0x1f894",
+      "next": "0x1f89c",
+      "flags": 0,
+      "tile_writes": [
+        [
+          0,
+          0,
+          1611,
+          30
+        ]
+      ]
+    },
+    {
+      "file": "native_fight_001.png",
+      "rect": [
+        800,
+        384,
+        32,
+        32
+      ],
+      "ticks": 12,
+      "pc": "0x1f89c",
+      "next": "0x1f8a4",
+      "flags": 0,
+      "tile_writes": [
+        [
+          0,
+          0,
+          1821,
+          16
+        ]
+      ]
+    },
+    {
+      "file": "native_fight_002.png",
+      "rect": [
+        800,
+        384,
+        32,
+        32
+      ],
+      "ticks": 12,
+      "pc": "0x1f8a4",
+      "next": "0x1f8ac",
+      "flags": 0,
+      "tile_writes": [
+        [
+          0,
+          0,
+          1820,
+          18
+        ]
+      ]
+    },
+    {
+      "file": "native_fight_003.png",
+      "rect": [
+        800,
+        384,
+        32,
+        32
+      ],
+      "ticks": 40,
+      "pc": "0x1f8ac",
+      "next": "0x1f8b4",
+      "flags": 0,
+      "tile_writes": [
+        [
+          0,
+          0,
+          1611,
+          30
+        ]
+      ]
+    },
+    {
+      "file": "native_fight_004.png",
+      "rect": [
+        800,
+        384,
+        32,
+        32
+      ],
+      "ticks": 12,
+      "pc": "0x1f8b4",
+      "next": "0x1f8bc",
+      "flags": 0,
+      "tile_writes": [
+        [
+          0,
+          0,
+          1821,
+          16
+        ]
+      ]
+    },
+    {
+      "file": "native_fight_005.png",
+      "rect": [
+        800,
+        384,
+        32,
+        32
+      ],
+      "ticks": 12,
+      "pc": "0x1f8bc",
+      "next": "0x1f894",
+      "flags": 32768,
+      "tile_writes": [
+        [
+          0,
+          0,
+          1820,
+          18
+        ]
+      ]
+    }
+  ]
+}

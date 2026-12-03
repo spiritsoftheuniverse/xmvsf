@@ -1,0 +1,36 @@
+[
+  {
+    "index": 0,
+    "record": "0xa3e7c",
+    "pool": 8,
+    "selector": 51,
+    "subselector": 5,
+    "step": 0,
+    "scroll": 0,
+    "user": 6,
+    "depth": 63,
+    "x": 781,
+    "y": 63,
+    "handler": "0x4f128",
+    "clips": {},
+    "status": "randomized native position; preserve as independent actor",
+    "classification": "stateful"
+  },
+  {
+    "index": 1,
+    "record": "0xa3e88",
+    "pool": 8,
+    "selector": 51,
+    "subselector": 5,
+    "step": 0,
+    "scroll": 0,
+    "user": 2,
+    "depth": 21,
+    "x": 463,
+    "y": 21,
+    "handler": "0x4f128",
+    "clips": {},
+    "status": "randomized native position; preserve as independent actor",
+    "classification": "stateful"
+  }
+]

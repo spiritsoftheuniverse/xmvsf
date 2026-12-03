@@ -1,0 +1,71 @@
+{
+  "stage_id": 9,
+  "stage": "Sagat",
+  "native_spawn_count": 2,
+  "dispatch_table": "0x1c76a",
+  "actors": [
+    {
+      "record": {
+        "index": 0,
+        "record": "0xa3e7c",
+        "pool": 8,
+        "selector": 51,
+        "subselector": 5,
+        "step": 0,
+        "scroll": 0,
+        "user": 6,
+        "depth": 63,
+        "x": 781,
+        "y": 63,
+        "handler": "0x4f128",
+        "clips": {},
+        "status": "spawn record verified; animation unresolved"
+      },
+      "handler_start": "0x4f128",
+      "inspection_end": "0x4f228",
+      "handler_bytes": "102e0002323b00064efb10020008006400680068542e00021d6e001100121d6e004600100c2e0005002166144eb840aa0240001e303b0016d06e00063d40000641fa0036102e00214ef840ce000f000100030002000300040006fff8fff1fffffffdfffefffdfffcfffa00084f194e714ef842404ef866b8000e002a00460062007e009a0000ffff80000004f256000000000000000000000000000000000004f1aeffff80000004f262000000000000000000000000000000000004f1caffff80000004f274000000000000000000000000000000000004f1e6ffff80000004f280000000000000000000000000000000000004f202ffff80000004f28e0000",
+      "lea_candidates": [
+        {
+          "pc": "0x4f168",
+          "opcode": "0x41fa",
+          "target": "0x4f1a0",
+          "target_bytes": "000e002a00460062007e009a0000ffff80000004f25600000000000000000000",
+          "status": "unverified aligned LEA candidate"
+        }
+      ]
+    },
+    {
+      "record": {
+        "index": 1,
+        "record": "0xa3e88",
+        "pool": 8,
+        "selector": 51,
+        "subselector": 5,
+        "step": 0,
+        "scroll": 0,
+        "user": 2,
+        "depth": 21,
+        "x": 463,
+        "y": 21,
+        "handler": "0x4f128",
+        "clips": {},
+        "status": "spawn record verified; animation unresolved"
+      },
+      "handler_start": "0x4f128",
+      "inspection_end": "0x4f228",
+      "handler_bytes": "102e0002323b00064efb10020008006400680068542e00021d6e001100121d6e004600100c2e0005002166144eb840aa0240001e303b0016d06e00063d40000641fa0036102e00214ef840ce000f000100030002000300040006fff8fff1fffffffdfffefffdfffcfffa00084f194e714ef842404ef866b8000e002a00460062007e009a0000ffff80000004f256000000000000000000000000000000000004f1aeffff80000004f262000000000000000000000000000000000004f1caffff80000004f274000000000000000000000000000000000004f1e6ffff80000004f280000000000000000000000000000000000004f202ffff80000004f28e0000",
+      "lea_candidates": [
+        {
+          "pc": "0x4f168",
+          "opcode": "0x41fa",
+          "target": "0x4f1a0",
+          "target_bytes": "000e002a00460062007e009a0000ffff80000004f25600000000000000000000",
+          "status": "unverified aligned LEA candidate"
+        }
+      ]
+    }
+  ],
+  "status": "first-pass audit; exact HF animation scripts and OBJ placement unresolved",
+  "reference": "World Warrior selector 0x14 has scroll and OBJ paths; HF identity must be verified locally",
+  "policy": "Do not merge unresolved actors or use candidate addresses as verified scripts."
+}

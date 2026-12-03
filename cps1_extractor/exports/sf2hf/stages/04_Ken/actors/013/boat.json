@@ -1,0 +1,118 @@
+{
+  "state": "fight",
+  "rendering": "transparent OBJ plus native Scroll 3 YOff",
+  "composite": "alpha_over",
+  "loop_target": "0x1ddc6",
+  "frames": [
+    {
+      "file": "boat_000.png",
+      "pc": "0x1ddc6",
+      "image": "0x1de8a",
+      "ticks": 16,
+      "flags": 0,
+      "next": "0x1ddde",
+      "scroll3_y_offset": 0,
+      "x": 576,
+      "y": 432,
+      "width": 1,
+      "height": 1
+    },
+    {
+      "file": "boat_001.png",
+      "pc": "0x1ddde",
+      "image": "0x1de94",
+      "ticks": 10,
+      "flags": 1,
+      "next": "0x1ddf6",
+      "scroll3_y_offset": 1,
+      "x": 320,
+      "y": 432,
+      "width": 480,
+      "height": 16
+    },
+    {
+      "file": "boat_002.png",
+      "pc": "0x1ddf6",
+      "image": "0x1dede",
+      "ticks": 12,
+      "flags": 2,
+      "next": "0x1de0e",
+      "scroll3_y_offset": 2,
+      "x": 320,
+      "y": 432,
+      "width": 480,
+      "height": 16
+    },
+    {
+      "file": "boat_003.png",
+      "pc": "0x1de0e",
+      "image": "0x1df28",
+      "ticks": 14,
+      "flags": 3,
+      "next": "0x1de26",
+      "scroll3_y_offset": 3,
+      "x": 320,
+      "y": 432,
+      "width": 480,
+      "height": 16
+    },
+    {
+      "file": "boat_004.png",
+      "pc": "0x1de26",
+      "image": "0x1df72",
+      "ticks": 16,
+      "flags": 4,
+      "next": "0x1de3e",
+      "scroll3_y_offset": 4,
+      "x": 320,
+      "y": 432,
+      "width": 480,
+      "height": 16
+    },
+    {
+      "file": "boat_005.png",
+      "pc": "0x1de3e",
+      "image": "0x1df28",
+      "ticks": 14,
+      "flags": 3,
+      "next": "0x1de56",
+      "scroll3_y_offset": 3,
+      "x": 320,
+      "y": 432,
+      "width": 480,
+      "height": 16
+    },
+    {
+      "file": "boat_006.png",
+      "pc": "0x1de56",
+      "image": "0x1dede",
+      "ticks": 12,
+      "flags": 2,
+      "next": "0x1de6e",
+      "scroll3_y_offset": 2,
+      "x": 320,
+      "y": 432,
+      "width": 480,
+      "height": 16
+    },
+    {
+      "file": "boat_007.png",
+      "pc": "0x1de6e",
+      "image": "0x1de94",
+      "ticks": 10,
+      "flags": 32769,
+      "next": "0x1ddc6",
+      "scroll3_y_offset": 1,
+      "x": 320,
+      "y": 432,
+      "width": 480,
+      "height": 16
+    }
+  ],
+  "timing": {
+    "handler": "0x1dd70",
+    "random_mask": "0x74f6",
+    "scroll3_y_offset": "animation_flags & 15",
+    "timing": "random handler branches between ticking the action and drawing/updating YOff"
+  }
+}

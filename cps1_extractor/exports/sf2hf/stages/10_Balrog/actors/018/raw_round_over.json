@@ -1,0 +1,49 @@
+{
+  "state": "round_over",
+  "anchor_px": [
+    480,
+    352
+  ],
+  "native_anchor": [
+    496,
+    144
+  ],
+  "loop_target": "0x1e98c",
+  "frames": [
+    {
+      "file": "raw_round_over_000.png",
+      "pc": "0x1e98c",
+      "ticks": 7,
+      "flags": 0,
+      "next": "0x1e994",
+      "width": 32,
+      "height": 32,
+      "tile_writes": [
+        [
+          0,
+          0,
+          1184,
+          16
+        ]
+      ]
+    },
+    {
+      "file": "raw_round_over_001.png",
+      "pc": "0x1e994",
+      "ticks": 7,
+      "flags": 32768,
+      "next": "0x1e98c",
+      "width": 32,
+      "height": 32,
+      "tile_writes": [
+        [
+          0,
+          0,
+          1183,
+          16
+        ]
+      ]
+    }
+  ],
+  "rendering": "raw tile patches; may include static scenery"
+}

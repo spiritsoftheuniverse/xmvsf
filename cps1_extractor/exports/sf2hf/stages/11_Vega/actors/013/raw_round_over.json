@@ -1,0 +1,155 @@
+{
+  "state": "round_over",
+  "anchor_px": [
+    608,
+    288
+  ],
+  "native_anchor": [
+    624,
+    208
+  ],
+  "loop_target": "0x2052a",
+  "frames": [
+    {
+      "file": "raw_round_over_000.png",
+      "pc": "0x2052a",
+      "ticks": 32,
+      "flags": 0,
+      "next": "0x20532",
+      "width": 32,
+      "height": 128,
+      "tile_writes": [
+        [
+          0,
+          0,
+          1648,
+          9
+        ],
+        [
+          0,
+          1,
+          1652,
+          9
+        ],
+        [
+          0,
+          2,
+          1657,
+          9
+        ],
+        [
+          0,
+          3,
+          1661,
+          4
+        ]
+      ]
+    },
+    {
+      "file": "raw_round_over_001.png",
+      "pc": "0x20532",
+      "ticks": 8,
+      "flags": 0,
+      "next": "0x2053a",
+      "width": 32,
+      "height": 128,
+      "tile_writes": [
+        [
+          0,
+          0,
+          1024,
+          9
+        ],
+        [
+          0,
+          1,
+          1655,
+          9
+        ],
+        [
+          0,
+          2,
+          1659,
+          9
+        ],
+        [
+          0,
+          3,
+          1663,
+          4
+        ]
+      ]
+    },
+    {
+      "file": "raw_round_over_002.png",
+      "pc": "0x2053a",
+      "ticks": 8,
+      "flags": 0,
+      "next": "0x20542",
+      "width": 32,
+      "height": 128,
+      "tile_writes": [
+        [
+          0,
+          0,
+          1024,
+          9
+        ],
+        [
+          0,
+          1,
+          1654,
+          9
+        ],
+        [
+          0,
+          2,
+          1658,
+          9
+        ],
+        [
+          0,
+          3,
+          1662,
+          4
+        ]
+      ]
+    },
+    {
+      "file": "raw_round_over_003.png",
+      "pc": "0x20542",
+      "ticks": 16,
+      "flags": 32768,
+      "next": "0x2052a",
+      "width": 32,
+      "height": 128,
+      "tile_writes": [
+        [
+          0,
+          0,
+          1648,
+          9
+        ],
+        [
+          0,
+          1,
+          1652,
+          9
+        ],
+        [
+          0,
+          2,
+          1657,
+          9
+        ],
+        [
+          0,
+          3,
+          1661,
+          4
+        ]
+      ]
+    }
+  ],
+  "rendering": "raw tile patches; may include static scenery"
+}

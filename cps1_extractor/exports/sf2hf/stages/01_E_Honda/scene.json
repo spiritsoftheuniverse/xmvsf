@@ -1,0 +1,211 @@
+{
+  "name": "E_Honda",
+  "stage_id": 1,
+  "format": "CPS1 editable native scene v1",
+  "native_atlas_size": [
+    1024,
+    512
+  ],
+  "native_viewport": [
+    384,
+    224
+  ],
+  "camera": {
+    "min_x": 256,
+    "max_x": 640,
+    "min_y": 0,
+    "max_y": 16,
+    "visible_world_width": 768,
+    "initial_scrolls": [
+      [
+        448,
+        0
+      ],
+      [
+        448,
+        0
+      ],
+      [
+        448,
+        0
+      ]
+    ],
+    "layer_order_top_to_bottom": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "display_order_word": 1728
+  },
+  "ground": {
+    "native_y": 40,
+    "atlas_boundary_y": 472
+  },
+  "editing": {
+    "extend_upwards": true,
+    "actor_scale": 1,
+    "keep_ground_fixed": true,
+    "suggested_top_padding": 224,
+    "note": "Padding is an authoring choice; never stretch native actors"
+  },
+  "scenery": [
+    {
+      "layer": 1,
+      "file": "scenery_scroll1.png",
+      "original": "scroll1.png",
+      "removed_tiles": 0,
+      "pixel_ownership": null,
+      "separation_status": "original preserved; mixed actor patches unresolved"
+    },
+    {
+      "layer": 2,
+      "file": "scenery_scroll2.png",
+      "original": "scroll2.png",
+      "removed_tiles": 0,
+      "pixel_ownership": null,
+      "separation_status": "original preserved; mixed actor patches unresolved"
+    },
+    {
+      "layer": 3,
+      "file": "scenery_scroll3.png",
+      "original": "scroll3.png",
+      "removed_tiles": 0,
+      "pixel_ownership": null,
+      "separation_status": "original preserved; mixed actor patches unresolved"
+    }
+  ],
+  "static_objects": {
+    "file": "static_objects.png",
+    "objects": [
+      {
+        "actor": 8,
+        "file": "static_prop_008.png",
+        "x": 438,
+        "y": 423,
+        "width": 32,
+        "height": 32,
+        "native_x": 454,
+        "native_y": 57,
+        "depth": 65,
+        "scroll_attachment": 0,
+        "layer": "OBJ",
+        "static_evidence": "HF selector 33 fixed-position variant, no animation tick; native stationary image"
+      }
+    ]
+  },
+  "actors": [
+    {
+      "actor": 0,
+      "classification": "stateful",
+      "status": "post-round mural replacement; child OBJ effects pending",
+      "native_x": 752,
+      "native_y": 176,
+      "depth": 0,
+      "scroll_attachment": 4
+    },
+    {
+      "actor": 1,
+      "classification": "stateful",
+      "status": "native OBJ stage image; static classification and assembly pending",
+      "native_x": 368,
+      "native_y": 80,
+      "depth": 0,
+      "scroll_attachment": 4
+    },
+    {
+      "actor": 2,
+      "classification": "stateful",
+      "status": "falling droplet OBJ actor; native script and trajectory pending assembly",
+      "native_x": 627,
+      "native_y": 228,
+      "depth": 0,
+      "scroll_attachment": 0
+    },
+    {
+      "actor": 3,
+      "classification": "stateful",
+      "status": "falling droplet OBJ actor; native script and trajectory pending assembly",
+      "native_x": 371,
+      "native_y": 228,
+      "depth": 0,
+      "scroll_attachment": 0
+    },
+    {
+      "actor": 4,
+      "classification": "stateful",
+      "status": "falling droplet OBJ actor; native script and trajectory pending assembly",
+      "native_x": 819,
+      "native_y": 228,
+      "depth": 0,
+      "scroll_attachment": 0
+    },
+    {
+      "actor": 5,
+      "classification": "stateful",
+      "status": "falling droplet OBJ actor; native script and trajectory pending assembly",
+      "native_x": 643,
+      "native_y": 208,
+      "depth": 0,
+      "scroll_attachment": 0
+    },
+    {
+      "actor": 6,
+      "classification": "stateful",
+      "status": "falling droplet OBJ actor; native script and trajectory pending assembly",
+      "native_x": 579,
+      "native_y": 208,
+      "depth": 0,
+      "scroll_attachment": 0
+    },
+    {
+      "actor": 7,
+      "classification": "stateful",
+      "status": "falling droplet OBJ actor; native script and trajectory pending assembly",
+      "native_x": 739,
+      "native_y": 208,
+      "depth": 0,
+      "scroll_attachment": 0
+    },
+    {
+      "actor": 9,
+      "classification": "stateful",
+      "status": "post-round OBJ palette override sequence; image extraction pending",
+      "native_x": 944,
+      "native_y": 272,
+      "depth": 52,
+      "scroll_attachment": 0
+    },
+    {
+      "actor": 10,
+      "classification": "stateful",
+      "status": "bathwater controller: OBJ effects plus native Scroll 2 strips",
+      "native_x": 520,
+      "native_y": 104,
+      "depth": 96,
+      "scroll_attachment": 0
+    }
+  ],
+  "actor_source": "actors.json",
+  "static_merge_policy": "Only native verified stationary OBJ; never merge stateful, interactive or unresolved actors",
+  "pixel_ownership": {},
+  "unresolved_actor_ids": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    9,
+    10
+  ],
+  "completeness": "Partial: unresolved actors may still be embedded in source scroll layers; hidden scenery, row scroll and priority composition pending",
+  "honda_native_effects": {
+    "manifest": "native_effects/effects.json",
+    "water_patterns": 4,
+    "mural_frames": 3,
+    "remaining": "OBJ palette-cycle images, falling droplets, splash children, scene composition"
+  }
+}

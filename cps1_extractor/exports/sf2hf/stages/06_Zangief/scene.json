@@ -1,0 +1,140 @@
+{
+  "name": "Zangief",
+  "stage_id": 6,
+  "format": "CPS1 editable native scene v1",
+  "native_atlas_size": [
+    1024,
+    512
+  ],
+  "native_viewport": [
+    384,
+    224
+  ],
+  "camera": {
+    "min_x": 256,
+    "max_x": 640,
+    "min_y": 0,
+    "max_y": 16,
+    "visible_world_width": 768,
+    "initial_scrolls": [
+      [
+        448,
+        0
+      ],
+      [
+        448,
+        0
+      ],
+      [
+        448,
+        0
+      ]
+    ],
+    "layer_order_top_to_bottom": [
+      1,
+      0,
+      2,
+      3
+    ],
+    "display_order_word": 4800
+  },
+  "ground": {
+    "native_y": 40,
+    "atlas_boundary_y": 472
+  },
+  "editing": {
+    "extend_upwards": true,
+    "actor_scale": 1,
+    "keep_ground_fixed": true,
+    "suggested_top_padding": 224,
+    "note": "Padding is an authoring choice; never stretch native actors"
+  },
+  "scenery": [
+    {
+      "layer": 1,
+      "file": "scenery_scroll1.png",
+      "original": "scroll1.png",
+      "removed_tiles": 0,
+      "pixel_ownership": null,
+      "separation_status": "original preserved; mixed actor patches unresolved"
+    },
+    {
+      "layer": 2,
+      "file": "scenery_scroll2.png",
+      "original": "scroll2.png",
+      "removed_tiles": 0,
+      "pixel_ownership": null,
+      "separation_status": "original preserved; mixed actor patches unresolved"
+    },
+    {
+      "layer": 3,
+      "file": "scenery_scroll3.png",
+      "original": "scroll3.png",
+      "removed_tiles": 0,
+      "pixel_ownership": null,
+      "separation_status": "original preserved; mixed actor patches unresolved"
+    }
+  ],
+  "static_objects": {
+    "file": "static_objects.png",
+    "objects": [
+      {
+        "actor": 0,
+        "file": "static_prop_000.png",
+        "x": 896,
+        "y": 256,
+        "width": 112,
+        "height": 64,
+        "native_x": 952,
+        "native_y": 192,
+        "depth": 0,
+        "scroll_attachment": 2,
+        "layer": "OBJ",
+        "static_evidence": "selector 01 fixed-image subselector 5; no animation tick or position update"
+      },
+      {
+        "actor": 2,
+        "file": "static_prop_002.png",
+        "x": 649,
+        "y": 411,
+        "width": 16,
+        "height": 32,
+        "native_x": 657,
+        "native_y": 69,
+        "depth": 69,
+        "scroll_attachment": 0,
+        "layer": "OBJ",
+        "static_evidence": "HF selector 33 fixed-position variant, no animation tick; native stationary image"
+      }
+    ]
+  },
+  "actors": [
+    {
+      "actor": 1,
+      "classification": "stateful",
+      "layer": 2,
+      "status": "native mixed background region",
+      "native_x": 376,
+      "native_y": 232,
+      "scroll_attachment": 0,
+      "contains_background": true,
+      "composite": "replace_rgba",
+      "clips": {
+        "fight": "actors/001/fight.json"
+      },
+      "transition": {
+        "trigger": "fight_over",
+        "native_flag": "A5+0x0AD1",
+        "ticks_per_frame": 12,
+        "round_over_ticks_per_frame": 6,
+        "behavior": "same loop, action tick called twice per frame after round"
+      },
+      "frame_count": 3
+    }
+  ],
+  "actor_source": "actors.json",
+  "static_merge_policy": "Only native verified stationary OBJ; never merge stateful, interactive or unresolved actors",
+  "pixel_ownership": {},
+  "unresolved_actor_ids": [],
+  "completeness": "Partial: unresolved actors may still be embedded in source scroll layers; hidden scenery, row scroll and priority composition pending"
+}

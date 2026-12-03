@@ -1,0 +1,49 @@
+{
+  "state": "fight",
+  "anchor_px": [
+    480,
+    352
+  ],
+  "native_anchor": [
+    496,
+    144
+  ],
+  "loop_target": "0x1e978",
+  "frames": [
+    {
+      "file": "raw_fight_000.png",
+      "pc": "0x1e978",
+      "ticks": 10,
+      "flags": 0,
+      "next": "0x1e980",
+      "width": 32,
+      "height": 32,
+      "tile_writes": [
+        [
+          0,
+          0,
+          1184,
+          16
+        ]
+      ]
+    },
+    {
+      "file": "raw_fight_001.png",
+      "pc": "0x1e980",
+      "ticks": 10,
+      "flags": 32768,
+      "next": "0x1e978",
+      "width": 32,
+      "height": 32,
+      "tile_writes": [
+        [
+          0,
+          0,
+          1183,
+          16
+        ]
+      ]
+    }
+  ],
+  "rendering": "raw tile patches; may include static scenery"
+}

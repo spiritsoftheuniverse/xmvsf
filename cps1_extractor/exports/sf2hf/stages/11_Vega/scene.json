@@ -1,0 +1,512 @@
+{
+  "name": "Vega",
+  "stage_id": 11,
+  "format": "CPS1 editable native scene v1",
+  "native_atlas_size": [
+    1024,
+    512
+  ],
+  "native_viewport": [
+    384,
+    224
+  ],
+  "camera": {
+    "min_x": 256,
+    "max_x": 640,
+    "min_y": 0,
+    "max_y": 16,
+    "visible_world_width": 768,
+    "initial_scrolls": [
+      [
+        448,
+        0
+      ],
+      [
+        448,
+        0
+      ],
+      [
+        448,
+        0
+      ]
+    ],
+    "layer_order_top_to_bottom": [
+      0,
+      1,
+      3,
+      2
+    ],
+    "display_order_word": 1920
+  },
+  "ground": {
+    "native_y": 40,
+    "atlas_boundary_y": 472
+  },
+  "editing": {
+    "extend_upwards": true,
+    "actor_scale": 1,
+    "keep_ground_fixed": true,
+    "suggested_top_padding": 224,
+    "note": "Padding is an authoring choice; never stretch native actors"
+  },
+  "scenery": [
+    {
+      "layer": 1,
+      "file": "scenery_scroll1.png",
+      "original": "scroll1.png",
+      "removed_tiles": 0,
+      "pixel_ownership": null,
+      "separation_status": "original preserved; mixed actor patches unresolved"
+    },
+    {
+      "layer": 2,
+      "file": "scenery_scroll2.png",
+      "original": "scroll2.png",
+      "removed_tiles": 0,
+      "pixel_ownership": null,
+      "separation_status": "original preserved; mixed actor patches unresolved"
+    },
+    {
+      "layer": 3,
+      "file": "scenery_scroll3.png",
+      "original": "scroll3.png",
+      "removed_tiles": 0,
+      "pixel_ownership": null,
+      "separation_status": "original preserved; mixed actor patches unresolved"
+    }
+  ],
+  "static_objects": {
+    "file": "static_objects.png",
+    "objects": []
+  },
+  "actors": [
+    {
+      "actor": 0,
+      "classification": "stateful",
+      "status": "stage controller/actor; never merge",
+      "native_x": 0,
+      "native_y": 0,
+      "depth": 0,
+      "scroll_attachment": 0
+    },
+    {
+      "actor": 1,
+      "classification": "stateful",
+      "status": "stage controller/actor; never merge",
+      "native_x": 0,
+      "native_y": 0,
+      "depth": 0,
+      "scroll_attachment": 0
+    },
+    {
+      "actor": 2,
+      "classification": "stateful",
+      "status": "stage controller/actor; never merge",
+      "native_x": 0,
+      "native_y": 0,
+      "depth": 0,
+      "scroll_attachment": 0
+    },
+    {
+      "actor": 3,
+      "layer": 3,
+      "depth": 0,
+      "native_x": 336,
+      "native_y": 176,
+      "scroll_attachment": 4,
+      "x": 320,
+      "y": 320,
+      "width": 32,
+      "height": 96,
+      "raw_patch": "actors/003/raw_patch.png",
+      "matched_tiles": 3,
+      "classification": "stateful",
+      "status": "mixed tile patch; pixel ownership unresolved",
+      "transition": {
+        "trigger": "fight_over",
+        "native_flag": "A5+0x0AD1"
+      },
+      "parent": null,
+      "clip_source": "actors.json",
+      "rendering": "raw native tile replacements, not isolated sprites; do not composite as actors",
+      "fight_patch_origin_px": [
+        320,
+        320
+      ]
+    },
+    {
+      "actor": 4,
+      "layer": 3,
+      "depth": 0,
+      "native_x": 528,
+      "native_y": 176,
+      "scroll_attachment": 4,
+      "x": 512,
+      "y": 320,
+      "width": 32,
+      "height": 96,
+      "raw_patch": "actors/004/raw_patch.png",
+      "matched_tiles": 3,
+      "classification": "stateful",
+      "status": "mixed tile patch; pixel ownership unresolved",
+      "transition": {
+        "trigger": "fight_over",
+        "native_flag": "A5+0x0AD1"
+      },
+      "parent": null,
+      "clip_source": "actors.json",
+      "rendering": "raw native tile replacements, not isolated sprites; do not composite as actors",
+      "fight_patch_origin_px": [
+        512,
+        320
+      ]
+    },
+    {
+      "actor": 5,
+      "layer": 3,
+      "depth": 0,
+      "native_x": 912,
+      "native_y": 176,
+      "scroll_attachment": 4,
+      "x": 896,
+      "y": 320,
+      "width": 32,
+      "height": 96,
+      "raw_patch": "actors/005/raw_patch.png",
+      "matched_tiles": 3,
+      "classification": "stateful",
+      "status": "mixed tile patch; pixel ownership unresolved",
+      "transition": {
+        "trigger": "fight_over",
+        "native_flag": "A5+0x0AD1"
+      },
+      "parent": null,
+      "clip_source": "actors.json",
+      "rendering": "raw native tile replacements, not isolated sprites; do not composite as actors",
+      "fight_patch_origin_px": [
+        896,
+        320
+      ]
+    },
+    {
+      "actor": 6,
+      "layer": 3,
+      "depth": 0,
+      "native_x": 944,
+      "native_y": 176,
+      "scroll_attachment": 4,
+      "x": 928,
+      "y": 320,
+      "width": 32,
+      "height": 96,
+      "raw_patch": "actors/006/raw_patch.png",
+      "matched_tiles": 3,
+      "classification": "stateful",
+      "status": "mixed tile patch; pixel ownership unresolved",
+      "transition": {
+        "trigger": "fight_over",
+        "native_flag": "A5+0x0AD1"
+      },
+      "parent": null,
+      "clip_source": "actors.json",
+      "rendering": "raw native tile replacements, not isolated sprites; do not composite as actors",
+      "fight_patch_origin_px": [
+        928,
+        320
+      ]
+    },
+    {
+      "actor": 7,
+      "layer": 3,
+      "depth": 0,
+      "native_x": 400,
+      "native_y": 176,
+      "scroll_attachment": 4,
+      "x": 384,
+      "y": 320,
+      "width": 32,
+      "height": 96,
+      "raw_patch": "actors/007/raw_patch.png",
+      "matched_tiles": 3,
+      "classification": "stateful",
+      "status": "mixed tile patch; pixel ownership unresolved",
+      "transition": {
+        "trigger": "fight_over",
+        "native_flag": "A5+0x0AD1"
+      },
+      "parent": null,
+      "clip_source": "actors.json",
+      "rendering": "raw native tile replacements, not isolated sprites; do not composite as actors",
+      "fight_patch_origin_px": [
+        384,
+        320
+      ]
+    },
+    {
+      "actor": 8,
+      "layer": 3,
+      "depth": 0,
+      "native_x": 784,
+      "native_y": 176,
+      "scroll_attachment": 4,
+      "x": 768,
+      "y": 320,
+      "width": 32,
+      "height": 96,
+      "raw_patch": "actors/008/raw_patch.png",
+      "matched_tiles": 3,
+      "classification": "stateful",
+      "status": "mixed tile patch; pixel ownership unresolved",
+      "transition": {
+        "trigger": "fight_over",
+        "native_flag": "A5+0x0AD1"
+      },
+      "parent": null,
+      "clip_source": "actors.json",
+      "rendering": "raw native tile replacements, not isolated sprites; do not composite as actors",
+      "fight_patch_origin_px": [
+        768,
+        320
+      ]
+    },
+    {
+      "actor": 9,
+      "layer": 3,
+      "depth": 0,
+      "native_x": 432,
+      "native_y": 176,
+      "scroll_attachment": 4,
+      "x": 416,
+      "y": 320,
+      "width": 96,
+      "height": 96,
+      "raw_patch": "actors/009/raw_patch.png",
+      "matched_tiles": 9,
+      "classification": "stateful",
+      "status": "mixed tile patch; pixel ownership unresolved",
+      "transition": {
+        "trigger": "fight_over",
+        "native_flag": "A5+0x0AD1"
+      },
+      "parent": null,
+      "clip_source": "actors.json",
+      "rendering": "raw native tile replacements, not isolated sprites; do not composite as actors",
+      "fight_patch_origin_px": [
+        416,
+        320
+      ]
+    },
+    {
+      "actor": 10,
+      "layer": 3,
+      "depth": 0,
+      "native_x": 816,
+      "native_y": 176,
+      "scroll_attachment": 4,
+      "x": 800,
+      "y": 320,
+      "width": 96,
+      "height": 96,
+      "raw_patch": "actors/010/raw_patch.png",
+      "matched_tiles": 9,
+      "classification": "stateful",
+      "status": "mixed tile patch; pixel ownership unresolved",
+      "transition": {
+        "trigger": "fight_over",
+        "native_flag": "A5+0x0AD1"
+      },
+      "parent": null,
+      "clip_source": "actors.json",
+      "rendering": "raw native tile replacements, not isolated sprites; do not composite as actors",
+      "fight_patch_origin_px": [
+        800,
+        320
+      ]
+    },
+    {
+      "actor": 11,
+      "layer": 3,
+      "depth": 0,
+      "native_x": 560,
+      "native_y": 144,
+      "scroll_attachment": 4,
+      "x": 544,
+      "y": 352,
+      "width": 64,
+      "height": 32,
+      "raw_patch": "actors/011/raw_patch.png",
+      "matched_tiles": 2,
+      "classification": "stateful",
+      "status": "mixed tile patch; pixel ownership unresolved",
+      "transition": {
+        "trigger": "fight_over",
+        "native_flag": "A5+0x0AD1"
+      },
+      "parent": null,
+      "clip_source": "actors.json",
+      "rendering": "raw native tile replacements, not isolated sprites; do not composite as actors",
+      "fight_patch_origin_px": [
+        544,
+        352
+      ]
+    },
+    {
+      "actor": 12,
+      "layer": 3,
+      "depth": 0,
+      "native_x": 688,
+      "native_y": 144,
+      "scroll_attachment": 4,
+      "x": 672,
+      "y": 352,
+      "width": 64,
+      "height": 32,
+      "raw_patch": "actors/012/raw_patch.png",
+      "matched_tiles": 2,
+      "classification": "stateful",
+      "status": "mixed tile patch; pixel ownership unresolved",
+      "transition": {
+        "trigger": "fight_over",
+        "native_flag": "A5+0x0AD1"
+      },
+      "parent": null,
+      "clip_source": "actors.json",
+      "rendering": "raw native tile replacements, not isolated sprites; do not composite as actors",
+      "fight_patch_origin_px": [
+        672,
+        352
+      ]
+    },
+    {
+      "actor": 13,
+      "layer": 3,
+      "depth": 0,
+      "native_x": 624,
+      "native_y": 208,
+      "scroll_attachment": 4,
+      "x": 608,
+      "y": 320,
+      "width": 32,
+      "height": 96,
+      "raw_patch": "actors/013/raw_patch.png",
+      "matched_tiles": 3,
+      "classification": "stateful",
+      "status": "mixed tile patch; pixel ownership unresolved",
+      "transition": {
+        "trigger": "fight_over",
+        "native_flag": "A5+0x0AD1"
+      },
+      "parent": null,
+      "clip_source": "actors.json",
+      "rendering": "raw native tile replacements, not isolated sprites; do not composite as actors",
+      "fight_patch_origin_px": [
+        608,
+        288
+      ]
+    },
+    {
+      "actor": 14,
+      "layer": 3,
+      "depth": 0,
+      "native_x": 656,
+      "native_y": 208,
+      "scroll_attachment": 4,
+      "x": 640,
+      "y": 320,
+      "width": 32,
+      "height": 96,
+      "raw_patch": "actors/014/raw_patch.png",
+      "matched_tiles": 3,
+      "classification": "stateful",
+      "status": "mixed tile patch; pixel ownership unresolved",
+      "transition": {
+        "trigger": "fight_over",
+        "native_flag": "A5+0x0AD1"
+      },
+      "parent": null,
+      "clip_source": "actors.json",
+      "rendering": "raw native tile replacements, not isolated sprites; do not composite as actors",
+      "fight_patch_origin_px": [
+        640,
+        288
+      ]
+    },
+    {
+      "actor": 15,
+      "layer": 2,
+      "depth": 0,
+      "native_x": 344,
+      "native_y": 168,
+      "scroll_attachment": 0,
+      "x": 336,
+      "y": 336,
+      "width": 192,
+      "height": 64,
+      "raw_patch": "actors/015/raw_patch.png",
+      "matched_tiles": 48,
+      "classification": "stateful",
+      "status": "mixed tile patch; pixel ownership unresolved",
+      "transition": {
+        "trigger": "fight_over",
+        "native_flag": "A5+0x0AD1"
+      },
+      "parent": null,
+      "clip_source": "actors.json",
+      "rendering": "raw native tile replacements, not isolated sprites; do not composite as actors",
+      "fight_patch_origin_px": [
+        336,
+        336
+      ]
+    },
+    {
+      "actor": 16,
+      "layer": 2,
+      "depth": 0,
+      "native_x": 760,
+      "native_y": 168,
+      "scroll_attachment": 0,
+      "x": 752,
+      "y": 336,
+      "width": 192,
+      "height": 64,
+      "raw_patch": "actors/016/raw_patch.png",
+      "matched_tiles": 48,
+      "classification": "stateful",
+      "status": "mixed tile patch; pixel ownership unresolved",
+      "transition": {
+        "trigger": "fight_over",
+        "native_flag": "A5+0x0AD1"
+      },
+      "parent": null,
+      "clip_source": "actors.json",
+      "rendering": "raw native tile replacements, not isolated sprites; do not composite as actors",
+      "fight_patch_origin_px": [
+        752,
+        336
+      ]
+    }
+  ],
+  "actor_source": "actors.json",
+  "static_merge_policy": "Only native verified stationary OBJ; never merge stateful, interactive or unresolved actors",
+  "pixel_ownership": {},
+  "unresolved_actor_ids": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16
+  ],
+  "completeness": "Partial: unresolved actors may still be embedded in source scroll layers; hidden scenery, row scroll and priority composition pending"
+}

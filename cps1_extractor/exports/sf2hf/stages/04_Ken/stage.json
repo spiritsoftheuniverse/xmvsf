@@ -1,0 +1,31 @@
+{
+  "stage_id": 4,
+  "name": "Ken",
+  "layout": "ROM block atlas, not camera composite",
+  "layers": [
+    {
+      "layer": 1,
+      "file": "scroll1.png",
+      "width": 1024,
+      "height": 512,
+      "block_pointer": "0xad1c0",
+      "tile_count": 8192
+    },
+    {
+      "layer": 2,
+      "file": "scroll2.png",
+      "width": 1024,
+      "height": 512,
+      "block_pointer": "0xad4c0",
+      "tile_count": 2048
+    },
+    {
+      "layer": 3,
+      "file": "scroll3.png",
+      "width": 1024,
+      "height": 512,
+      "block_pointer": "0xad7c0",
+      "tile_count": 512
+    }
+  ]
+}

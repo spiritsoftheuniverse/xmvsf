@@ -1,0 +1,155 @@
+{
+  "state": "round_over",
+  "anchor_px": [
+    448,
+    352
+  ],
+  "native_anchor": [
+    464,
+    144
+  ],
+  "loop_target": "0x1e6e6",
+  "frames": [
+    {
+      "file": "raw_round_over_000.png",
+      "pc": "0x1e6e6",
+      "ticks": 12,
+      "flags": 0,
+      "next": "0x1e6ee",
+      "width": 64,
+      "height": 64,
+      "tile_writes": [
+        [
+          0,
+          0,
+          1276,
+          26
+        ],
+        [
+          0,
+          1,
+          1304,
+          10
+        ],
+        [
+          1,
+          0,
+          1277,
+          26
+        ],
+        [
+          1,
+          1,
+          1305,
+          13
+        ]
+      ]
+    },
+    {
+      "file": "raw_round_over_001.png",
+      "pc": "0x1e6ee",
+      "ticks": 8,
+      "flags": 0,
+      "next": "0x1e6f6",
+      "width": 64,
+      "height": 64,
+      "tile_writes": [
+        [
+          0,
+          0,
+          1880,
+          26
+        ],
+        [
+          0,
+          1,
+          1884,
+          10
+        ],
+        [
+          1,
+          0,
+          1277,
+          26
+        ],
+        [
+          1,
+          1,
+          1885,
+          13
+        ]
+      ]
+    },
+    {
+      "file": "raw_round_over_002.png",
+      "pc": "0x1e6f6",
+      "ticks": 6,
+      "flags": 0,
+      "next": "0x1e6fe",
+      "width": 64,
+      "height": 64,
+      "tile_writes": [
+        [
+          0,
+          0,
+          1882,
+          26
+        ],
+        [
+          0,
+          1,
+          1886,
+          10
+        ],
+        [
+          1,
+          0,
+          1277,
+          26
+        ],
+        [
+          1,
+          1,
+          1887,
+          13
+        ]
+      ]
+    },
+    {
+      "file": "raw_round_over_003.png",
+      "pc": "0x1e6fe",
+      "ticks": 8,
+      "flags": 32768,
+      "next": "0x1e6e6",
+      "width": 64,
+      "height": 64,
+      "tile_writes": [
+        [
+          0,
+          0,
+          1880,
+          26
+        ],
+        [
+          0,
+          1,
+          1884,
+          10
+        ],
+        [
+          1,
+          0,
+          1277,
+          26
+        ],
+        [
+          1,
+          1,
+          1885,
+          13
+        ]
+      ]
+    }
+  ],
+  "rendering": "raw tile patches; may include static scenery"
+}

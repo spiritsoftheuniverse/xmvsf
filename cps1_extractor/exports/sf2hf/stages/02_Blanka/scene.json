@@ -1,0 +1,393 @@
+{
+  "name": "Blanka",
+  "stage_id": 2,
+  "format": "CPS1 editable native scene v1",
+  "native_atlas_size": [
+    1024,
+    512
+  ],
+  "native_viewport": [
+    384,
+    224
+  ],
+  "camera": {
+    "min_x": 256,
+    "max_x": 640,
+    "min_y": 0,
+    "max_y": 16,
+    "visible_world_width": 768,
+    "initial_scrolls": [
+      [
+        448,
+        0
+      ],
+      [
+        448,
+        0
+      ],
+      [
+        448,
+        0
+      ]
+    ],
+    "layer_order_top_to_bottom": [
+      0,
+      3,
+      2,
+      1
+    ],
+    "display_order_word": 3648
+  },
+  "ground": {
+    "native_y": 40,
+    "atlas_boundary_y": 472
+  },
+  "editing": {
+    "extend_upwards": true,
+    "actor_scale": 1,
+    "keep_ground_fixed": true,
+    "suggested_top_padding": 224,
+    "note": "Padding is an authoring choice; never stretch native actors"
+  },
+  "scenery": [
+    {
+      "layer": 1,
+      "file": "scenery_scroll1.png",
+      "original": "scroll1.png",
+      "removed_tiles": 0,
+      "pixel_ownership": null,
+      "separation_status": "original preserved; mixed actor patches unresolved"
+    },
+    {
+      "layer": 2,
+      "file": "scenery_scroll2.png",
+      "original": "scroll2.png",
+      "removed_tiles": 0,
+      "pixel_ownership": null,
+      "separation_status": "original preserved; mixed actor patches unresolved"
+    },
+    {
+      "layer": 3,
+      "file": "scenery_scroll3.png",
+      "original": "scroll3.png",
+      "removed_tiles": 0,
+      "pixel_ownership": null,
+      "separation_status": "original preserved; mixed actor patches unresolved"
+    }
+  ],
+  "static_objects": {
+    "file": "static_objects.png",
+    "objects": [
+      {
+        "actor": 10,
+        "file": "static_prop_010.png",
+        "x": 544,
+        "y": 448,
+        "width": 32,
+        "height": 16,
+        "native_x": 544,
+        "native_y": 64,
+        "depth": 0,
+        "scroll_attachment": 4,
+        "layer": "OBJ",
+        "static_evidence": "selector 01 subselectors 6-9 use fixed image, no animation tick or position update"
+      },
+      {
+        "actor": 11,
+        "file": "static_prop_011.png",
+        "x": 720,
+        "y": 448,
+        "width": 48,
+        "height": 16,
+        "native_x": 720,
+        "native_y": 64,
+        "depth": 0,
+        "scroll_attachment": 4,
+        "layer": "OBJ",
+        "static_evidence": "selector 01 subselectors 6-9 use fixed image, no animation tick or position update"
+      },
+      {
+        "actor": 12,
+        "file": "static_prop_012.png",
+        "x": 784,
+        "y": 448,
+        "width": 80,
+        "height": 16,
+        "native_x": 784,
+        "native_y": 64,
+        "depth": 0,
+        "scroll_attachment": 4,
+        "layer": "OBJ",
+        "static_evidence": "selector 01 subselectors 6-9 use fixed image, no animation tick or position update"
+      },
+      {
+        "actor": 13,
+        "file": "static_prop_013.png",
+        "x": 896,
+        "y": 448,
+        "width": 96,
+        "height": 16,
+        "native_x": 896,
+        "native_y": 64,
+        "depth": 0,
+        "scroll_attachment": 4,
+        "layer": "OBJ",
+        "static_evidence": "selector 01 subselectors 6-9 use fixed image, no animation tick or position update"
+      },
+      {
+        "actor": 14,
+        "file": "static_prop_014.png",
+        "x": 520,
+        "y": 420,
+        "width": 16,
+        "height": 32,
+        "native_x": 528,
+        "native_y": 60,
+        "depth": 60,
+        "scroll_attachment": 0,
+        "layer": "OBJ",
+        "static_evidence": "HF selector 33 fixed-position variant, no animation tick; native stationary image"
+      },
+      {
+        "actor": 15,
+        "file": "static_prop_015.png",
+        "x": 704,
+        "y": 420,
+        "width": 16,
+        "height": 32,
+        "native_x": 712,
+        "native_y": 60,
+        "depth": 60,
+        "scroll_attachment": 0,
+        "layer": "OBJ",
+        "static_evidence": "HF selector 33 fixed-position variant, no animation tick; native stationary image"
+      },
+      {
+        "actor": 16,
+        "file": "static_prop_016.png",
+        "x": 376,
+        "y": 468,
+        "width": 16,
+        "height": 32,
+        "native_x": 384,
+        "native_y": 12,
+        "depth": 20,
+        "scroll_attachment": 0,
+        "layer": "OBJ",
+        "static_evidence": "HF selector 33 fixed-position variant, no animation tick; native stationary image"
+      },
+      {
+        "actor": 17,
+        "file": "static_prop_017.png",
+        "x": 920,
+        "y": 468,
+        "width": 16,
+        "height": 32,
+        "native_x": 928,
+        "native_y": 12,
+        "depth": 20,
+        "scroll_attachment": 0,
+        "layer": "OBJ",
+        "static_evidence": "HF selector 33 fixed-position variant, no animation tick; native stationary image"
+      }
+    ]
+  },
+  "actors": [
+    {
+      "actor": 1,
+      "classification": "stateful",
+      "layer": 2,
+      "status": "native mixed background region",
+      "native_x": 520,
+      "native_y": 152,
+      "scroll_attachment": 0,
+      "contains_background": true,
+      "composite": "replace_rgba",
+      "clips": {
+        "fight": "actors/001/fight.json",
+        "round_over": "actors/001/round_over.json"
+      },
+      "transition": {
+        "trigger": "fight_over",
+        "native_flag": "A5+0x0AD1"
+      },
+      "frame_count": 8
+    },
+    {
+      "actor": 2,
+      "classification": "stateful",
+      "layer": 2,
+      "status": "native mixed background region",
+      "native_x": 376,
+      "native_y": 152,
+      "scroll_attachment": 0,
+      "contains_background": true,
+      "composite": "replace_rgba",
+      "clips": {
+        "fight": "actors/002/fight.json",
+        "round_over": "actors/002/round_over.json"
+      },
+      "transition": {
+        "trigger": "fight_over",
+        "native_flag": "A5+0x0AD1"
+      },
+      "frame_count": 8
+    },
+    {
+      "actor": 3,
+      "classification": "stateful",
+      "layer": 3,
+      "status": "native mixed background region",
+      "native_x": 560,
+      "native_y": 144,
+      "scroll_attachment": 4,
+      "contains_background": true,
+      "composite": "replace_rgba",
+      "clips": {
+        "fight": "actors/003/fight.json",
+        "round_over": "actors/003/round_over.json"
+      },
+      "transition": {
+        "trigger": "fight_over",
+        "native_flag": "A5+0x0AD1"
+      },
+      "frame_count": 12
+    },
+    {
+      "actor": 4,
+      "classification": "stateful",
+      "layer": 3,
+      "status": "native mixed background region",
+      "native_x": 752,
+      "native_y": 112,
+      "scroll_attachment": 4,
+      "contains_background": true,
+      "composite": "replace_rgba",
+      "clips": {
+        "fight": "actors/004/fight.json",
+        "round_over": "actors/004/round_over.json"
+      },
+      "transition": {
+        "trigger": "fight_over",
+        "native_flag": "A5+0x0AD1"
+      },
+      "frame_count": 4
+    },
+    {
+      "actor": 5,
+      "classification": "stateful",
+      "layer": 3,
+      "status": "native mixed background region",
+      "native_x": 816,
+      "native_y": 112,
+      "scroll_attachment": 4,
+      "contains_background": true,
+      "composite": "replace_rgba",
+      "clips": {
+        "fight": "actors/005/fight.json",
+        "round_over": "actors/005/round_over.json"
+      },
+      "transition": {
+        "trigger": "fight_over",
+        "native_flag": "A5+0x0AD1"
+      },
+      "frame_count": 9
+    },
+    {
+      "actor": 6,
+      "classification": "stateful",
+      "layer": 3,
+      "status": "native mixed background region",
+      "native_x": 848,
+      "native_y": 112,
+      "scroll_attachment": 4,
+      "contains_background": true,
+      "composite": "replace_rgba",
+      "clips": {
+        "fight": "actors/006/fight.json",
+        "round_over": "actors/006/round_over.json"
+      },
+      "transition": {
+        "trigger": "fight_over",
+        "native_flag": "A5+0x0AD1"
+      },
+      "frame_count": 6
+    },
+    {
+      "actor": 7,
+      "classification": "stateful",
+      "layer": 3,
+      "status": "native mixed background region",
+      "native_x": 880,
+      "native_y": 80,
+      "scroll_attachment": 4,
+      "contains_background": true,
+      "composite": "replace_rgba",
+      "clips": {
+        "fight": "actors/007/fight.json",
+        "round_over": "actors/007/round_over.json"
+      },
+      "transition": {
+        "trigger": "fight_over",
+        "native_flag": "A5+0x0AD1"
+      },
+      "frame_count": 8
+    },
+    {
+      "actor": 8,
+      "classification": "stateful",
+      "layer": 3,
+      "status": "native mixed background region",
+      "native_x": 880,
+      "native_y": 112,
+      "scroll_attachment": 4,
+      "contains_background": true,
+      "composite": "replace_rgba",
+      "clips": {
+        "fight": "actors/008/fight.json",
+        "round_over": "actors/008/round_over.json"
+      },
+      "transition": {
+        "trigger": "fight_over",
+        "native_flag": "A5+0x0AD1"
+      },
+      "frame_count": 8
+    },
+    {
+      "actor": 9,
+      "classification": "stateful",
+      "layer": 3,
+      "status": "native mixed background region",
+      "native_x": 912,
+      "native_y": 112,
+      "scroll_attachment": 4,
+      "contains_background": true,
+      "composite": "replace_rgba",
+      "clips": {
+        "fight": "actors/009/fight.json",
+        "round_over": "actors/009/round_over.json"
+      },
+      "transition": {
+        "trigger": "fight_over",
+        "native_flag": "A5+0x0AD1"
+      },
+      "frame_count": 12
+    },
+    {
+      "actor": 0,
+      "classification": "interactive",
+      "status": "interactive/destructible prop; never merge",
+      "native_x": 972,
+      "native_y": 215,
+      "depth": 0,
+      "scroll_attachment": 4
+    }
+  ],
+  "actor_source": "actors.json",
+  "static_merge_policy": "Only native verified stationary OBJ; never merge stateful, interactive or unresolved actors",
+  "pixel_ownership": {},
+  "unresolved_actor_ids": [
+    0
+  ],
+  "completeness": "Partial: unresolved actors may still be embedded in source scroll layers; hidden scenery, row scroll and priority composition pending"
+}

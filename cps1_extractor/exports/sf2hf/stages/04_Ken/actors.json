@@ -1,0 +1,1592 @@
+[
+  {
+    "index": 0,
+    "record": "0xa3c9e",
+    "pool": 8,
+    "selector": 1,
+    "subselector": 10,
+    "step": 0,
+    "scroll": 0,
+    "user": 0,
+    "depth": 75,
+    "x": 728,
+    "y": 75,
+    "handler": "0x1cac8",
+    "clips": {
+      "static": {
+        "script": "0x1d18a",
+        "image": "0x1d1a6",
+        "file": "static_prop_000.png",
+        "width": 32,
+        "height": 32,
+        "origin_x": -16,
+        "origin_y": -24,
+        "tiles": [
+          [
+            33912,
+            30,
+            -16,
+            -24
+          ],
+          [
+            33928,
+            30,
+            -16,
+            -8
+          ],
+          [
+            33869,
+            30,
+            0,
+            -24
+          ],
+          [
+            33885,
+            30,
+            0,
+            -8
+          ]
+        ],
+        "ticks": 65535,
+        "flags": 32768
+      }
+    },
+    "status": "native stationary OBJ image extracted",
+    "classification": "static_verified",
+    "static_evidence": "selector 01 fixed-image subselector 10; no animation tick or position update"
+  },
+  {
+    "index": 1,
+    "record": "0xa3caa",
+    "pool": 8,
+    "selector": 1,
+    "subselector": 10,
+    "step": 0,
+    "scroll": 0,
+    "user": 0,
+    "depth": 75,
+    "x": 544,
+    "y": 75,
+    "handler": "0x1cac8",
+    "clips": {
+      "static": {
+        "script": "0x1d18a",
+        "image": "0x1d1a6",
+        "file": "static_prop_001.png",
+        "width": 32,
+        "height": 32,
+        "origin_x": -16,
+        "origin_y": -24,
+        "tiles": [
+          [
+            33912,
+            30,
+            -16,
+            -24
+          ],
+          [
+            33928,
+            30,
+            -16,
+            -8
+          ],
+          [
+            33869,
+            30,
+            0,
+            -24
+          ],
+          [
+            33885,
+            30,
+            0,
+            -8
+          ]
+        ],
+        "ticks": 65535,
+        "flags": 32768
+      }
+    },
+    "status": "native stationary OBJ image extracted",
+    "classification": "static_verified",
+    "static_evidence": "selector 01 fixed-image subselector 10; no animation tick or position update"
+  },
+  {
+    "index": 2,
+    "record": "0xa3cb6",
+    "pool": 8,
+    "selector": 1,
+    "subselector": 11,
+    "step": 0,
+    "scroll": 0,
+    "user": 0,
+    "depth": 32,
+    "x": 489,
+    "y": 31,
+    "handler": "0x1cac8",
+    "clips": {
+      "static": {
+        "script": "0x1d1b8",
+        "image": "0x1d1d4",
+        "file": "static_prop_002.png",
+        "width": 32,
+        "height": 32,
+        "origin_x": -16,
+        "origin_y": -32,
+        "tiles": [
+          [
+            33867,
+            28,
+            -16,
+            -32
+          ],
+          [
+            33868,
+            28,
+            0,
+            -32
+          ],
+          [
+            33883,
+            28,
+            -16,
+            -16
+          ],
+          [
+            33884,
+            28,
+            0,
+            -16
+          ]
+        ],
+        "ticks": 65535,
+        "flags": 32768
+      }
+    },
+    "status": "native stationary OBJ image extracted",
+    "classification": "static_verified",
+    "static_evidence": "selector 01 fixed-image subselector 11; no animation tick or position update"
+  },
+  {
+    "index": 3,
+    "record": "0xa3cc2",
+    "pool": 8,
+    "selector": 1,
+    "subselector": 11,
+    "step": 0,
+    "scroll": 0,
+    "user": 0,
+    "depth": 32,
+    "x": 783,
+    "y": 31,
+    "handler": "0x1cac8",
+    "clips": {
+      "static": {
+        "script": "0x1d1b8",
+        "image": "0x1d1d4",
+        "file": "static_prop_003.png",
+        "width": 32,
+        "height": 32,
+        "origin_x": -16,
+        "origin_y": -32,
+        "tiles": [
+          [
+            33867,
+            28,
+            -16,
+            -32
+          ],
+          [
+            33868,
+            28,
+            0,
+            -32
+          ],
+          [
+            33883,
+            28,
+            -16,
+            -16
+          ],
+          [
+            33884,
+            28,
+            0,
+            -16
+          ]
+        ],
+        "ticks": 65535,
+        "flags": 32768
+      }
+    },
+    "status": "native stationary OBJ image extracted",
+    "classification": "static_verified",
+    "static_evidence": "selector 01 fixed-image subselector 11; no animation tick or position update"
+  },
+  {
+    "index": 4,
+    "record": "0xa3cce",
+    "pool": 6,
+    "selector": 1,
+    "subselector": 0,
+    "step": 0,
+    "scroll": 0,
+    "user": 0,
+    "depth": 0,
+    "x": 952,
+    "y": 40,
+    "handler": null,
+    "clips": {},
+    "status": "interactive breakable prop; native image and damage states unresolved",
+    "classification": "interactive"
+  },
+  {
+    "index": 5,
+    "record": "0xa3cda",
+    "pool": 8,
+    "selector": 5,
+    "subselector": 0,
+    "step": 0,
+    "scroll": 0,
+    "user": 0,
+    "depth": 0,
+    "x": 824,
+    "y": 232,
+    "handler": "0x1e044",
+    "clips": {
+      "fight": {
+        "table": "0x1e068",
+        "start": "0x1e544",
+        "loop_target": "0x1e544",
+        "format": "native scroll image patch",
+        "frames": [
+          {
+            "pc": "0x1e544",
+            "ticks": 8,
+            "flags": 0,
+            "image": "0x1e560",
+            "width": 3,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              1702,
+              1710,
+              1703,
+              1711,
+              1728,
+              1736
+            ],
+            "next": "0x1e54c"
+          },
+          {
+            "pc": "0x1e54c",
+            "ticks": 8,
+            "flags": 0,
+            "image": "0x1e572",
+            "width": 3,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              1491,
+              1499,
+              1492,
+              1500,
+              1493,
+              1501
+            ],
+            "next": "0x1e554"
+          },
+          {
+            "pc": "0x1e554",
+            "ticks": 8,
+            "flags": 32768,
+            "image": "0x1e584",
+            "width": 3,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              1476,
+              1484,
+              1477,
+              1485,
+              1504,
+              1512
+            ],
+            "next": "0x1e544"
+          }
+        ]
+      },
+      "round_over": {
+        "table": "0x1e098",
+        "start": "0x1e544",
+        "loop_target": "0x1e544",
+        "format": "native scroll image patch",
+        "frames": [
+          {
+            "pc": "0x1e544",
+            "ticks": 8,
+            "flags": 0,
+            "image": "0x1e560",
+            "width": 3,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              1702,
+              1710,
+              1703,
+              1711,
+              1728,
+              1736
+            ],
+            "next": "0x1e54c"
+          },
+          {
+            "pc": "0x1e54c",
+            "ticks": 8,
+            "flags": 0,
+            "image": "0x1e572",
+            "width": 3,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              1491,
+              1499,
+              1492,
+              1500,
+              1493,
+              1501
+            ],
+            "next": "0x1e554"
+          },
+          {
+            "pc": "0x1e554",
+            "ticks": 8,
+            "flags": 32768,
+            "image": "0x1e584",
+            "width": 3,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              1476,
+              1484,
+              1477,
+              1485,
+              1504,
+              1512
+            ],
+            "next": "0x1e544"
+          }
+        ]
+      }
+    },
+    "status": "native scroll animation chains decoded",
+    "classification": "stateful",
+    "transition": {
+      "trigger": "fight_over",
+      "native_flag": "A5+0x0AD1"
+    }
+  },
+  {
+    "index": 6,
+    "record": "0xa3ce6",
+    "pool": 8,
+    "selector": 5,
+    "subselector": 1,
+    "step": 0,
+    "scroll": 4,
+    "user": 0,
+    "depth": 0,
+    "x": 464,
+    "y": 240,
+    "handler": "0x1e044",
+    "clips": {
+      "fight": {
+        "table": "0x1e068",
+        "start": "0x1e596",
+        "loop_target": "0x1e596",
+        "format": "native scroll image patch",
+        "frames": [
+          {
+            "pc": "0x1e596",
+            "ticks": 10,
+            "flags": 0,
+            "image": "0x1e606",
+            "width": 2,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              56,
+              60,
+              57,
+              61
+            ],
+            "next": "0x1e59e"
+          },
+          {
+            "pc": "0x1e59e",
+            "ticks": 10,
+            "flags": 0,
+            "image": "0x1e614",
+            "width": 2,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              889,
+              893,
+              890,
+              894
+            ],
+            "next": "0x1e5a6"
+          },
+          {
+            "pc": "0x1e5a6",
+            "ticks": 40,
+            "flags": 0,
+            "image": "0x1e622",
+            "width": 2,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              235,
+              239,
+              888,
+              892
+            ],
+            "next": "0x1e5ae"
+          },
+          {
+            "pc": "0x1e5ae",
+            "ticks": 10,
+            "flags": 0,
+            "image": "0x1e614",
+            "width": 2,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              889,
+              893,
+              890,
+              894
+            ],
+            "next": "0x1e5b6"
+          },
+          {
+            "pc": "0x1e5b6",
+            "ticks": 10,
+            "flags": 0,
+            "image": "0x1e606",
+            "width": 2,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              56,
+              60,
+              57,
+              61
+            ],
+            "next": "0x1e5be"
+          },
+          {
+            "pc": "0x1e5be",
+            "ticks": 10,
+            "flags": 0,
+            "image": "0x1e614",
+            "width": 2,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              889,
+              893,
+              890,
+              894
+            ],
+            "next": "0x1e5c6"
+          },
+          {
+            "pc": "0x1e5c6",
+            "ticks": 10,
+            "flags": 0,
+            "image": "0x1e606",
+            "width": 2,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              56,
+              60,
+              57,
+              61
+            ],
+            "next": "0x1e5ce"
+          },
+          {
+            "pc": "0x1e5ce",
+            "ticks": 10,
+            "flags": 0,
+            "image": "0x1e614",
+            "width": 2,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              889,
+              893,
+              890,
+              894
+            ],
+            "next": "0x1e5d6"
+          },
+          {
+            "pc": "0x1e5d6",
+            "ticks": 120,
+            "flags": 32768,
+            "image": "0x1e622",
+            "width": 2,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              235,
+              239,
+              888,
+              892
+            ],
+            "next": "0x1e596"
+          }
+        ]
+      },
+      "round_over": {
+        "table": "0x1e098",
+        "start": "0x1e5e2",
+        "loop_target": "0x1e5e2",
+        "format": "native scroll image patch",
+        "frames": [
+          {
+            "pc": "0x1e5e2",
+            "ticks": 12,
+            "flags": 0,
+            "image": "0x1e606",
+            "width": 2,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              56,
+              60,
+              57,
+              61
+            ],
+            "next": "0x1e5ea"
+          },
+          {
+            "pc": "0x1e5ea",
+            "ticks": 12,
+            "flags": 0,
+            "image": "0x1e614",
+            "width": 2,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              889,
+              893,
+              890,
+              894
+            ],
+            "next": "0x1e5f2"
+          },
+          {
+            "pc": "0x1e5f2",
+            "ticks": 12,
+            "flags": 0,
+            "image": "0x1e622",
+            "width": 2,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              235,
+              239,
+              888,
+              892
+            ],
+            "next": "0x1e5fa"
+          },
+          {
+            "pc": "0x1e5fa",
+            "ticks": 12,
+            "flags": 32768,
+            "image": "0x1e614",
+            "width": 2,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              889,
+              893,
+              890,
+              894
+            ],
+            "next": "0x1e5e2"
+          }
+        ]
+      }
+    },
+    "status": "native scroll animation chains decoded",
+    "classification": "stateful",
+    "transition": {
+      "trigger": "fight_over",
+      "native_flag": "A5+0x0AD1"
+    }
+  },
+  {
+    "index": 7,
+    "record": "0xa3cf2",
+    "pool": 8,
+    "selector": 5,
+    "subselector": 2,
+    "step": 0,
+    "scroll": 4,
+    "user": 0,
+    "depth": 0,
+    "x": 624,
+    "y": 144,
+    "handler": "0x1e044",
+    "clips": {
+      "fight": {
+        "table": "0x1e068",
+        "start": "0x1e630",
+        "loop_target": "0x1e630",
+        "format": "native scroll image patch",
+        "frames": [
+          {
+            "pc": "0x1e630",
+            "ticks": 15,
+            "flags": 0,
+            "image": "0x1e698",
+            "width": 2,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              261,
+              873,
+              262,
+              874
+            ],
+            "next": "0x1e638"
+          },
+          {
+            "pc": "0x1e638",
+            "ticks": 8,
+            "flags": 0,
+            "image": "0x1e6a6",
+            "width": 2,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              864,
+              868,
+              865,
+              869
+            ],
+            "next": "0x1e640"
+          },
+          {
+            "pc": "0x1e640",
+            "ticks": 6,
+            "flags": 0,
+            "image": "0x1e6b4",
+            "width": 2,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              866,
+              870,
+              867,
+              871
+            ],
+            "next": "0x1e648"
+          },
+          {
+            "pc": "0x1e648",
+            "ticks": 8,
+            "flags": 0,
+            "image": "0x1e6a6",
+            "width": 2,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              864,
+              868,
+              865,
+              869
+            ],
+            "next": "0x1e650"
+          },
+          {
+            "pc": "0x1e650",
+            "ticks": 60,
+            "flags": 0,
+            "image": "0x1e698",
+            "width": 2,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              261,
+              873,
+              262,
+              874
+            ],
+            "next": "0x1e658"
+          },
+          {
+            "pc": "0x1e658",
+            "ticks": 8,
+            "flags": 0,
+            "image": "0x1e6a6",
+            "width": 2,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              864,
+              868,
+              865,
+              869
+            ],
+            "next": "0x1e660"
+          },
+          {
+            "pc": "0x1e660",
+            "ticks": 6,
+            "flags": 0,
+            "image": "0x1e6b4",
+            "width": 2,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              866,
+              870,
+              867,
+              871
+            ],
+            "next": "0x1e668"
+          },
+          {
+            "pc": "0x1e668",
+            "ticks": 8,
+            "flags": 32768,
+            "image": "0x1e6a6",
+            "width": 2,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              864,
+              868,
+              865,
+              869
+            ],
+            "next": "0x1e630"
+          }
+        ]
+      },
+      "round_over": {
+        "table": "0x1e098",
+        "start": "0x1e674",
+        "loop_target": "0x1e674",
+        "format": "native scroll image patch",
+        "frames": [
+          {
+            "pc": "0x1e674",
+            "ticks": 10,
+            "flags": 0,
+            "image": "0x1e698",
+            "width": 2,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              261,
+              873,
+              262,
+              874
+            ],
+            "next": "0x1e67c"
+          },
+          {
+            "pc": "0x1e67c",
+            "ticks": 10,
+            "flags": 0,
+            "image": "0x1e6a6",
+            "width": 2,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              864,
+              868,
+              865,
+              869
+            ],
+            "next": "0x1e684"
+          },
+          {
+            "pc": "0x1e684",
+            "ticks": 10,
+            "flags": 0,
+            "image": "0x1e6b4",
+            "width": 2,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              866,
+              870,
+              867,
+              871
+            ],
+            "next": "0x1e68c"
+          },
+          {
+            "pc": "0x1e68c",
+            "ticks": 10,
+            "flags": 32768,
+            "image": "0x1e6a6",
+            "width": 2,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              864,
+              868,
+              865,
+              869
+            ],
+            "next": "0x1e674"
+          }
+        ]
+      }
+    },
+    "status": "native scroll animation chains decoded",
+    "classification": "stateful",
+    "transition": {
+      "trigger": "fight_over",
+      "native_flag": "A5+0x0AD1"
+    }
+  },
+  {
+    "index": 8,
+    "record": "0xa3cfe",
+    "pool": 8,
+    "selector": 5,
+    "subselector": 3,
+    "step": 0,
+    "scroll": 4,
+    "user": 0,
+    "depth": 0,
+    "x": 464,
+    "y": 144,
+    "handler": "0x1e044",
+    "clips": {
+      "fight": {
+        "table": "0x1e068",
+        "start": "0x1e6c2",
+        "loop_target": "0x1e6c2",
+        "format": "native scroll image patch",
+        "frames": [
+          {
+            "pc": "0x1e6c2",
+            "ticks": 40,
+            "flags": 0,
+            "image": "0x1e70a",
+            "width": 2,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              252,
+              280,
+              253,
+              281
+            ],
+            "next": "0x1e6ca"
+          },
+          {
+            "pc": "0x1e6ca",
+            "ticks": 8,
+            "flags": 0,
+            "image": "0x1e718",
+            "width": 2,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              856,
+              860,
+              253,
+              861
+            ],
+            "next": "0x1e6d2"
+          },
+          {
+            "pc": "0x1e6d2",
+            "ticks": 6,
+            "flags": 0,
+            "image": "0x1e726",
+            "width": 2,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              858,
+              862,
+              253,
+              863
+            ],
+            "next": "0x1e6da"
+          },
+          {
+            "pc": "0x1e6da",
+            "ticks": 8,
+            "flags": 32768,
+            "image": "0x1e718",
+            "width": 2,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              856,
+              860,
+              253,
+              861
+            ],
+            "next": "0x1e6c2"
+          }
+        ]
+      },
+      "round_over": {
+        "table": "0x1e098",
+        "start": "0x1e6e6",
+        "loop_target": "0x1e6e6",
+        "format": "native scroll image patch",
+        "frames": [
+          {
+            "pc": "0x1e6e6",
+            "ticks": 12,
+            "flags": 0,
+            "image": "0x1e70a",
+            "width": 2,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              252,
+              280,
+              253,
+              281
+            ],
+            "next": "0x1e6ee"
+          },
+          {
+            "pc": "0x1e6ee",
+            "ticks": 8,
+            "flags": 0,
+            "image": "0x1e718",
+            "width": 2,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              856,
+              860,
+              253,
+              861
+            ],
+            "next": "0x1e6f6"
+          },
+          {
+            "pc": "0x1e6f6",
+            "ticks": 6,
+            "flags": 0,
+            "image": "0x1e726",
+            "width": 2,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              858,
+              862,
+              253,
+              863
+            ],
+            "next": "0x1e6fe"
+          },
+          {
+            "pc": "0x1e6fe",
+            "ticks": 8,
+            "flags": 32768,
+            "image": "0x1e718",
+            "width": 2,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              856,
+              860,
+              253,
+              861
+            ],
+            "next": "0x1e6e6"
+          }
+        ]
+      }
+    },
+    "status": "native scroll animation chains decoded",
+    "classification": "stateful",
+    "transition": {
+      "trigger": "fight_over",
+      "native_flag": "A5+0x0AD1"
+    }
+  },
+  {
+    "index": 9,
+    "record": "0xa3d0a",
+    "pool": 8,
+    "selector": 5,
+    "subselector": 4,
+    "step": 0,
+    "scroll": 4,
+    "user": 0,
+    "depth": 0,
+    "x": 528,
+    "y": 144,
+    "handler": "0x1e044",
+    "clips": {
+      "fight": {
+        "table": "0x1e068",
+        "start": "0x1e734",
+        "loop_target": "0x1e734",
+        "format": "native scroll image patch",
+        "frames": [
+          {
+            "pc": "0x1e734",
+            "ticks": 13,
+            "flags": 0,
+            "image": "0x1e77c",
+            "width": 1,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              254,
+              282
+            ],
+            "next": "0x1e73c"
+          },
+          {
+            "pc": "0x1e73c",
+            "ticks": 13,
+            "flags": 0,
+            "image": "0x1e786",
+            "width": 1,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              266,
+              267
+            ],
+            "next": "0x1e744"
+          },
+          {
+            "pc": "0x1e744",
+            "ticks": 13,
+            "flags": 0,
+            "image": "0x1e790",
+            "width": 1,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              891,
+              895
+            ],
+            "next": "0x1e74c"
+          },
+          {
+            "pc": "0x1e74c",
+            "ticks": 13,
+            "flags": 32768,
+            "image": "0x1e786",
+            "width": 1,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              266,
+              267
+            ],
+            "next": "0x1e734"
+          }
+        ]
+      },
+      "round_over": {
+        "table": "0x1e098",
+        "start": "0x1e758",
+        "loop_target": "0x1e758",
+        "format": "native scroll image patch",
+        "frames": [
+          {
+            "pc": "0x1e758",
+            "ticks": 10,
+            "flags": 0,
+            "image": "0x1e77c",
+            "width": 1,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              254,
+              282
+            ],
+            "next": "0x1e760"
+          },
+          {
+            "pc": "0x1e760",
+            "ticks": 10,
+            "flags": 0,
+            "image": "0x1e786",
+            "width": 1,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              266,
+              267
+            ],
+            "next": "0x1e768"
+          },
+          {
+            "pc": "0x1e768",
+            "ticks": 10,
+            "flags": 0,
+            "image": "0x1e790",
+            "width": 1,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              891,
+              895
+            ],
+            "next": "0x1e770"
+          },
+          {
+            "pc": "0x1e770",
+            "ticks": 10,
+            "flags": 32768,
+            "image": "0x1e786",
+            "width": 1,
+            "height": 2,
+            "explicit_attributes": false,
+            "words": [
+              266,
+              267
+            ],
+            "next": "0x1e758"
+          }
+        ]
+      }
+    },
+    "status": "native scroll animation chains decoded",
+    "classification": "stateful",
+    "transition": {
+      "trigger": "fight_over",
+      "native_flag": "A5+0x0AD1"
+    }
+  },
+  {
+    "index": 10,
+    "record": "0xa3d16",
+    "pool": 8,
+    "selector": 5,
+    "subselector": 5,
+    "step": 0,
+    "scroll": 4,
+    "user": 0,
+    "depth": 0,
+    "x": 432,
+    "y": 208,
+    "handler": "0x1e044",
+    "clips": {
+      "fight": {
+        "table": "0x1e068",
+        "start": "0x1e79a",
+        "loop_target": "0x1e79a",
+        "format": "native scroll image patch",
+        "frames": [
+          {
+            "pc": "0x1e79a",
+            "ticks": 8,
+            "flags": 0,
+            "image": "0x1e7be",
+            "width": 1,
+            "height": 1,
+            "explicit_attributes": false,
+            "words": [
+              55
+            ],
+            "next": "0x1e7a2"
+          },
+          {
+            "pc": "0x1e7a2",
+            "ticks": 8,
+            "flags": 0,
+            "image": "0x1e7c6",
+            "width": 1,
+            "height": 1,
+            "explicit_attributes": false,
+            "words": [
+              264
+            ],
+            "next": "0x1e7aa"
+          },
+          {
+            "pc": "0x1e7aa",
+            "ticks": 8,
+            "flags": 0,
+            "image": "0x1e7ce",
+            "width": 1,
+            "height": 1,
+            "explicit_attributes": false,
+            "words": [
+              265
+            ],
+            "next": "0x1e7b2"
+          },
+          {
+            "pc": "0x1e7b2",
+            "ticks": 8,
+            "flags": 32768,
+            "image": "0x1e7c6",
+            "width": 1,
+            "height": 1,
+            "explicit_attributes": false,
+            "words": [
+              264
+            ],
+            "next": "0x1e79a"
+          }
+        ]
+      },
+      "round_over": {
+        "table": "0x1e098",
+        "start": "0x1e79a",
+        "loop_target": "0x1e79a",
+        "format": "native scroll image patch",
+        "frames": [
+          {
+            "pc": "0x1e79a",
+            "ticks": 8,
+            "flags": 0,
+            "image": "0x1e7be",
+            "width": 1,
+            "height": 1,
+            "explicit_attributes": false,
+            "words": [
+              55
+            ],
+            "next": "0x1e7a2"
+          },
+          {
+            "pc": "0x1e7a2",
+            "ticks": 8,
+            "flags": 0,
+            "image": "0x1e7c6",
+            "width": 1,
+            "height": 1,
+            "explicit_attributes": false,
+            "words": [
+              264
+            ],
+            "next": "0x1e7aa"
+          },
+          {
+            "pc": "0x1e7aa",
+            "ticks": 8,
+            "flags": 0,
+            "image": "0x1e7ce",
+            "width": 1,
+            "height": 1,
+            "explicit_attributes": false,
+            "words": [
+              265
+            ],
+            "next": "0x1e7b2"
+          },
+          {
+            "pc": "0x1e7b2",
+            "ticks": 8,
+            "flags": 32768,
+            "image": "0x1e7c6",
+            "width": 1,
+            "height": 1,
+            "explicit_attributes": false,
+            "words": [
+              264
+            ],
+            "next": "0x1e79a"
+          }
+        ]
+      }
+    },
+    "status": "native scroll animation chains decoded",
+    "classification": "stateful",
+    "transition": {
+      "trigger": "fight_over",
+      "native_flag": "A5+0x0AD1"
+    }
+  },
+  {
+    "index": 11,
+    "record": "0xa3d22",
+    "pool": 8,
+    "selector": 5,
+    "subselector": 6,
+    "step": 0,
+    "scroll": 4,
+    "user": 0,
+    "depth": 0,
+    "x": 560,
+    "y": 112,
+    "handler": "0x1e044",
+    "clips": {
+      "fight": {
+        "table": "0x1e068",
+        "start": "0x1e7d6",
+        "loop_target": "0x1e7d6",
+        "format": "native scroll image patch",
+        "frames": [
+          {
+            "pc": "0x1e7d6",
+            "ticks": 8,
+            "flags": 0,
+            "image": "0x1e816",
+            "width": 1,
+            "height": 1,
+            "explicit_attributes": false,
+            "words": [
+              283
+            ],
+            "next": "0x1e7de"
+          },
+          {
+            "pc": "0x1e7de",
+            "ticks": 40,
+            "flags": 0,
+            "image": "0x1e81e",
+            "width": 1,
+            "height": 1,
+            "explicit_attributes": false,
+            "words": [
+              857
+            ],
+            "next": "0x1e7e6"
+          },
+          {
+            "pc": "0x1e7e6",
+            "ticks": 8,
+            "flags": 0,
+            "image": "0x1e816",
+            "width": 1,
+            "height": 1,
+            "explicit_attributes": false,
+            "words": [
+              283
+            ],
+            "next": "0x1e7ee"
+          },
+          {
+            "pc": "0x1e7ee",
+            "ticks": 22,
+            "flags": 0,
+            "image": "0x1e816",
+            "width": 1,
+            "height": 1,
+            "explicit_attributes": false,
+            "words": [
+              283
+            ],
+            "next": "0x1e7f6"
+          },
+          {
+            "pc": "0x1e7f6",
+            "ticks": 8,
+            "flags": 32768,
+            "image": "0x1e81e",
+            "width": 1,
+            "height": 1,
+            "explicit_attributes": false,
+            "words": [
+              857
+            ],
+            "next": "0x1e7d6"
+          }
+        ]
+      },
+      "round_over": {
+        "table": "0x1e098",
+        "start": "0x1e802",
+        "loop_target": "0x1e802",
+        "format": "native scroll image patch",
+        "frames": [
+          {
+            "pc": "0x1e802",
+            "ticks": 8,
+            "flags": 0,
+            "image": "0x1e816",
+            "width": 1,
+            "height": 1,
+            "explicit_attributes": false,
+            "words": [
+              283
+            ],
+            "next": "0x1e80a"
+          },
+          {
+            "pc": "0x1e80a",
+            "ticks": 8,
+            "flags": 32768,
+            "image": "0x1e81e",
+            "width": 1,
+            "height": 1,
+            "explicit_attributes": false,
+            "words": [
+              857
+            ],
+            "next": "0x1e802"
+          }
+        ]
+      }
+    },
+    "status": "native scroll animation chains decoded",
+    "classification": "stateful",
+    "transition": {
+      "trigger": "fight_over",
+      "native_flag": "A5+0x0AD1"
+    }
+  },
+  {
+    "index": 12,
+    "record": "0xa3d2e",
+    "pool": 8,
+    "selector": 5,
+    "subselector": 7,
+    "step": 0,
+    "scroll": 4,
+    "user": 0,
+    "depth": 0,
+    "x": 496,
+    "y": 144,
+    "handler": "0x1e044",
+    "clips": {
+      "fight": {
+        "table": "0x1e068",
+        "start": "0x1e826",
+        "loop_target": "0x1e826",
+        "format": "native scroll image patch",
+        "frames": [
+          {
+            "pc": "0x1e826",
+            "ticks": 38,
+            "flags": 0,
+            "image": "0x1e85e",
+            "width": 1,
+            "height": 1,
+            "explicit_attributes": false,
+            "words": [
+              253
+            ],
+            "next": "0x1e82e"
+          },
+          {
+            "pc": "0x1e82e",
+            "ticks": 8,
+            "flags": 0,
+            "image": "0x1e866",
+            "width": 1,
+            "height": 1,
+            "explicit_attributes": false,
+            "words": [
+              859
+            ],
+            "next": "0x1e836"
+          },
+          {
+            "pc": "0x1e836",
+            "ticks": 18,
+            "flags": 0,
+            "image": "0x1e85e",
+            "width": 1,
+            "height": 1,
+            "explicit_attributes": false,
+            "words": [
+              253
+            ],
+            "next": "0x1e83e"
+          },
+          {
+            "pc": "0x1e83e",
+            "ticks": 8,
+            "flags": 32768,
+            "image": "0x1e866",
+            "width": 1,
+            "height": 1,
+            "explicit_attributes": false,
+            "words": [
+              859
+            ],
+            "next": "0x1e826"
+          }
+        ]
+      },
+      "round_over": {
+        "table": "0x1e098",
+        "start": "0x1e84a",
+        "loop_target": "0x1e84a",
+        "format": "native scroll image patch",
+        "frames": [
+          {
+            "pc": "0x1e84a",
+            "ticks": 13,
+            "flags": 0,
+            "image": "0x1e85e",
+            "width": 1,
+            "height": 1,
+            "explicit_attributes": false,
+            "words": [
+              253
+            ],
+            "next": "0x1e852"
+          },
+          {
+            "pc": "0x1e852",
+            "ticks": 13,
+            "flags": 32768,
+            "image": "0x1e866",
+            "width": 1,
+            "height": 1,
+            "explicit_attributes": false,
+            "words": [
+              859
+            ],
+            "next": "0x1e84a"
+          }
+        ]
+      }
+    },
+    "status": "native scroll animation chains decoded",
+    "classification": "stateful",
+    "transition": {
+      "trigger": "fight_over",
+      "native_flag": "A5+0x0AD1"
+    }
+  },
+  {
+    "index": 13,
+    "record": "0xa3d3a",
+    "pool": 8,
+    "selector": 3,
+    "subselector": 0,
+    "step": 0,
+    "scroll": 4,
+    "user": 0,
+    "depth": 0,
+    "x": 576,
+    "y": 80,
+    "handler": "0x1dd70",
+    "clips": {},
+    "status": "native boat OBJ effect and scroll-3 bobbing",
+    "classification": "stateful",
+    "native_script": "0x1ddc6",
+    "transition": {
+      "handler": "0x1dd70",
+      "random_mask": "0x74f6",
+      "scroll3_y_offset": "animation_flags & 15",
+      "timing": "random handler branches between ticking the action and drawing/updating YOff"
+    }
+  }
+]

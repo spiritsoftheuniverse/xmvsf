@@ -1,0 +1,181 @@
+{
+  "state": "fight",
+  "layer": 3,
+  "composite": "replace_rgba",
+  "contains_background": true,
+  "loop_target": "0x1e8f8",
+  "native_anchor": [
+    432,
+    112
+  ],
+  "frames": [
+    {
+      "file": "native_fight_000.png",
+      "rect": [
+        416,
+        384,
+        32,
+        32
+      ],
+      "ticks": 8,
+      "pc": "0x1e8f8",
+      "next": "0x1e900",
+      "flags": 0,
+      "tile_writes": [
+        [
+          0,
+          0,
+          1152,
+          4
+        ]
+      ]
+    },
+    {
+      "file": "native_fight_001.png",
+      "rect": [
+        416,
+        384,
+        32,
+        32
+      ],
+      "ticks": 8,
+      "pc": "0x1e900",
+      "next": "0x1e908",
+      "flags": 0,
+      "tile_writes": [
+        [
+          0,
+          0,
+          1071,
+          4
+        ]
+      ]
+    },
+    {
+      "file": "native_fight_002.png",
+      "rect": [
+        416,
+        384,
+        32,
+        32
+      ],
+      "ticks": 8,
+      "pc": "0x1e908",
+      "next": "0x1e910",
+      "flags": 0,
+      "tile_writes": [
+        [
+          0,
+          0,
+          1151,
+          4
+        ]
+      ]
+    },
+    {
+      "file": "native_fight_003.png",
+      "rect": [
+        416,
+        384,
+        32,
+        32
+      ],
+      "ticks": 8,
+      "pc": "0x1e910",
+      "next": "0x1e918",
+      "flags": 0,
+      "tile_writes": [
+        [
+          0,
+          0,
+          1071,
+          4
+        ]
+      ]
+    },
+    {
+      "file": "native_fight_004.png",
+      "rect": [
+        416,
+        384,
+        32,
+        32
+      ],
+      "ticks": 8,
+      "pc": "0x1e918",
+      "next": "0x1e920",
+      "flags": 0,
+      "tile_writes": [
+        [
+          0,
+          0,
+          1152,
+          4
+        ]
+      ]
+    },
+    {
+      "file": "native_fight_005.png",
+      "rect": [
+        416,
+        384,
+        32,
+        32
+      ],
+      "ticks": 8,
+      "pc": "0x1e920",
+      "next": "0x1e928",
+      "flags": 0,
+      "tile_writes": [
+        [
+          0,
+          0,
+          1071,
+          4
+        ]
+      ]
+    },
+    {
+      "file": "native_fight_006.png",
+      "rect": [
+        416,
+        384,
+        32,
+        32
+      ],
+      "ticks": 8,
+      "pc": "0x1e928",
+      "next": "0x1e930",
+      "flags": 0,
+      "tile_writes": [
+        [
+          0,
+          0,
+          1151,
+          4
+        ]
+      ]
+    },
+    {
+      "file": "native_fight_007.png",
+      "rect": [
+        416,
+        384,
+        32,
+        32
+      ],
+      "ticks": 8,
+      "pc": "0x1e930",
+      "next": "0x1e8f8",
+      "flags": 32768,
+      "tile_writes": [
+        [
+          0,
+          0,
+          1071,
+          4
+        ]
+      ]
+    }
+  ]
+}

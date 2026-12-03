@@ -1,0 +1,24 @@
+{
+  "stage": "E_Honda",
+  "source": "ROM-derived original scroll atlases and static OBJ overlay",
+  "width": 768,
+  "height": 288,
+  "atlas_crop": [
+    256,
+    224,
+    768,
+    288
+  ],
+  "layers_back_to_front": [
+    3,
+    2,
+    1
+  ],
+  "ground_y": 248,
+  "omitted_state_layers": [],
+  "limitations": [
+    "orthographic reference, not live row-scroll composition",
+    "unresolved OBJ art and live palette effects are not included"
+  ],
+  "ceiling_strip": "user-authored only; not generated"
+}

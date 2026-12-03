@@ -1,0 +1,117 @@
+{
+  "state": "round_over",
+  "layer": 3,
+  "composite": "replace_rgba",
+  "contains_background": true,
+  "loop_target": "0x1e758",
+  "frames": [
+    {
+      "file": "native_round_over_000.png",
+      "rect": [
+        512,
+        352,
+        32,
+        64
+      ],
+      "ticks": 10,
+      "pc": "0x1e758",
+      "next": "0x1e760",
+      "flags": 0,
+      "tile_writes": [
+        [
+          0,
+          0,
+          1278,
+          27
+        ],
+        [
+          0,
+          1,
+          1306,
+          11
+        ]
+      ]
+    },
+    {
+      "file": "native_round_over_001.png",
+      "rect": [
+        512,
+        352,
+        32,
+        64
+      ],
+      "ticks": 10,
+      "pc": "0x1e760",
+      "next": "0x1e768",
+      "flags": 0,
+      "tile_writes": [
+        [
+          0,
+          0,
+          1290,
+          27
+        ],
+        [
+          0,
+          1,
+          1291,
+          11
+        ]
+      ]
+    },
+    {
+      "file": "native_round_over_002.png",
+      "rect": [
+        512,
+        352,
+        32,
+        64
+      ],
+      "ticks": 10,
+      "pc": "0x1e768",
+      "next": "0x1e770",
+      "flags": 0,
+      "tile_writes": [
+        [
+          0,
+          0,
+          1915,
+          27
+        ],
+        [
+          0,
+          1,
+          1919,
+          11
+        ]
+      ]
+    },
+    {
+      "file": "native_round_over_003.png",
+      "rect": [
+        512,
+        352,
+        32,
+        64
+      ],
+      "ticks": 10,
+      "pc": "0x1e770",
+      "next": "0x1e758",
+      "flags": 32768,
+      "tile_writes": [
+        [
+          0,
+          0,
+          1290,
+          27
+        ],
+        [
+          0,
+          1,
+          1291,
+          11
+        ]
+      ]
+    }
+  ]
+}

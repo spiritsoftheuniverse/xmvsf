@@ -1,0 +1,62 @@
+[
+  {
+    "name": "Ryu",
+    "path": "00_Ryu",
+    "id": 0
+  },
+  {
+    "name": "E_Honda",
+    "path": "01_E_Honda",
+    "id": 1
+  },
+  {
+    "name": "Blanka",
+    "path": "02_Blanka",
+    "id": 2
+  },
+  {
+    "name": "Guile",
+    "path": "03_Guile",
+    "id": 3
+  },
+  {
+    "name": "Ken",
+    "path": "04_Ken",
+    "id": 4
+  },
+  {
+    "name": "Chun_Li",
+    "path": "05_Chun_Li",
+    "id": 5
+  },
+  {
+    "name": "Zangief",
+    "path": "06_Zangief",
+    "id": 6
+  },
+  {
+    "name": "Dhalsim",
+    "path": "07_Dhalsim",
+    "id": 7
+  },
+  {
+    "name": "M_Bison",
+    "path": "08_M_Bison",
+    "id": 8
+  },
+  {
+    "name": "Sagat",
+    "path": "09_Sagat",
+    "id": 9
+  },
+  {
+    "name": "Balrog",
+    "path": "10_Balrog",
+    "id": 10
+  },
+  {
+    "name": "Vega",
+    "path": "11_Vega",
+    "id": 11
+  }
+]

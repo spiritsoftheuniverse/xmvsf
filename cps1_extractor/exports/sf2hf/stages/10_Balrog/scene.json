@@ -1,0 +1,449 @@
+{
+  "name": "Balrog",
+  "stage_id": 10,
+  "format": "CPS1 editable native scene v1",
+  "native_atlas_size": [
+    1024,
+    512
+  ],
+  "native_viewport": [
+    384,
+    224
+  ],
+  "camera": {
+    "min_x": 256,
+    "max_x": 640,
+    "min_y": 0,
+    "max_y": 16,
+    "visible_world_width": 768,
+    "initial_scrolls": [
+      [
+        448,
+        0
+      ],
+      [
+        448,
+        0
+      ],
+      [
+        448,
+        0
+      ]
+    ],
+    "layer_order_top_to_bottom": [
+      0,
+      3,
+      2,
+      1
+    ],
+    "display_order_word": 3648
+  },
+  "ground": {
+    "native_y": 40,
+    "atlas_boundary_y": 472
+  },
+  "editing": {
+    "extend_upwards": true,
+    "actor_scale": 1,
+    "keep_ground_fixed": true,
+    "suggested_top_padding": 224,
+    "note": "Padding is an authoring choice; never stretch native actors"
+  },
+  "scenery": [
+    {
+      "layer": 1,
+      "file": "scenery_scroll1.png",
+      "original": "scroll1.png",
+      "removed_tiles": 0,
+      "pixel_ownership": null,
+      "separation_status": "original preserved; mixed actor patches unresolved"
+    },
+    {
+      "layer": 2,
+      "file": "scenery_scroll2.png",
+      "original": "scroll2.png",
+      "removed_tiles": 0,
+      "pixel_ownership": null,
+      "separation_status": "original preserved; mixed actor patches unresolved"
+    },
+    {
+      "layer": 3,
+      "file": "scenery_scroll3.png",
+      "original": "scroll3.png",
+      "removed_tiles": 0,
+      "pixel_ownership": null,
+      "separation_status": "original preserved; mixed actor patches unresolved"
+    }
+  ],
+  "static_objects": {
+    "file": "static_objects.png",
+    "objects": []
+  },
+  "actors": [
+    {
+      "actor": 16,
+      "classification": "stateful",
+      "layer": 3,
+      "status": "native mixed background region",
+      "native_x": 432,
+      "native_y": 144,
+      "scroll_attachment": 4,
+      "contains_background": true,
+      "composite": "replace_rgba",
+      "clips": {
+        "fight": "actors/016/fight.json",
+        "round_over": "actors/016/round_over.json"
+      },
+      "transition": {
+        "trigger": "fight_over",
+        "native_flag": "A5+0x0AD1",
+        "handler": "0x1E0A8"
+      },
+      "frame_count": 11
+    },
+    {
+      "actor": 17,
+      "classification": "stateful",
+      "layer": 3,
+      "status": "native mixed background region",
+      "native_x": 432,
+      "native_y": 112,
+      "scroll_attachment": 4,
+      "contains_background": true,
+      "composite": "replace_rgba",
+      "clips": {
+        "fight": "actors/017/fight.json",
+        "round_over": "actors/017/round_over.json"
+      },
+      "transition": {
+        "trigger": "fight_over",
+        "native_flag": "A5+0x0AD1",
+        "handler": "0x1E0A8"
+      },
+      "frame_count": 10
+    },
+    {
+      "actor": 18,
+      "classification": "stateful",
+      "layer": 3,
+      "status": "native mixed background region",
+      "native_x": 496,
+      "native_y": 144,
+      "scroll_attachment": 4,
+      "contains_background": true,
+      "composite": "replace_rgba",
+      "clips": {
+        "fight": "actors/018/fight.json",
+        "round_over": "actors/018/round_over.json"
+      },
+      "transition": {
+        "trigger": "fight_over",
+        "native_flag": "A5+0x0AD1",
+        "handler": "0x1E0A8"
+      },
+      "frame_count": 4
+    },
+    {
+      "actor": 19,
+      "classification": "stateful",
+      "layer": 3,
+      "status": "native mixed background region",
+      "native_x": 528,
+      "native_y": 144,
+      "scroll_attachment": 4,
+      "contains_background": true,
+      "composite": "replace_rgba",
+      "clips": {
+        "fight": "actors/019/fight.json",
+        "round_over": "actors/019/round_over.json"
+      },
+      "transition": {
+        "trigger": "fight_over",
+        "native_flag": "A5+0x0AD1",
+        "handler": "0x1E0A8"
+      },
+      "frame_count": 4
+    },
+    {
+      "actor": 20,
+      "classification": "stateful",
+      "layer": 3,
+      "status": "native mixed background region",
+      "native_x": 560,
+      "native_y": 144,
+      "scroll_attachment": 4,
+      "contains_background": true,
+      "composite": "replace_rgba",
+      "clips": {
+        "fight": "actors/020/fight.json",
+        "round_over": "actors/020/round_over.json"
+      },
+      "transition": {
+        "trigger": "fight_over",
+        "native_flag": "A5+0x0AD1",
+        "handler": "0x1E0A8"
+      },
+      "child_spawn": {
+        "selector": 16,
+        "pool": 8,
+        "count": 10,
+        "trigger": "nonzero animation flags after fight_over; rearm on zero",
+        "scroll": 4,
+        "offset_x": 16,
+        "offset_y": 4,
+        "status": "native spawn path identified; child animation pending"
+      },
+      "frame_count": 4
+    },
+    {
+      "actor": 21,
+      "classification": "stateful",
+      "layer": 3,
+      "status": "native mixed background region",
+      "native_x": 624,
+      "native_y": 144,
+      "scroll_attachment": 4,
+      "contains_background": true,
+      "composite": "replace_rgba",
+      "clips": {
+        "fight": "actors/021/fight.json",
+        "round_over": "actors/021/round_over.json"
+      },
+      "transition": {
+        "trigger": "fight_over",
+        "native_flag": "A5+0x0AD1",
+        "handler": "0x1E0A8"
+      },
+      "frame_count": 6
+    },
+    {
+      "actor": 22,
+      "classification": "stateful",
+      "layer": 3,
+      "status": "native mixed background region",
+      "native_x": 688,
+      "native_y": 160,
+      "scroll_attachment": 4,
+      "contains_background": true,
+      "composite": "replace_rgba",
+      "clips": {
+        "fight": "actors/022/fight.json",
+        "round_over": "actors/022/round_over.json"
+      },
+      "transition": {
+        "trigger": "fight_over",
+        "native_flag": "A5+0x0AD1",
+        "handler": "0x1E0A8"
+      },
+      "frame_count": 6
+    },
+    {
+      "actor": 23,
+      "classification": "stateful",
+      "layer": 3,
+      "status": "native mixed background region",
+      "native_x": 816,
+      "native_y": 144,
+      "scroll_attachment": 4,
+      "contains_background": true,
+      "composite": "replace_rgba",
+      "clips": {
+        "fight": "actors/023/fight.json",
+        "round_over": "actors/023/round_over.json"
+      },
+      "transition": {
+        "trigger": "fight_over",
+        "native_flag": "A5+0x0AD1",
+        "handler": "0x1E0A8"
+      },
+      "frame_count": 4
+    },
+    {
+      "actor": 24,
+      "classification": "stateful",
+      "layer": 3,
+      "status": "native mixed background region",
+      "native_x": 752,
+      "native_y": 144,
+      "scroll_attachment": 4,
+      "contains_background": true,
+      "composite": "replace_rgba",
+      "clips": {
+        "fight": "actors/024/fight.json",
+        "round_over": "actors/024/round_over.json"
+      },
+      "transition": {
+        "trigger": "fight_over",
+        "native_flag": "A5+0x0AD1",
+        "handler": "0x1E0A8"
+      },
+      "frame_count": 4
+    },
+    {
+      "actor": 0,
+      "classification": "stateful",
+      "status": "stage controller/actor; never merge",
+      "native_x": 0,
+      "native_y": 0,
+      "depth": 0,
+      "scroll_attachment": 0
+    },
+    {
+      "actor": 1,
+      "classification": "stateful",
+      "status": "stage controller/actor; never merge",
+      "native_x": 0,
+      "native_y": 0,
+      "depth": 0,
+      "scroll_attachment": 0
+    },
+    {
+      "actor": 2,
+      "classification": "stateful",
+      "status": "stage controller/actor; never merge",
+      "native_x": 0,
+      "native_y": 0,
+      "depth": 0,
+      "scroll_attachment": 0
+    },
+    {
+      "actor": 3,
+      "classification": "stateful",
+      "status": "stage controller/actor; never merge",
+      "native_x": 0,
+      "native_y": 0,
+      "depth": 0,
+      "scroll_attachment": 0
+    },
+    {
+      "actor": 4,
+      "classification": "stateful",
+      "status": "stage controller/actor; never merge",
+      "native_x": 0,
+      "native_y": 0,
+      "depth": 0,
+      "scroll_attachment": 0
+    },
+    {
+      "actor": 5,
+      "classification": "stateful",
+      "status": "stage controller/actor; never merge",
+      "native_x": 0,
+      "native_y": 0,
+      "depth": 0,
+      "scroll_attachment": 0
+    },
+    {
+      "actor": 6,
+      "classification": "stateful",
+      "status": "stage controller/actor; never merge",
+      "native_x": 0,
+      "native_y": 0,
+      "depth": 0,
+      "scroll_attachment": 0
+    },
+    {
+      "actor": 7,
+      "classification": "stateful",
+      "status": "stage controller/actor; never merge",
+      "native_x": 0,
+      "native_y": 0,
+      "depth": 0,
+      "scroll_attachment": 0
+    },
+    {
+      "actor": 8,
+      "classification": "stateful",
+      "status": "stage controller/actor; never merge",
+      "native_x": 0,
+      "native_y": 0,
+      "depth": 0,
+      "scroll_attachment": 0
+    },
+    {
+      "actor": 9,
+      "classification": "stateful",
+      "status": "stage controller/actor; never merge",
+      "native_x": 0,
+      "native_y": 0,
+      "depth": 0,
+      "scroll_attachment": 0
+    },
+    {
+      "actor": 10,
+      "classification": "stateful",
+      "status": "stage controller/actor; never merge",
+      "native_x": 0,
+      "native_y": 0,
+      "depth": 0,
+      "scroll_attachment": 0
+    },
+    {
+      "actor": 11,
+      "classification": "stateful",
+      "status": "stage controller/actor; never merge",
+      "native_x": 0,
+      "native_y": 0,
+      "depth": 0,
+      "scroll_attachment": 2
+    },
+    {
+      "actor": 12,
+      "classification": "stateful",
+      "status": "stage controller/actor; never merge",
+      "native_x": 0,
+      "native_y": 0,
+      "depth": 0,
+      "scroll_attachment": 2
+    },
+    {
+      "actor": 13,
+      "classification": "stateful",
+      "status": "stage controller/actor; never merge",
+      "native_x": 0,
+      "native_y": 0,
+      "depth": 0,
+      "scroll_attachment": 2
+    },
+    {
+      "actor": 14,
+      "classification": "stateful",
+      "status": "spawn record verified; animation unresolved",
+      "native_x": 736,
+      "native_y": 64,
+      "depth": 0,
+      "scroll_attachment": 4
+    },
+    {
+      "actor": 15,
+      "classification": "stateful",
+      "status": "spawn record verified; animation unresolved",
+      "native_x": 768,
+      "native_y": 64,
+      "depth": 0,
+      "scroll_attachment": 4
+    }
+  ],
+  "actor_source": "actors.json",
+  "static_merge_policy": "Only native verified stationary OBJ; never merge stateful, interactive or unresolved actors",
+  "pixel_ownership": {},
+  "unresolved_actor_ids": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+  ],
+  "completeness": "Partial: unresolved actors may still be embedded in source scroll layers; hidden scenery, row scroll and priority composition pending"
+}

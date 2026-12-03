@@ -1,0 +1,60 @@
+{
+  "state": "fight",
+  "layer": 3,
+  "composite": "replace_rgba",
+  "contains_background": true,
+  "loop_target": "0x20b42",
+  "frames": [
+    {
+      "file": "native_fight_000.png",
+      "rect": [
+        512,
+        384,
+        64,
+        96
+      ],
+      "ticks": 65535,
+      "pc": "0x20b42",
+      "next": "0x20b42",
+      "flags": 32768,
+      "tile_writes": [
+        [
+          0,
+          0,
+          1533,
+          49
+        ],
+        [
+          0,
+          1,
+          1513,
+          49
+        ],
+        [
+          0,
+          2,
+          1517,
+          49
+        ],
+        [
+          1,
+          0,
+          1533,
+          17
+        ],
+        [
+          1,
+          1,
+          1513,
+          17
+        ],
+        [
+          1,
+          2,
+          1517,
+          17
+        ]
+      ]
+    }
+  ]
+}

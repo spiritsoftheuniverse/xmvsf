@@ -1,0 +1,82 @@
+{
+  "state": "round_over",
+  "layer": 3,
+  "composite": "replace_rgba",
+  "contains_background": true,
+  "loop_target": "0x1e8ca",
+  "native_anchor": [
+    432,
+    144
+  ],
+  "frames": [
+    {
+      "file": "native_round_over_000.png",
+      "rect": [
+        416,
+        352,
+        32,
+        64
+      ],
+      "ticks": 1,
+      "pc": "0x1e8c2",
+      "next": "0x1e8ca",
+      "flags": 0,
+      "tile_writes": [
+        [
+          0,
+          0,
+          1171,
+          4
+        ],
+        [
+          0,
+          1,
+          1175,
+          4
+        ]
+      ]
+    },
+    {
+      "file": "native_round_over_001.png",
+      "rect": [
+        416,
+        352,
+        32,
+        32
+      ],
+      "ticks": 6,
+      "pc": "0x1e8ca",
+      "next": "0x1e8d2",
+      "flags": 0,
+      "tile_writes": [
+        [
+          0,
+          0,
+          1575,
+          4
+        ]
+      ]
+    },
+    {
+      "file": "native_round_over_002.png",
+      "rect": [
+        416,
+        352,
+        32,
+        32
+      ],
+      "ticks": 6,
+      "pc": "0x1e8d2",
+      "next": "0x1e8ca",
+      "flags": 32768,
+      "tile_writes": [
+        [
+          0,
+          0,
+          1171,
+          4
+        ]
+      ]
+    }
+  ]
+}

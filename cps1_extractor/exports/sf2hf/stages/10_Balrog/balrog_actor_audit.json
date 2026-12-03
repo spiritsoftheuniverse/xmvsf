@@ -1,0 +1,171 @@
+{
+  "stage_id": 10,
+  "native_spawn_count": 25,
+  "spawn_groups": [
+    {
+      "pool": 8,
+      "selector": 1,
+      "count": 2
+    },
+    {
+      "pool": 8,
+      "selector": 6,
+      "count": 9
+    },
+    {
+      "pool": 12,
+      "selector": 0,
+      "count": 14
+    }
+  ],
+  "decoded_regions": 9,
+  "decoded_frames": 53,
+  "unresolved_records": [
+    {
+      "actor": 0,
+      "pool": 12,
+      "selector": 0,
+      "subselector": 0,
+      "handler": null,
+      "status": "stage controller/actor; never merge"
+    },
+    {
+      "actor": 1,
+      "pool": 12,
+      "selector": 0,
+      "subselector": 1,
+      "handler": null,
+      "status": "stage controller/actor; never merge"
+    },
+    {
+      "actor": 2,
+      "pool": 12,
+      "selector": 0,
+      "subselector": 2,
+      "handler": null,
+      "status": "stage controller/actor; never merge"
+    },
+    {
+      "actor": 3,
+      "pool": 12,
+      "selector": 0,
+      "subselector": 3,
+      "handler": null,
+      "status": "stage controller/actor; never merge"
+    },
+    {
+      "actor": 4,
+      "pool": 12,
+      "selector": 0,
+      "subselector": 4,
+      "handler": null,
+      "status": "stage controller/actor; never merge"
+    },
+    {
+      "actor": 5,
+      "pool": 12,
+      "selector": 0,
+      "subselector": 5,
+      "handler": null,
+      "status": "stage controller/actor; never merge"
+    },
+    {
+      "actor": 6,
+      "pool": 12,
+      "selector": 0,
+      "subselector": 6,
+      "handler": null,
+      "status": "stage controller/actor; never merge"
+    },
+    {
+      "actor": 7,
+      "pool": 12,
+      "selector": 0,
+      "subselector": 7,
+      "handler": null,
+      "status": "stage controller/actor; never merge"
+    },
+    {
+      "actor": 8,
+      "pool": 12,
+      "selector": 0,
+      "subselector": 8,
+      "handler": null,
+      "status": "stage controller/actor; never merge"
+    },
+    {
+      "actor": 9,
+      "pool": 12,
+      "selector": 0,
+      "subselector": 9,
+      "handler": null,
+      "status": "stage controller/actor; never merge"
+    },
+    {
+      "actor": 10,
+      "pool": 12,
+      "selector": 0,
+      "subselector": 10,
+      "handler": null,
+      "status": "stage controller/actor; never merge"
+    },
+    {
+      "actor": 11,
+      "pool": 12,
+      "selector": 0,
+      "subselector": 11,
+      "handler": null,
+      "status": "stage controller/actor; never merge"
+    },
+    {
+      "actor": 12,
+      "pool": 12,
+      "selector": 0,
+      "subselector": 12,
+      "handler": null,
+      "status": "stage controller/actor; never merge"
+    },
+    {
+      "actor": 13,
+      "pool": 12,
+      "selector": 0,
+      "subselector": 13,
+      "handler": null,
+      "status": "stage controller/actor; never merge"
+    },
+    {
+      "actor": 14,
+      "pool": 8,
+      "selector": 1,
+      "subselector": 4,
+      "handler": "0x1cac8",
+      "status": "spawn record verified; animation unresolved"
+    },
+    {
+      "actor": 15,
+      "pool": 8,
+      "selector": 1,
+      "subselector": 4,
+      "handler": "0x1cac8",
+      "status": "spawn record verified; animation unresolved"
+    }
+  ],
+  "unresolved_child_spawns": [
+    {
+      "actor": 20,
+      "selector": 16,
+      "pool": 8,
+      "count": 10,
+      "trigger": "nonzero animation flags after fight_over; rearm on zero",
+      "scroll": 4,
+      "offset_x": 16,
+      "offset_y": 4,
+      "status": "native spawn path identified; child animation pending"
+    }
+  ],
+  "limitations": [
+    "Mixed regions are RGBA replacements, not transparent actors.",
+    "Pool-12 state behavior and unresolved OBJ images are not simulated.",
+    "Round-over frames are independent references, not a sequential state simulation."
+  ]
+}

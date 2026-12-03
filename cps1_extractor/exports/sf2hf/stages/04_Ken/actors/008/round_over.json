@@ -1,0 +1,165 @@
+{
+  "state": "round_over",
+  "layer": 3,
+  "composite": "replace_rgba",
+  "contains_background": true,
+  "loop_target": "0x1e6e6",
+  "frames": [
+    {
+      "file": "native_round_over_000.png",
+      "rect": [
+        448,
+        352,
+        64,
+        64
+      ],
+      "ticks": 12,
+      "pc": "0x1e6e6",
+      "next": "0x1e6ee",
+      "flags": 0,
+      "tile_writes": [
+        [
+          0,
+          0,
+          1276,
+          26
+        ],
+        [
+          0,
+          1,
+          1304,
+          10
+        ],
+        [
+          1,
+          0,
+          1277,
+          26
+        ],
+        [
+          1,
+          1,
+          1305,
+          13
+        ]
+      ]
+    },
+    {
+      "file": "native_round_over_001.png",
+      "rect": [
+        448,
+        352,
+        64,
+        64
+      ],
+      "ticks": 8,
+      "pc": "0x1e6ee",
+      "next": "0x1e6f6",
+      "flags": 0,
+      "tile_writes": [
+        [
+          0,
+          0,
+          1880,
+          26
+        ],
+        [
+          0,
+          1,
+          1884,
+          10
+        ],
+        [
+          1,
+          0,
+          1277,
+          26
+        ],
+        [
+          1,
+          1,
+          1885,
+          13
+        ]
+      ]
+    },
+    {
+      "file": "native_round_over_002.png",
+      "rect": [
+        448,
+        352,
+        64,
+        64
+      ],
+      "ticks": 6,
+      "pc": "0x1e6f6",
+      "next": "0x1e6fe",
+      "flags": 0,
+      "tile_writes": [
+        [
+          0,
+          0,
+          1882,
+          26
+        ],
+        [
+          0,
+          1,
+          1886,
+          10
+        ],
+        [
+          1,
+          0,
+          1277,
+          26
+        ],
+        [
+          1,
+          1,
+          1887,
+          13
+        ]
+      ]
+    },
+    {
+      "file": "native_round_over_003.png",
+      "rect": [
+        448,
+        352,
+        64,
+        64
+      ],
+      "ticks": 8,
+      "pc": "0x1e6fe",
+      "next": "0x1e6e6",
+      "flags": 32768,
+      "tile_writes": [
+        [
+          0,
+          0,
+          1880,
+          26
+        ],
+        [
+          0,
+          1,
+          1884,
+          10
+        ],
+        [
+          1,
+          0,
+          1277,
+          26
+        ],
+        [
+          1,
+          1,
+          1885,
+          13
+        ]
+      ]
+    }
+  ]
+}

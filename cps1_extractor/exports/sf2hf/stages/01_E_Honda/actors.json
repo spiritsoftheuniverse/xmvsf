@@ -1,0 +1,360 @@
+[
+  {
+    "index": 0,
+    "record": "0xa3adc",
+    "pool": 8,
+    "selector": 10,
+    "subselector": 0,
+    "step": 0,
+    "scroll": 4,
+    "user": 0,
+    "depth": 0,
+    "x": 752,
+    "y": 176,
+    "handler": "0x1fe42",
+    "clips": {},
+    "status": "post-round mural replacement; child OBJ effects pending",
+    "classification": "stateful",
+    "transition": {
+      "trigger": "fight_over",
+      "child_subselectors": [
+        14,
+        15
+      ]
+    }
+  },
+  {
+    "index": 1,
+    "record": "0xa3ae8",
+    "pool": 8,
+    "selector": 1,
+    "subselector": 3,
+    "step": 0,
+    "scroll": 4,
+    "user": 0,
+    "depth": 0,
+    "x": 368,
+    "y": 80,
+    "handler": "0x1cac8",
+    "clips": {},
+    "status": "native OBJ stage image; static classification and assembly pending",
+    "classification": "stateful",
+    "native_script": "0x1ce6e"
+  },
+  {
+    "index": 2,
+    "record": "0xa3af4",
+    "pool": 8,
+    "selector": 11,
+    "subselector": 0,
+    "step": 192,
+    "scroll": 0,
+    "user": 0,
+    "depth": 0,
+    "x": 627,
+    "y": 228,
+    "handler": "0x1ff38",
+    "clips": {},
+    "status": "falling droplet OBJ actor; native script and trajectory pending assembly",
+    "classification": "stateful",
+    "native_script_table": "0x20054",
+    "transition": {
+      "delay_ticks": [
+        60,
+        120,
+        180,
+        240,
+        240,
+        180,
+        120,
+        60
+      ],
+      "vertical_acceleration": -24,
+      "terminal_velocity": -1024,
+      "native_drop_distance": 192
+    }
+  },
+  {
+    "index": 3,
+    "record": "0xa3b00",
+    "pool": 8,
+    "selector": 11,
+    "subselector": 0,
+    "step": 194,
+    "scroll": 0,
+    "user": 0,
+    "depth": 0,
+    "x": 371,
+    "y": 228,
+    "handler": "0x1ff38",
+    "clips": {},
+    "status": "falling droplet OBJ actor; native script and trajectory pending assembly",
+    "classification": "stateful",
+    "native_script_table": "0x20054",
+    "transition": {
+      "delay_ticks": [
+        60,
+        120,
+        180,
+        240,
+        240,
+        180,
+        120,
+        60
+      ],
+      "vertical_acceleration": -24,
+      "terminal_velocity": -1024,
+      "native_drop_distance": 194
+    }
+  },
+  {
+    "index": 4,
+    "record": "0xa3b0c",
+    "pool": 8,
+    "selector": 11,
+    "subselector": 0,
+    "step": 196,
+    "scroll": 0,
+    "user": 0,
+    "depth": 0,
+    "x": 819,
+    "y": 228,
+    "handler": "0x1ff38",
+    "clips": {},
+    "status": "falling droplet OBJ actor; native script and trajectory pending assembly",
+    "classification": "stateful",
+    "native_script_table": "0x20054",
+    "transition": {
+      "delay_ticks": [
+        60,
+        120,
+        180,
+        240,
+        240,
+        180,
+        120,
+        60
+      ],
+      "vertical_acceleration": -24,
+      "terminal_velocity": -1024,
+      "native_drop_distance": 196
+    }
+  },
+  {
+    "index": 5,
+    "record": "0xa3b18",
+    "pool": 8,
+    "selector": 11,
+    "subselector": 1,
+    "step": 96,
+    "scroll": 0,
+    "user": 0,
+    "depth": 0,
+    "x": 643,
+    "y": 208,
+    "handler": "0x1ff38",
+    "clips": {},
+    "status": "falling droplet OBJ actor; native script and trajectory pending assembly",
+    "classification": "stateful",
+    "native_script_table": "0x20054",
+    "transition": {
+      "delay_ticks": [
+        60,
+        120,
+        180,
+        240,
+        240,
+        180,
+        120,
+        60
+      ],
+      "vertical_acceleration": -24,
+      "terminal_velocity": -1024,
+      "native_drop_distance": 96
+    }
+  },
+  {
+    "index": 6,
+    "record": "0xa3b24",
+    "pool": 8,
+    "selector": 11,
+    "subselector": 1,
+    "step": 98,
+    "scroll": 0,
+    "user": 0,
+    "depth": 0,
+    "x": 579,
+    "y": 208,
+    "handler": "0x1ff38",
+    "clips": {},
+    "status": "falling droplet OBJ actor; native script and trajectory pending assembly",
+    "classification": "stateful",
+    "native_script_table": "0x20054",
+    "transition": {
+      "delay_ticks": [
+        60,
+        120,
+        180,
+        240,
+        240,
+        180,
+        120,
+        60
+      ],
+      "vertical_acceleration": -24,
+      "terminal_velocity": -1024,
+      "native_drop_distance": 98
+    }
+  },
+  {
+    "index": 7,
+    "record": "0xa3b30",
+    "pool": 8,
+    "selector": 11,
+    "subselector": 1,
+    "step": 100,
+    "scroll": 0,
+    "user": 0,
+    "depth": 0,
+    "x": 739,
+    "y": 208,
+    "handler": "0x1ff38",
+    "clips": {},
+    "status": "falling droplet OBJ actor; native script and trajectory pending assembly",
+    "classification": "stateful",
+    "native_script_table": "0x20054",
+    "transition": {
+      "delay_ticks": [
+        60,
+        120,
+        180,
+        240,
+        240,
+        180,
+        120,
+        60
+      ],
+      "vertical_acceleration": -24,
+      "terminal_velocity": -1024,
+      "native_drop_distance": 100
+    }
+  },
+  {
+    "index": 8,
+    "record": "0xa3b3c",
+    "pool": 8,
+    "selector": 51,
+    "subselector": 4,
+    "step": 0,
+    "scroll": 0,
+    "user": 6,
+    "depth": 65,
+    "x": 454,
+    "y": 57,
+    "handler": "0x4f128",
+    "clips": {
+      "static": {
+        "script": "0x4f21e",
+        "ticks": 65535,
+        "flags": 32768,
+        "image": "0x4f28e",
+        "file": "static_prop_008.png",
+        "width": 32,
+        "height": 32,
+        "origin_x": -16,
+        "origin_y": -32,
+        "palette_bank": 26,
+        "tiles": [
+          [
+            11655,
+            -16,
+            -32
+          ],
+          [
+            12625,
+            -16,
+            -16
+          ],
+          [
+            11598,
+            0,
+            -32
+          ],
+          [
+            12768,
+            0,
+            -16
+          ]
+        ],
+        "coordinate_table": "0xa2074"
+      }
+    },
+    "status": "native stationary OBJ image extracted",
+    "classification": "static_verified",
+    "static_evidence": "HF selector 33 fixed-position variant, no animation tick; native stationary image"
+  },
+  {
+    "index": 9,
+    "record": "0xa3b48",
+    "pool": 8,
+    "selector": 1,
+    "subselector": 0,
+    "step": 0,
+    "scroll": 0,
+    "user": 0,
+    "depth": 52,
+    "x": 944,
+    "y": 272,
+    "handler": "0x1cac8",
+    "clips": {},
+    "status": "post-round OBJ palette override sequence; image extraction pending",
+    "classification": "stateful",
+    "native_script": "0x1cd1c",
+    "transition": {
+      "trigger": "fight_over",
+      "ticks_per_step": 10,
+      "palette_banks": [
+        31,
+        30,
+        31,
+        29,
+        31,
+        30,
+        31,
+        29
+      ]
+    }
+  },
+  {
+    "index": 10,
+    "record": "0xa3b54",
+    "pool": 8,
+    "selector": 9,
+    "subselector": 0,
+    "step": 0,
+    "scroll": 0,
+    "user": 0,
+    "depth": 96,
+    "x": 520,
+    "y": 104,
+    "handler": "0x1fab6",
+    "clips": {},
+    "status": "bathwater controller: OBJ effects plus native Scroll 2 strips",
+    "classification": "stateful",
+    "native_script": "0x1fc30",
+    "transition": {
+      "delay_ticks": [
+        60,
+        120,
+        60,
+        120,
+        120,
+        60,
+        180,
+        120
+      ],
+      "active_ticks": 50,
+      "child_selector": 14
+    }
+  }
+]

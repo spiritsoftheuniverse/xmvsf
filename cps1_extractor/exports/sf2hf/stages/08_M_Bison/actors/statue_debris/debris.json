@@ -1,0 +1,107 @@
+{
+  "variants": [
+    {
+      "file": "fragment_00.png",
+      "subselector": 0,
+      "pc": "0x20fa2",
+      "width": 16,
+      "height": 16,
+      "origin_x": -8,
+      "origin_y": -16,
+      "image": "0x20fbe",
+      "palette_bank": 31,
+      "tiles": [
+        [
+          33618,
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "file": "fragment_01.png",
+      "subselector": 1,
+      "pc": "0x20fca",
+      "width": 16,
+      "height": 16,
+      "origin_x": -8,
+      "origin_y": -16,
+      "image": "0x20fe6",
+      "palette_bank": 31,
+      "tiles": [
+        [
+          33619,
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "file": "fragment_02.png",
+      "subselector": 2,
+      "pc": "0x20ff2",
+      "width": 32,
+      "height": 16,
+      "origin_x": -16,
+      "origin_y": -16,
+      "image": "0x2100e",
+      "palette_bank": 31,
+      "tiles": [
+        [
+          33620,
+          0,
+          0
+        ],
+        [
+          33621,
+          16,
+          0
+        ]
+      ]
+    },
+    {
+      "file": "fragment_03.png",
+      "subselector": 3,
+      "pc": "0x2101a",
+      "width": 16,
+      "height": 16,
+      "origin_x": -8,
+      "origin_y": -16,
+      "image": "0x21036",
+      "palette_bank": 31,
+      "tiles": [
+        [
+          33622,
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "file": "fragment_04.png",
+      "subselector": 4,
+      "pc": "0x21042",
+      "width": 16,
+      "height": 16,
+      "origin_x": -8,
+      "origin_y": -16,
+      "image": "0x2105e",
+      "palette_bank": 31,
+      "tiles": [
+        [
+          33623,
+          0,
+          0
+        ]
+      ]
+    }
+  ],
+  "selector": 23,
+  "spawn_count": 15,
+  "child_scroll": 2,
+  "spawn_offset": [
+    20,
+    -64
+  ],
+  "motion": "native random velocity, acceleration and bounce; simulation pending"
+}

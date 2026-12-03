@@ -1,0 +1,55 @@
+{
+  "state": "round_over",
+  "layer": 3,
+  "composite": "replace_rgba",
+  "contains_background": true,
+  "loop_target": "0x1e9c4",
+  "native_anchor": [
+    528,
+    144
+  ],
+  "frames": [
+    {
+      "file": "native_round_over_000.png",
+      "rect": [
+        512,
+        352,
+        32,
+        32
+      ],
+      "ticks": 7,
+      "pc": "0x1e9c4",
+      "next": "0x1e9cc",
+      "flags": 0,
+      "tile_writes": [
+        [
+          0,
+          0,
+          1185,
+          17
+        ]
+      ]
+    },
+    {
+      "file": "native_round_over_001.png",
+      "rect": [
+        512,
+        352,
+        32,
+        32
+      ],
+      "ticks": 7,
+      "pc": "0x1e9cc",
+      "next": "0x1e9c4",
+      "flags": 32768,
+      "tile_writes": [
+        [
+          0,
+          0,
+          1182,
+          17
+        ]
+      ]
+    }
+  ]
+}
