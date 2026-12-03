@@ -73,6 +73,7 @@ template<class Image> class State {
     std::array<Image,7> art_,scratch_;
     std::vector<Actor> actors_;
     int minimum_=9;
+    int cloudX_=0,cloudWidth_=0;
     std::vector<uint32_t> foreground_;
     template<class Loader> Clip Read(Loader& load,const std::string& id,const char* state,std::initializer_list<unsigned> ticks){
         Clip c;c.ticks.assign(ticks);
@@ -137,13 +138,16 @@ template<class Image> class State {
     }
     static unsigned Lum(uint32_t c){return ((c&255)*3+((c>>8)&255)*6+((c>>16)&255))/10;}
     void Sky(std::vector<uint32_t>& dst,int cameraX,int cameraY,unsigned t)const{
-        const auto& a=art_[6];const int top=Y(a.height,cameraY),left=X(a.width,cameraX,Rates[6]);
-        const double drift=std::fmod(double(t)*0.14,double(a.width));
+        const auto& a=art_[6];const int top=Y(a.height,cameraY);
+        const int left=X(a.width,cameraX,Rates[6])+cloudX_;
+        const int period=cloudWidth_;
+        if(period<=0)return;
+        const double drift=std::fmod(double(t)*0.14,double(period));
         constexpr int cell=8,nx=W/cell+1,ny=H/cell+1;
         std::array<Flow,nx*ny> flow{};
         for(int j=0;j<ny;++j)for(int i=0;i<nx;++i)
-            flow[size_t(j)*nx+i]=Curl(i*cell-left-drift,j*cell-top,t,a.width);
-        const auto at=[&](int x,int y){return a.pixels[size_t(std::clamp(y,0,a.height-1))*a.width+Wrap(x,a.width)];};
+            flow[size_t(j)*nx+i]=Curl(i*cell-left-drift,j*cell-top,t,period);
+        const auto at=[&](int x,int y){return a.pixels[size_t(std::clamp(y,0,a.height-1))*a.width+cloudX_+Wrap(x,period)];};
         for(int py=0;py<H;++py)for(int px=0;px<W;++px){
             const double x=px-left-drift;const int y=py-top;
             if(y<0||y>=a.height)continue;
@@ -164,7 +168,7 @@ template<class Image> class State {
         }
     }
 public:
-    void Clear(){art_={};scratch_={};actors_.clear();foreground_.clear();minimum_=9;}
+    void Clear(){art_={};scratch_={};actors_.clear();foreground_.clear();minimum_=9;cloudX_=cloudWidth_=0;}
     int MinCamera()const{return minimum_;}
     const uint32_t* ForegroundLine(int line)const{
         return line>=0&&line<H&&foreground_.size()==size_t(W)*H?foreground_.data()+size_t(line)*W:nullptr;
@@ -178,6 +182,15 @@ public:
             if(!art_[n].Valid())throw std::runtime_error("Invalid Ken authored scroll");
             maxHeight=std::max(maxHeight,art_[n].height);
         }
+        // Remove only fully transparent outer X columns from the repeat
+        // period. Keep vertical registration and internal alpha unchanged.
+        const auto& sky=art_[6];
+        int first=sky.width,last=-1;
+        for(int yy=0;yy<sky.height;++yy)for(int xx=0;xx<sky.width;++xx)
+            if(sky.pixels[size_t(yy)*sky.width+xx]>>24){first=std::min(first,xx);last=std::max(last,xx);}
+        if(last<first)throw std::runtime_error("Ken cloud layer is fully transparent");
+        cloudX_=first;cloudWidth_=last-first+1;
+        std::fprintf(stderr,"Ken cloud X wrap: source %d..%d, period %dpx\n",first,last,cloudWidth_);
         if(art_[1].width<768)throw std::runtime_error("Ken fighter ground does not cover world");
         // No bottom padding. The tallest authored canvas defines the
         // ceiling, and the foreground is not allowed beyond that ceiling.
