@@ -108,6 +108,9 @@ def main() -> int:
     assert "ForegroundLine(" in ken and "ForegroundScanline(" in stage
     assert "cloudX_+Wrap(x,period)" in ken and "cloudWidth_=last-first+1" in ken
     assert "(chainLast-chainFirst+1)/2" in ken and "X(chains.width,x,Rates[0])-chainShift_" in ken
+    assert "X(boat.width,0,Rates[2])+boatFirst+2" in ken
+    assert "layer==3?boatShift_:0" in ken and "if(layer==4||layer==6)Ripple" in ken
+    assert "WaterInk(sample)" in ken
     assert "customStageForeground" in frontend
     for renderer in ("video.cpp", "native_render.cpp"):
         code = (RECOMP / "video" / renderer).read_text(encoding="utf-8")

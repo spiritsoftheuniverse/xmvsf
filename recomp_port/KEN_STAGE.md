@@ -9,3 +9,5 @@ Native mixed RGBA actor 005 (US flag) attaches to scroll5; 006..012 attach to sc
 Cloud horizontal repeat uses the nontransparent X bounds of scroll7 rather than its padded canvas. Drift, curl periodicity and all source sampling use the same repeat width; Y and interior alpha remain unchanged.
 
 Scroll1 chains are shifted left by half their visible horizontal artwork span, excluding transparent canvas margins. Their parallax and post-fighter/pre-HUD draw order remain unchanged.
+
+The left boat (scroll3) shifts left only as far as needed to hide its cut edge two pixels past the left camera limit, with all parent actors retained. Water scroll4/6 use synchronized nearest-neighbor ripple displacement (approximately 2px horizontal, 1px vertical), limited to native blue-purple pixels; alpha, boats and nonwater scenery remain unchanged. Edited art was still untracked during implementation, so verify the actual cut edge and water mask locally.

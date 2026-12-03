@@ -74,7 +74,7 @@ template<class Image> class State {
     std::vector<Actor> actors_;
     int minimum_=9;
     int cloudX_=0,cloudWidth_=0;
-    int chainShift_=0;
+    int chainShift_=0,boatShift_=0;
     std::vector<uint32_t> foreground_;
     template<class Loader> Clip Read(Loader& load,const std::string& id,const char* state,std::initializer_list<unsigned> ticks){
         Clip c;c.ticks.assign(ticks);
@@ -138,6 +138,37 @@ template<class Image> class State {
         return true;
     }
     static unsigned Lum(uint32_t c){return ((c&255)*3+((c>>8)&255)*6+((c>>16)&255))/10;}
+    static bool WaterInk(uint32_t c){
+        const int r=int(c&255),g=int((c>>8)&255),b=int((c>>16)&255);
+        return (c>>24)!=0&&b>=r+12&&b>=g+8;
+    }
+    // Inverse nearest-neighbor wave sampling inside blue-purple water
+    // only. Geometry/alpha outside the water mask stays exactly authored.
+    // Use the common right-anchored world coordinates for phase so both
+    // water pieces move as one surface, even when their canvas widths differ.
+    void Ripple(std::vector<uint32_t>& dst,const Image& a,int left,int top,unsigned t)const{
+        const double time=double(t%1800u)*6.283185307179586/1800.0;
+        const int x0=std::max(0,left),x1=std::min(W,left+a.width);
+        const int y0=std::max(0,top),y1=std::min(H,top+a.height);
+        for(int py=y0;py<y1;++py){
+            const int sy=py-top,wy=sy-a.height;
+            const double row=wy*0.29;
+            const int dx=int(std::lround(1.6*std::sin(row-time*14.0)+0.8*std::sin(row*0.57+time*9.0)));
+            for(int px=x0;px<x1;++px){
+                const int sx=px-left,wx=sx-a.width;
+                const auto original=a.pixels[size_t(sy)*a.width+sx];
+                if(!(original>>24))continue;
+                uint32_t color=original;
+                if(WaterInk(original)){
+                    const int dy=int(std::lround(1.25*std::sin(wx*0.071+row*0.65-time*11.0)));
+                    const int xx=std::clamp(sx+dx,0,a.width-1),yy=std::clamp(sy+dy,0,a.height-1);
+                    const auto sample=a.pixels[size_t(yy)*a.width+xx];
+                    if(WaterInk(sample))color=(sample&0xffffffu)|(original&0xff000000u);
+                }
+                StageBlend(dst[size_t(py)*W+px],color,255,255);
+            }
+        }
+    }
     void Sky(std::vector<uint32_t>& dst,int cameraX,int cameraY,unsigned t)const{
         const auto& a=art_[6];const int top=Y(a.height,cameraY);
         const int left=X(a.width,cameraX,Rates[6])+cloudX_;
@@ -169,7 +200,7 @@ template<class Image> class State {
         }
     }
 public:
-    void Clear(){art_={};scratch_={};actors_.clear();foreground_.clear();minimum_=9;cloudX_=cloudWidth_=chainShift_=0;}
+    void Clear(){art_={};scratch_={};actors_.clear();foreground_.clear();minimum_=9;cloudX_=cloudWidth_=chainShift_=boatShift_=0;}
     int MinCamera()const{return minimum_;}
     const uint32_t* ForegroundLine(int line)const{
         return line>=0&&line<H&&foreground_.size()==size_t(W)*H?foreground_.data()+size_t(line)*W:nullptr;
@@ -183,6 +214,16 @@ public:
             if(!art_[n].Valid())throw std::runtime_error("Invalid Ken authored scroll");
             maxHeight=std::max(maxHeight,art_[n].height);
         }
+        // The native left boat is a cut-off continuation of the harbor.
+        // Put its authored cut edge just beyond the left camera limit.
+        // Its entire parent layer (including native actors) moves together.
+        const auto& boat=art_[2];
+        int boatFirst=boat.width;
+        for(int yy=0;yy<boat.height;++yy)for(int xx=0;xx<boatFirst;++xx)
+            if(boat.pixels[size_t(yy)*boat.width+xx]>>24)boatFirst=xx;
+        if(boatFirst<boat.width)
+            boatShift_=std::max(0,X(boat.width,0,Rates[2])+boatFirst+2);
+        std::fprintf(stderr,"Ken left boat X shift %dpx; source edge %d\n",boatShift_,boatFirst);
         // Shift by half the visible chain artwork width, not half the
         // padded stage canvas. Preserve scale and foreground camera rate.
         const auto& chain=art_[0];
@@ -239,7 +280,10 @@ public:
             }
             const auto& a=*source;
             const int bob=layer==3?Bob(t,240):layer==5?Bob(t,330):0;
-            StageBlit(dst,W,H,a,{0,0,a.width,a.height},{X(a.width,x,Rates[size_t(layer-1)]),Y(a.height,y)+bob,a.width,a.height});
+            const int left=X(a.width,x,Rates[size_t(layer-1)])-(layer==3?boatShift_:0);
+            const int top=Y(a.height,y)+bob;
+            if(layer==4||layer==6)Ripple(dst,a,left,top,t);
+            else StageBlit(dst,W,H,a,{0,0,a.width,a.height},{left,top,a.width,a.height});
         }
         // Scroll1 is the chains: retain source alpha for the post-OBJ
         // compositor. StageBlit onto a transparent surface would flatten it.
