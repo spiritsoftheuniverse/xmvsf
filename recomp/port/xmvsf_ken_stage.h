@@ -8,6 +8,7 @@
 #include <stdexcept>
 #include <initializer_list>
 #include <cctype>
+#include <limits>
 namespace port::xmvsf_home::ken_fx {
 namespace fs=std::filesystem;
 constexpr int W=384,H=224;
@@ -69,9 +70,11 @@ inline std::array<std::string,7> Resolve(){
 template<class Image> class State {
     const std::string native_="../cps1_extractor/exports/sf2hf/stages/04_Ken/actors/";
     struct Clip{std::vector<Image> images;std::vector<unsigned> ticks;};
-    struct Actor{int layer=0,x=0,y=0;Clip fight,win;std::vector<uint8_t> mask;};
+    struct Actor{std::string id;int layer=0,nx=0,ny=0,x=0,y=0;Clip fight,win;std::vector<uint8_t> mask;std::map<uint32_t,uint32_t> palette;};
     std::array<Image,7> art_,scratch_;
     std::vector<Actor> actors_;
+    Clip boatEffect_;
+    int boatDX_=0,boatDY_=0;
     int minimum_=9;
     int cloudX_=0,cloudWidth_=0;
     int chainShift_=0,boatShift_=0;
@@ -87,55 +90,129 @@ template<class Image> class State {
         return c;
     }
     static bool Same(uint32_t a,uint32_t b){return a==b||(!(a>>24)&&!(b>>24));}
-    // The seven edited layers need not preserve native atlas positions.
-    // Choose a distinctive opaque reference pixel, search its occurrences,
-    // then score the full native patch. Never guess on an ambiguous match.
-    bool Register(Actor& a,const std::string& id){
-        const auto& b=art_[size_t(a.layer-1)];const auto& ref=a.fight.images.front();
+    struct Bounds{int x0,y0,x1,y1;};
+    static Bounds Visible(const Image& a){
+        Bounds b{a.width,a.height,-1,-1};
+        for(int y=0;y<a.height;++y)for(int x=0;x<a.width;++x)
+            if(a.pixels[size_t(y)*a.width+x]>>24){
+                b.x0=std::min(b.x0,x);b.y0=std::min(b.y0,y);
+                b.x1=std::max(b.x1,x);b.y1=std::max(b.y1,y);
+            }
+        return b;
+    }
+    static unsigned Distance(uint32_t a,uint32_t b){
+        if(!(a>>24)&&!(b>>24))return 0;
+        if(!(a>>24)||!(b>>24))return 765;
+        unsigned sum=0;for(unsigned k=0;k<24;k+=8)
+            sum+=unsigned(std::abs(int((a>>k)&255)-int((b>>k)&255)));
+        return sum;
+    }
+    // Align the whole native boat, not each mixed-background tile separately.
+    // The unedited hull and its native actor positions share one translation.
+    // Start at its alpha-bounds bottom/left anchor, then refine using original
+    // scenery (not frame zero, which may be a different idle pose).
+    void AlignBoat(const Image& native){
+        const auto& a=art_[2];const auto b=Visible(a),n=Visible(native);
+        const int dx0=b.x0-n.x0,dy0=b.y1-n.y1;
+        struct Sample{int x,y;uint32_t color;};
+        std::vector<Sample> sample;
+        for(int y=n.y0;y<=n.y1;y+=3)for(int x=n.x0;x<=n.x1;x+=3){
+            auto c=native.pixels[size_t(y)*native.width+x];
+            if(!(c>>24))continue;
+            // Prefer corners/texture rather than flat hull paint.
+            if(x+1<native.width&&Distance(c,native.pixels[size_t(y)*native.width+x+1])>20)
+                sample.push_back({x,y,c});
+        }
+        int best=std::numeric_limits<int>::min();
+        boatDX_=dx0;boatDY_=dy0;
+        for(int dy=dy0-24;dy<=dy0+24;++dy)for(int dx=dx0-24;dx<=dx0+24;++dx){
+            int score=0;
+            for(const auto& p:sample){
+                int x=p.x+dx,y=p.y+dy;
+                if(x<0||x>=a.width||y<0||y>=a.height)continue;
+                unsigned q=Distance(p.color,a.pixels[size_t(y)*a.width+x]);
+                score+=q==0?6:q<=36?3:q<=75?1:0;
+            }
+            score-=std::abs(dx-dx0)+std::abs(dy-dy0);
+            if(score>best){best=score;boatDX_=dx;boatDY_=dy;}
+        }
+        std::fprintf(stderr,"Ken native boat registration: dx=%d dy=%d score=%d (%zu samples)\n",boatDX_,boatDY_,best,sample.size());
+    }
+    // Locate the flag separately since it was moved onto authored scroll5.
+    // Search exact opaque reference pixels across all of its native poses.
+    bool AlignFlag(Actor& a){
+        const auto& b=art_[4];const auto& ref=a.fight.images.front();
         if(ref.width>b.width||ref.height>b.height)return false;
+        unsigned best=0;int bx=0,by=0;
+        for(const auto& f:a.fight.images){
+            std::map<uint32_t,unsigned> freq;
+            for(auto c:b.pixels)if(c>>24)++freq[c];
+            int rx=-1,ry=0;unsigned rare=~0u;
+            for(int y=0;y<f.height;++y)for(int x=0;x<f.width;++x){
+                auto c=f.pixels[size_t(y)*f.width+x];auto it=freq.find(c);
+                if((c>>24)&&it!=freq.end()&&it->second<rare){rx=x;ry=y;rare=it->second;}
+            }
+            if(rx<0)continue;
+            auto key=f.pixels[size_t(ry)*f.width+rx];
+            for(int y=0;y<=b.height-f.height;++y)for(int x=0;x<=b.width-f.width;++x){
+                if(b.pixels[size_t(y+ry)*b.width+x+rx]!=key)continue;
+                unsigned hit=0;
+                for(int yy=0;yy<f.height;++yy)for(int xx=0;xx<f.width;++xx){
+                    auto c=f.pixels[size_t(yy)*f.width+xx];
+                    if((c>>24)&&c==b.pixels[size_t(y+yy)*b.width+x+xx])++hit;
+                }
+                if(hit>best){best=hit;bx=x;by=y;}
+            }
+        }
+        if(best<8)return false;
+        a.x=bx;a.y=by;return true;
+    }
+    bool Register(Actor& a){
+        const auto& b=art_[size_t(a.layer-1)];const auto& ref=a.fight.images.front();
         for(const auto* clip:{&a.fight,&a.win})for(const auto& f:clip->images)
             if(f.width!=ref.width||f.height!=ref.height)throw std::runtime_error("Ken inconsistent native actor size");
-        std::map<uint32_t,unsigned> freq;
-        for(auto p:b.pixels)if(p>>24)++freq[p];
-        struct Sample{int x,y;uint32_t c;unsigned count;};
-        std::vector<Sample> samples;
+        if(a.layer==3){a.x=a.nx+boatDX_;a.y=a.ny+boatDY_;}
+        else if(!AlignFlag(a)){std::fprintf(stderr,"Ken flag registration failed\n");return false;}
+        a.mask.assign(ref.pixels.size(),0);
+        // Only pixels which actually change during a native animation are
+        // owned by that actor. Overlapping mixed-tile regions therefore
+        // cannot paint a neighbor's static pose over its animation.
+        // Derive an optional palette translation from unchanged scenery.
+        std::map<uint32_t,std::map<uint32_t,unsigned>> colors;
         for(int y=0;y<ref.height;++y)for(int x=0;x<ref.width;++x){
-            auto p=ref.pixels[size_t(y)*ref.width+x];if(!(p>>24))continue;
-            auto it=freq.find(p);if(it!=freq.end())samples.push_back({x,y,p,it->second});
+            const int bx=a.x+x,by=a.y+y;
+            if(bx<0||bx>=b.width||by<0||by>=b.height)continue;
+            size_t k=size_t(y)*ref.width+x;
+            auto c=ref.pixels[k],local=b.pixels[size_t(by)*b.width+bx];
+            bool changes=false;
+            for(const auto* clip:{&a.fight,&a.win})for(const auto& f:clip->images)
+                changes|=!Same(c,f.pixels[k]);
+            if(!changes&&(c>>24)&&(local>>24)&&Distance(c,local)<=120)
+                ++colors[c][local];
         }
-        if(samples.empty())return false;
-        std::stable_sort(samples.begin(),samples.end(),[](const Sample& x,const Sample& y){return x.count<y.count;});
-        unsigned total=0;for(auto p:ref.pixels)total+=(p>>24)!=0;
-        if(!total)return false;
-        std::map<std::pair<int,int>,unsigned> candidates;
-        // Several rare pixels allow cropped mixed-tile patches to register.
-        for(size_t n=0;n<std::min<size_t>(12,samples.size());++n){
-            const auto& p=samples[n];
-            for(int y=p.y;y<=b.height-ref.height+p.y;++y)
-                for(int x=p.x;x<=b.width-ref.width+p.x;++x)
-                    if(b.pixels[size_t(y)*b.width+x]==p.c)++candidates[{x-p.x,y-p.y}];
+        for(const auto& [color,choices]:colors){
+            unsigned count=0;uint32_t value=color;
+            for(const auto& [local,n]:choices)if(n>count){count=n;value=local;}
+            if(count>=3)a.palette[color]=value;
         }
-        unsigned best=0,second=0;int bx=0,by=0;
-        for(const auto& entry:candidates){
-            const auto [x,y]=entry.first;
-            unsigned count=0;
-            for(int yy=0;yy<ref.height;++yy)for(int xx=0;xx<ref.width;++xx){
-                const auto p=ref.pixels[size_t(yy)*ref.width+xx];
-                if((p>>24)&&p==b.pixels[size_t(y+yy)*b.width+x+xx])++count;
-            }
-            if(count>best){second=best;best=count;bx=x;by=y;}else second=std::max(second,count);
-        }
-        if(best*100u<total*65u||best==second){
-            std::fprintf(stderr,"Ken actor %s layer %d not registered: %u/%u matches, second %u\n",id.c_str(),a.layer,best,total,second);
-            return false;
-        }
-        a.x=bx;a.y=by;a.mask.resize(ref.pixels.size());
+        unsigned owned=0;
         for(int y=0;y<ref.height;++y)for(int x=0;x<ref.width;++x){
-            size_t i=size_t(y)*ref.width+x;
-            a.mask[i]=uint8_t(Same(ref.pixels[i],b.pixels[size_t(by+y)*b.width+bx+x]));
+            const int bx=a.x+x,by=a.y+y;
+            if(bx<0||bx>=b.width||by<0||by>=b.height)continue;
+            const size_t k=size_t(y)*ref.width+x;
+            const auto c=ref.pixels[k],local=b.pixels[size_t(by)*b.width+bx];
+            bool changes=false;
+            for(const auto* clip:{&a.fight,&a.win})for(const auto& f:clip->images)
+                changes|=!Same(c,f.pixels[k]);
+            if(!changes)continue;
+            // Preserve cut-out regions. When the authored boat is opaque
+            // at an animated pixel, use the native clip even if its idle
+            // pose or palette was edited. Do not restore clipped scenery.
+            if(!(local>>24)&&c>>24)continue;
+            a.mask[k]=1;++owned;
         }
-        std::fprintf(stderr,"Ken actor %s layer %d at %d,%d: %u/%u native pixels matched\n",id.c_str(),a.layer,bx,by,best,total);
-        return true;
+        std::fprintf(stderr,"Ken actor %s layer %d at %d,%d: %u changing pixels\n",a.id.c_str(),a.layer,a.x,a.y,owned);
+        return owned!=0;
     }
     static unsigned Lum(uint32_t c){return ((c&255)*3+((c>>8)&255)*6+((c>>16)&255))/10;}
     static bool WaterInk(uint32_t c){
@@ -200,7 +277,7 @@ template<class Image> class State {
         }
     }
 public:
-    void Clear(){art_={};scratch_={};actors_.clear();foreground_.clear();minimum_=9;cloudX_=cloudWidth_=chainShift_=boatShift_=0;}
+    void Clear(){art_={};scratch_={};actors_.clear();boatEffect_={};boatDX_=boatDY_=0;foreground_.clear();minimum_=9;cloudX_=cloudWidth_=chainShift_=boatShift_=0;}
     int MinCamera()const{return minimum_;}
     const uint32_t* ForegroundLine(int line)const{
         return line>=0&&line<H&&foreground_.size()==size_t(W)*H?foreground_.data()+size_t(line)*W:nullptr;
@@ -247,19 +324,30 @@ public:
         // No bottom padding. The tallest authored canvas defines the
         // ceiling, and the foreground is not allowed beyond that ceiling.
         minimum_=CameraMin(maxHeight);
-        const auto add=[&](const std::string& id,int layer,std::initializer_list<unsigned> fight,std::initializer_list<unsigned> win){
-            Actor a;a.layer=layer;a.fight=Read(load,id,"fight",fight);a.win=Read(load,id,"round_over",win);
-            if(Register(a,id))actors_.push_back(std::move(a));
+        const auto nativeBoat=load("../cps1_extractor/exports/sf2hf/stages/04_Ken/scroll3.png");
+        if(!nativeBoat.Valid())throw std::runtime_error("Ken native boat reference missing");
+        AlignBoat(nativeBoat);
+        const auto add=[&](const std::string& id,int layer,int nx,int ny,std::initializer_list<unsigned> fight,std::initializer_list<unsigned> win){
+            Actor a;a.id=id;a.layer=layer;a.nx=nx;a.ny=ny;a.fight=Read(load,id,"fight",fight);a.win=Read(load,id,"round_over",win);
+            if(Register(a))actors_.push_back(std::move(a));
         };
-        add("005",5,{8,8,8},{8,8,8}); // flag rides the rear boat
-        add("006",3,{10,10,40,10,10,10,10,10,120},{12,12,12,12});
-        add("007",3,{15,8,6,8,60,8,6,8},{10,10,10,10});
-        add("008",3,{40,8,6,8},{12,8,6,8});
-        add("009",3,{13,13,13,13},{10,10,10,10});
-        add("010",3,{8,8,8,8},{8,8,8,8});
-        add("011",3,{8,40,8,22,8},{8,8});
-        add("012",3,{38,8,18,8},{13,13});
-        std::fprintf(stderr,"Ken loaded: %zu/8 native actors, camera min %d; zero bottom padding\n",actors_.size(),minimum_);
+        add("005",5,816,272,{8,8,8},{8,8,8}); // flag rides the rear boat
+        add("006",3,448,256,{10,10,40,10,10,10,10,10,120},{12,12,12,12});
+        add("007",3,608,352,{15,8,6,8,60,8,6,8},{10,10,10,10});
+        add("008",3,448,352,{40,8,6,8},{12,8,6,8});
+        add("009",3,512,352,{13,13,13,13},{10,10,10,10});
+        add("010",3,416,288,{8,8,8,8},{8,8,8,8});
+        add("011",3,544,384,{8,40,8,22,8},{8,8});
+        add("012",3,480,352,{38,8,18,8},{13,13});
+        // Ninth native actor: transparent waterline OBJ tied to scroll3.
+        boatEffect_.ticks={16,10,12,14,16,14,12,10};
+        for(unsigned n=0;n<8;++n){
+            char file[48];std::snprintf(file,sizeof(file),"013/boat_%03u.png",n);
+            auto img=load(native_+file);
+            if(!img.Valid())throw std::runtime_error("Ken native boat effect missing");
+            boatEffect_.images.push_back(std::move(img));
+        }
+        std::fprintf(stderr,"Ken loaded: %zu/9 native animations (including boat effect 013), camera min %d; zero bottom padding\n",actors_.size()+1,minimum_);
     }
     void Paint(std::vector<uint32_t>& dst,int x,int y,unsigned t,bool win,unsigned wt){
         Sky(dst,x,y,t);
@@ -273,7 +361,9 @@ public:
                     const auto& f=clip.images[Pose(clip.ticks,win?wt:t,win)];
                     for(int yy=0;yy<f.height;++yy)for(int xx=0;xx<f.width;++xx){
                         const size_t i=size_t(yy)*f.width+xx;
-                        if(actor.mask[i])a.pixels[size_t(actor.y+yy)*a.width+actor.x+xx]=f.pixels[i];
+                        if(!actor.mask[i])continue;
+                        const auto c=f.pixels[i];const auto it=actor.palette.find(c);
+                        a.pixels[size_t(actor.y+yy)*a.width+actor.x+xx]=it==actor.palette.end()?c:it->second;
                     }
                 }
                 source=&a;
@@ -284,6 +374,12 @@ public:
             const int top=Y(a.height,y)+bob;
             if(layer==4||layer==6)Ripple(dst,a,left,top,t);
             else StageBlit(dst,W,H,a,{0,0,a.width,a.height},{left,top,a.width,a.height});
+            if(layer==3&&!boatEffect_.images.empty()){
+                const auto n=Pose(boatEffect_.ticks,t,false);
+                const auto& f=boatEffect_.images[n];
+                const int fx=left+boatDX_+(n==0?576:320),fy=top+boatDY_+432;
+                StageBlit(dst,W,H,f,{0,0,f.width,f.height},{fx,fy,f.width,f.height});
+            }
         }
         // Scroll1 is the chains: retain source alpha for the post-OBJ
         // compositor. StageBlit onto a transparent surface would flatten it.

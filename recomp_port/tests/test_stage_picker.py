@@ -111,6 +111,9 @@ def main() -> int:
     assert "X(boat.width,0,Rates[2])+boatFirst+2" in ken
     assert "layer==3?boatShift_:0" in ken and "if(layer==4||layer==6)Ripple" in ken
     assert "WaterInk(sample)" in ken
+    assert "AlignBoat(nativeBoat)" in ken and "a.nx+boatDX_" in ken
+    assert "if(!changes)continue;" in ken and "013/boat_%03u.png" in ken
+    assert "%zu/9 native animations" in ken
     assert "customStageForeground" in frontend
     for renderer in ("video.cpp", "native_render.cpp"):
         code = (RECOMP / "video" / renderer).read_text(encoding="utf-8")
