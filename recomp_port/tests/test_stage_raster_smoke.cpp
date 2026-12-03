@@ -28,7 +28,11 @@ static void reference(std::vector<uint32_t>& target,int width,int height,const I
 int main(){
     assert(blanka_fx::LayerX(1024,0)==-256);
     assert(blanka_fx::LayerX(1024,384)+1024==384);
-    assert(blanka_fx::LayerY(471,9)==0);
+    assert(blanka_fx::BottomPad==24&&blanka_fx::CameraMin==33);
+    assert(blanka_fx::LayerY(471,33)==0);
+    assert(blanka_fx::LayerY(471,-14)==0);
+    assert(blanka_fx::LayerY(471,256)+407==184);
+    assert(HondaObjectYShift(-14,blanka_fx::CameraMin)==-47);
     assert(blanka_fx::CloudSpeed(90)>blanka_fx::CloudSpeed(290));
     assert(blanka_fx::Pose({8,8},2,false)==0&&blanka_fx::Pose({8,8},2,true)==1);
     const auto curlA=blanka_fx::Curl(64,215,0),curlB=blanka_fx::Curl(1088,215,0);

@@ -8,9 +8,14 @@
 #include <string>
 #include <utility>
 namespace port::xmvsf_home::blanka_fx {
-inline constexpr int CameraMin=9;
+// The edited spectators/boardwalk meet at authored Y=407, 64px
+// above the bottom. Native ground reference is 40px above the bottom.
+// Lower the whole scene 24px; restrict upward travel by exactly the
+// same amount, so the tree and scenery never expose their upper edge.
+inline constexpr int BottomPad=24;
+inline constexpr int CameraMin=9+BottomPad;
 inline constexpr int LayerX(int width,int camera){return 768-width-std::clamp(camera,0,384);}
-inline constexpr int LayerY(int height,int camera){return 480-height-std::clamp(camera,CameraMin,256);}
+inline constexpr int LayerY(int height,int camera){return 480-height+BottomPad-std::clamp(camera,CameraMin,256);}
 inline int Wrap(int x,int w){const int n=x%w;return n<0?n+w:n;}
 inline double Smooth(double a){a=std::clamp(a,0.0,1.0);return a*a*(3.0-2.0*a);}
 inline double CloudSpeed(double y){return 0.62+(0.15-0.62)*Smooth((y-183.0)/64.0);}
