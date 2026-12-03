@@ -111,6 +111,8 @@ def main() -> int:
     chun = (RECOMP / "port/xmvsf_chunli_stage.h").read_text(encoding="utf-8")
     assert "add(0,2,368,352" in chun and "add(6,3,628,256" in chun and "add(7,3,308,256" in chun
     assert "Chickens(a,t)" in chun and "PaintFog(" in chun
+    assert "ChickenInk(c)" in chun and "ShopShadow(at(q,y))" in chun
+    assert "center+(right?8:-8)-8" in chun
     ken = (RECOMP / "port/xmvsf_ken_stage.h").read_text(encoding="utf-8")
     assert "Rates{{118,100,100,52,52,52,15}}" in ken
     assert "ForegroundLine(" in ken and "ForegroundScanline(" in stage

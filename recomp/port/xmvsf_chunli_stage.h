@@ -65,18 +65,70 @@ template<class Image> class State{
         std::fprintf(stderr,"Chun actor %d layer %d at %d,%d: %u/%u match, %u animated pixels\n",id,a.layer,a.x,a.y,hits,total,owned);
         actors_.push_back(std::move(a));
     }
-    // Small anchored sway in the original hanging-chicken band. A
-    // tapered inverse warp keeps the roof, sign, walls and actors fixed.
+    // Separate only the hanging food pixels from the original authored
+    // shop. Never warp the rectangular scenery or sample the moving crowd.
+    static bool ChickenInk(uint32_t c){
+        const int r=int(c&255),g=int((c>>8)&255),b=int((c>>16)&255);
+        return (c>>24)&&r>=g+9&&r>=b+12&&g>=b;
+    }
+    static bool ShopShadow(uint32_t c){
+        const int r=int(c&255),g=int((c>>8)&255),b=int((c>>16)&255);
+        return (c>>24)&&r<=65&&g<=65&&b<=65&&!ChickenInk(c);
+    }
     void Chickens(Image& a,unsigned t)const{
-        const auto original=a.pixels;
-        constexpr int x0=503,x1=626,y0=333,y1=367;
+        const auto& base=art_[1];
+        constexpr int x0=503,x1=625,y0=332,y1=367,bw=x1-x0,bh=y1-y0;
+        std::array<uint8_t,bw*bh> mask{};
+        const auto at=[&](int x,int y){return base.pixels[size_t(y)*base.width+x];};
+        const auto inside=[&](int x,int y){
+            // The central spectator's head begins at y=363.
+            return x>=x0&&x<x1&&y>=y0&&y<y1&&!(x>=545&&x<=567&&y>=362);
+        };
+        const auto idx=[&](int x,int y){return size_t(y-y0)*bw+x-x0;};
         for(int y=y0;y<y1;++y)for(int x=x0;x<x1;++x){
-            const double envelope=Smooth((y-y0)/11.0)*Smooth((y1-y)/5.0)*
-                Smooth((x-x0)/5.0)*Smooth((x1-x)/5.0);
+            if(!inside(x,y))continue;
+            const auto c=at(x,y);
+            bool ink=ChickenInk(c);
+            // Enclosed neutral glints are part of the chicken, not wall.
+            if(!ink&&!ShopShadow(c)&&(c>>24)){
+                bool l=false,r=false;
+                for(int d=1;d<=3;++d){
+                    l|=inside(x-d,y)&&ChickenInk(at(x-d,y));
+                    r|=inside(x+d,y)&&ChickenInk(at(x+d,y));
+                }
+                ink=l&&r;
+            }
+            mask[idx(x,y)]=uint8_t(ink);
+        }
+        // Prepare a clean backing only underneath silhouette pixels,
+        // using the nearest existing dark shop-interior pixel on each row.
+        // Other authored pixels are immutable.
+        for(int y=y0;y<y1;++y)for(int x=x0;x<x1;++x){
+            if(!mask[idx(x,y)])continue;
+            uint32_t shadow=0xff221111u;
+            bool found=false;
+            for(int d=1;d<=32&&!found;++d)for(int sign:{-1,1}){
+                const int q=x+d*sign;
+                if(inside(q,y)&&!mask[idx(q,y)]&&ShopShadow(at(q,y))){
+                    shadow=at(q,y);found=true;break;
+                }
+            }
+            a.pixels[size_t(y)*a.width+x]=shadow;
+        }
+        // Move the extracted silhouettes with their top attachment fixed.
+        // Write only original chicken pixels or nearby dark interior,
+        // never the wall, sign, head, or any nonfood foreground detail.
+        for(int y=y0;y<y1;++y)for(int x=x0;x<x1;++x){
+            if(!mask[idx(x,y)])continue;
             const double phase=double(t)*0.052+(x-x0)*0.038;
-            const int dx=int(std::lround(3.5*envelope*std::sin(phase)));
-            const int dy=int(std::lround(0.9*envelope*std::cos(phase*1.1)));
-            a.pixels[size_t(y)*a.width+x]=original[size_t(std::clamp(y-dy,y0,y1-1))*a.width+std::clamp(x-dx,x0,x1-1)];
+            const int dx=int(std::lround(3.5*Smooth((y-y0)/23.0)*std::sin(phase)));
+            const int q=x+dx;
+            if(!inside(q,y)||(!mask[idx(q,y)]&&!ShopShadow(at(q,y))))continue;
+            // Even a matching static shadow must not overwrite a live
+            // actor pixel changed by the native clip this frame.
+            const size_t k=size_t(y)*a.width+q;
+            if(!mask[idx(q,y)]&&a.pixels[k]!=at(q,y))continue;
+            a.pixels[k]=at(x,y);
         }
     }
     void Fog(int cameraX,int cameraY,unsigned t){
@@ -121,7 +173,10 @@ template<class Image> class State{
             const auto& body=riders_[pal][pose];const auto& h=heads_[pal][head];
             const int bx=center-64,by=top+448-80;
             StageBlit(dst,W,H,body,{0,0,body.width,body.height},{bx,by,body.width,body.height},255,255,right);
-            const int hx=center+(right?-8:8)-8,hy=top+448-64-32;
+            // Native head offset is relative to the facing direction.
+            // Left-facing body shoulder socket starts at local x=48;
+            // horizontal flip mirrors that 16px block to x=64.
+            const int hx=center+(right?8:-8)-8,hy=top+448-64-32;
             StageBlit(dst,W,H,h,{0,0,h.width,h.height},{hx,hy,h.width,h.height},255,255,right);
         }
         constexpr int offsets[]={15,1,3,2,3,4,6,-8,-15,-1,-3,-2,-3,-4,-6,8};
