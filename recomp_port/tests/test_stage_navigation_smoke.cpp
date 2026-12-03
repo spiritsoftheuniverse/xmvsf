@@ -41,6 +41,9 @@ int main() {
     assert(Move(19, Right, 20)==19);
     assert(Move(14, Down, 20)==19);
     assert(Page(9, false, true, 20)==19);
+    assert(Page(19,false,true,21)==20);
+    assert(Page(20,false,true,21)==0);
+    assert(Move(20,Right,21)==20);
     Edges keys;
     // HOME's held Right at stage entry never leaks into stage selection.
     assert(keys.Press(Right, false) == 0);

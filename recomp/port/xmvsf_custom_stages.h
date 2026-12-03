@@ -6,6 +6,7 @@
 #include "xmvsf_stage_raster.h"
 #include "xmvsf_honda_assets.h"
 #include "xmvsf_honda_fx.h"
+#include "xmvsf_blanka_stage.h"
 #include "xmvsf_boomer_sprites.h"
 #include <memory>
 #include <chrono>
@@ -45,6 +46,7 @@ class CustomStage {
     std::vector<HondaSun> hondaSun_;
     bool hondaTraining_=false;
     honda_fx::Clock hondaClock_;
+    blanka_fx::State<Image> blanka_;
     struct Reaper {
         enum Motion{Idle,Smash,Slash,Ball,Hold};
         Motion motion=Idle;unsigned modeFrame=0,hoverFrame=0,decision=0,slashes=0,last=~0u,rng=1;
@@ -682,6 +684,8 @@ class CustomStage {
                 if(l->role=="skytop"||l->role=="skybottom")Tile(l->image,px+(l->role=="skytop"?-1:1)*int(elapsed/15),top+l->y);
                 else Draw(l->image,px,top+l->y);
             }
+        }else if(id_==10){
+            blanka_.Paint(pixels_,x,HondaDisplayY(y,blanka_fx::CameraMin),elapsed,hondaClock_.victory,hondaClock_.Elapsed(frame_,elapsed));
         }else if(id_==9){
             DrawHonda(x,HondaDisplayY(y,hondaCameraMin_),elapsed);
         }else if(id_==8){
@@ -769,7 +773,7 @@ public:
         return true;
     }
     double LastPaintMs()const{return lastPaintMs_;}
-    void Clear(){hondaWater_={};hondaFace_={};hondaSun_.clear();hondaClock_.Reset();hondaTraining_=false;hondaAlign_=false;hondaSelected_=0;hondaBottomPad_=hondaFirstArtRow_=0;hondaCameraMin_=-14;hondaOffsets_.clear();id_=0;layers_.clear();guileActors_.clear();wily_={};skyFill_={};natural_={};chimney_={};vapor_={};factoryCycle_.clear();factoryCells_.clear();wilyActors_.clear();sigmaFrames_.clear();sigmaHot_={};reaper_=Reaper{};boomerOffset_=boomerSpread_=0;boomer_={};fdVideo_.Clear();fdMask_.clear();fdSky_.clear();fdCombatStart_=~uint64_t(0);camera_={};profileCount_=0;profileSum_=profileMax_=lastPaintMs_=0;painted_=entered_=~uint64_t(0);}
+    void Clear(){blanka_.Clear();hondaWater_={};hondaFace_={};hondaSun_.clear();hondaClock_.Reset();hondaTraining_=false;hondaAlign_=false;hondaSelected_=0;hondaBottomPad_=hondaFirstArtRow_=0;hondaCameraMin_=-14;hondaOffsets_.clear();id_=0;layers_.clear();guileActors_.clear();wily_={};skyFill_={};natural_={};chimney_={};vapor_={};factoryCycle_.clear();factoryCells_.clear();wilyActors_.clear();sigmaFrames_.clear();sigmaHot_={};reaper_=Reaper{};boomerOffset_=boomerSpread_=0;boomer_={};fdVideo_.Clear();fdMask_.clear();fdSky_.clear();fdCombatStart_=~uint64_t(0);camera_={};profileCount_=0;profileSum_=profileMax_=lastPaintMs_=0;painted_=entered_=~uint64_t(0);}
     bool Select(unsigned id){
         Clear();if(!id)return true;
         try{
@@ -813,6 +817,7 @@ public:
                 }
                 break;
             case 9:LoadHonda();break;
+            case 10:blanka_.Load([](const std::string& path){return Png(path);});break;
             case 8:
                 for(const char* name:{"0000_groundA","0001_middleB","0002_middleA",
                                       "0003_bgB","0004_bgA"}){
@@ -847,7 +852,7 @@ public:
     void SetTraining(bool enabled){hondaTraining_=enabled;}
     void Prepare(const uint8_t* ram,size_t size,uint64_t frame){
         camera_=StageCamera::Read(ram,size);
-        if(id_==9)hondaClock_.Observe(ram,size,camera_.active,hondaTraining_,frame);
+        if(id_==9||id_==10)hondaClock_.Observe(ram,size,camera_.active,hondaTraining_,frame);
         frame_=frame;painted_=~uint64_t(0);lastPaintMs_=0;
         if(!camera_.active){entered_=fdCombatStart_=~uint64_t(0);boomer_.Restart();}
     }
@@ -859,7 +864,9 @@ public:
     static int ObjectY(void* self){
         if(!self)return 0;
         const auto& s=*static_cast<CustomStage*>(self);
-        return s.id_==9&&s.camera_.active?HondaObjectYShift(s.camera_.y,s.hondaCameraMin_):0;
+        if(!s.camera_.active)return 0;
+        if(s.id_==10)return HondaObjectYShift(s.camera_.y,blanka_fx::CameraMin);
+        return s.id_==9?HondaObjectYShift(s.camera_.y,s.hondaCameraMin_):0;
     }
     static const uint32_t* Scanline(void* self,int line){return self?static_cast<CustomStage*>(self)->Line(line):nullptr;}
 };

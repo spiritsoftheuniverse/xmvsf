@@ -1,5 +1,6 @@
 #include "../../recomp/port/xmvsf_stage_raster.h"
 #include "../../recomp/port/xmvsf_honda_fx.h"
+#include "../../recomp/port/xmvsf_blanka_stage.h"
 #include <cassert>
 #include <random>
 using namespace port::xmvsf_home;
@@ -25,6 +26,13 @@ static void reference(std::vector<uint32_t>& target,int width,int height,const I
     }
 }
 int main(){
+    assert(blanka_fx::LayerX(1024,0)==-256);
+    assert(blanka_fx::LayerX(1024,384)+1024==384);
+    assert(blanka_fx::LayerY(471,9)==0);
+    assert(blanka_fx::CloudSpeed(90)>blanka_fx::CloudSpeed(290));
+    assert(blanka_fx::Pose({8,8},2,false)==0&&blanka_fx::Pose({8,8},2,true)==1);
+    const auto curlA=blanka_fx::Curl(64,215,0),curlB=blanka_fx::Curl(1088,215,0);
+    assert(std::abs(curlA.x-curlB.x)<1e-8&&std::abs(curlA.y-curlB.y)<1e-8);
     using namespace honda_fx;
     assert(WaterFrame(0)==0&&WaterFrame(8)==1&&WaterFrame(24)==3&&WaterFrame(48)==0);
     assert(FaceFrame(2,true)==1&&FaceFrame(2,false)==0);

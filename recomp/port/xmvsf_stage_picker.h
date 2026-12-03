@@ -1,4 +1,4 @@
-// XMVSF 87.487: bounded 20-stage picker, no 4-panel horizontal wrap.
+// XMVSF 87.487: bounded 21-stage picker, no 4-panel horizontal wrap.
 // XMVSF_RECOMP_STAGES_87_455: shared runtime/source installer marker.
 // Original stage IDs are 0..10 at FF5113. Custom stages use the original
 // stage-05 donor and the source-backed CustomStage compositor.
@@ -23,7 +23,7 @@ class StagePicker {
 public:
     enum class Action { None, Move, Back, Confirm, Unavailable };
     static constexpr int kOriginals = 11;
-    static constexpr int kExtras = 9;
+    static constexpr int kExtras = 10;
     static constexpr int kCount = kOriginals + kExtras;
     static constexpr int kColumns = 5;
     static constexpr int kPageSize = 10;
@@ -66,7 +66,7 @@ private:
 
     void Load() {
         entries_.clear();
-        // CSV rows are the fixed native IDs 0..10, then custom IDs 1..9.
+        // CSV rows are the fixed native IDs 0..10, then custom IDs 1..10.
         // The authored list is also the fallback for packaged builds lacking CSV.
         std::array<std::string, kCount> names{{
             "Apocalypse Now!",
@@ -88,7 +88,8 @@ private:
             "Suzaku Castle",
             "Kuwanger's Tower",
             "Mystic Cavern",
-            "E. Honda Bathhouse"
+            "E. Honda Bathhouse",
+            "Blanka Amazon River"
         }};
         std::ifstream nameFile(FindAsset("stagethumbs/levelnames.csv"));
         auto authored=names;
@@ -106,7 +107,7 @@ private:
         const std::array<const char *, kExtras> extraFiles{{
             "01_wilystage.png", "02_finaldestination.png", "03_guilestage.png",
             "04_sigmastage.png", "05_akumastage.png", "06_ryustage.png",
-            "07_boomerstage.png", "08_mvc2cave.png", "09_ehonda.png"
+            "07_boomerstage.png", "08_mvc2cave.png", "09_ehonda.png", "10_blanka.png"
         }};
         for (int i = 0; i < kExtras; ++i){
             auto path=std::string("stagethumbs/xmvsf2/")+extraFiles[size_t(i)];
@@ -116,7 +117,7 @@ private:
         labels_.Load("sf2fontsmall.png", 8);
         int ready = 0;
         for (int i = 0; i < kCount; ++i) ready += entries_[size_t(i)].image.Valid() ? 1 : 0;
-        std::fprintf(stderr, "XMVSF 87.466 stage picker: %d/20 images loaded (11 native + 9 XMVSF2 previews)\n", ready);
+        std::fprintf(stderr, "XMVSF 87.466 stage picker: %d/21 images loaded (11 native + 10 XMVSF2 previews)\n", ready);
     }
 
     void Text(SDL_Renderer *r, const std::string &str, int anchorX, int y,
@@ -244,7 +245,7 @@ public:
         Text(r, title, 480, 457, 1.6f, 255);
         Text(r, "A / ENTER TRAIN    B / ESC BACK", 480, 484, 1.5f, 175);
         Text(r, "LB / Q PREV       RB / E NEXT", 480, 506, 1.6f, 185);
-        Text(r, std::string("PAGE ") + std::to_string(page + 1) + " / 2",
+        Text(r, std::string("PAGE ") + std::to_string(page + 1) + " / " + std::to_string((kCount+kPageSize-1)/kPageSize),
              480, 525, 1.2f, 130);
         return true;
     }
