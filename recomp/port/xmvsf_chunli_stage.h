@@ -36,9 +36,11 @@ template<class Image> class State{
     struct RiderPass {
         unsigned spawn=~0u,previousAge=0,liftAge=~0u;
         int previousCenter=0;
+        bool wheelieDecided=false;
     };
     std::array<RiderPass,8> passes_{};
     unsigned lastRiderTime_=~0u;
+    uint64_t wheelieAttempts_=0,wheelieSuccesses_=0;
     std::vector<uint32_t> fog_;
     template<class Loader> Clip Read(Loader& load,int id,const char* state,std::initializer_list<unsigned> ticks){
         Clip c;c.ticks.assign(ticks);
@@ -168,11 +170,19 @@ template<class Image> class State{
         return y>=60&&(c&0xffffffu)==0x00336677u&&(c>>24)!=0;
     }
     static bool WheeliePass(unsigned pass){
-        // Exactly three of each ten passes, with the positions rotated
-        // deterministically per block so the sequence is not a fixed cycle.
-        const unsigned block=pass/10;
-        const unsigned seed=(block*2654435761u)^(block*2246822519u>>13);
-        return (pass%10+seed%10)%10<3;
+        // Replay-friendly pseudorandom roll, independent of guest RNG.
+        uint32_t x=uint32_t(pass)+0x9e3779b9u;
+        x^=x>>16;x*=0x7feb352du;x^=x>>15;x*=0x846ca68bu;x^=x>>16;
+        return x%100u<30u;
+    }
+    bool DecideWheelie(unsigned pass){
+        ++wheelieAttempts_;
+        // Count actual midpoint opportunities rather than planned tricks.
+        // Round upward so every prefix has at least 30% successful lifts.
+        const uint64_t required=(3u*wheelieAttempts_+9u)/10u;
+        const bool lift=WheeliePass(pass)||wheelieSuccesses_<required;
+        if(lift)++wheelieSuccesses_;
+        return lift;
     }
     void DrawRider(std::vector<uint32_t>& dst,const Image& body,const Image& h,
                    int center,int top,bool right,double lift){
@@ -226,7 +236,7 @@ template<class Image> class State{
         constexpr unsigned travel=(end-begin)/2;
         constexpr unsigned delays[]={60,300,300,420,420,420,420,300};
         constexpr unsigned cycle=2640;
-        if(lastRiderTime_!=~0u&&t<lastRiderTime_)passes_={};
+        if(lastRiderTime_!=~0u&&t<lastRiderTime_){passes_={};wheelieAttempts_=wheelieSuccesses_=0;}
         lastRiderTime_=t;
         unsigned spawn=0;
         for(unsigned k=0;k<8;++k){
@@ -241,15 +251,16 @@ template<class Image> class State{
             auto& state=passes_[k];
             const bool newPass=state.spawn!=start;
             if(newPass){state=RiderPass{};state.spawn=start;state.previousCenter=center;state.previousAge=age;}
-            if(state.liftAge==~0u&&WheeliePass(repetition*8+k)){
-                // Latch once on the first visible midpoint crossing.
-                // Camera can affect when the trick starts, never the rider
-                // trajectory or the already-latched 60-frame animation.
+            if(!state.wheelieDecided){
+                // Decide once, at the actual midpoint crossing. Camera
+                // jumps cannot silently discard a selected wheelie.
                 const bool crossed=!newPass&&
                     ((state.previousCenter<W/2&&center>=W/2)||
                      (state.previousCenter>W/2&&center<=W/2));
-                if(std::abs(center-W/2)<=3||(crossed&&std::abs(center-W/2)<=40))
-                    state.liftAge=age;
+                if(std::abs(center-W/2)<=3||crossed){
+                    state.wheelieDecided=true;
+                    if(DecideWheelie(repetition*8+k))state.liftAge=age;
+                }
             }
             state.previousCenter=center;state.previousAge=age;
             const double lift=state.liftAge==~0u?0.0:
@@ -264,7 +275,7 @@ template<class Image> class State{
         }
     }
 public:
-    void Clear(){art_={};scratch_={};actors_.clear();riders_={};heads_={};loose_={};fog_.clear();passes_={};lastRiderTime_=~0u;}
+    void Clear(){art_={};scratch_={};actors_.clear();riders_={};heads_={};loose_={};fog_.clear();passes_={};lastRiderTime_=~0u;wheelieAttempts_=wheelieSuccesses_=0;}
     template<class Loader> void Load(Loader load){
         Clear();
         for(unsigned n=0;n<3;++n){

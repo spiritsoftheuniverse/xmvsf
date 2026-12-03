@@ -113,7 +113,9 @@ def main() -> int:
     assert "Chickens(a,t)" in chun and "PaintFog(" in chun
     assert "ChickenInk(c)" in chun and "ShopShadow(at(q,y))" in chun
     assert "center+(right?8:-8)-8" in chun
-    assert "const int center=left+world;" in chun and "WheeliePass(repetition*8+k)" in chun
+    assert "const int center=left+world;" in chun and "DecideWheelie(repetition*8+k)" in chun
+    assert "(3u*wheelieAttempts_+9u)/10u" in chun and "wheelieSuccesses_<required" in chun
+    assert "x%100u<30u" in chun and "state.wheelieDecided=true" in chun
     assert "double(age-state.liftAge)/60.0" in chun and "right?36:91" in chun
     assert "ShadowInk(c,y)" in chun and "255.0*(1.0-lift)" in chun
     ken = (RECOMP / "port/xmvsf_ken_stage.h").read_text(encoding="utf-8")
