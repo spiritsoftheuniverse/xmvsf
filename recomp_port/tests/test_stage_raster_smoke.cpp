@@ -144,6 +144,13 @@ int main(){
         for(int x=0;x<scaled;++x)assert(target[x]==(x<scaled/2?0xff0000ffu:0xff101010u));
         tint.pixels[0]=0xff787800u;
     }
+    // The 471px background covers the 224px screen plus 247px rise.
+    // A full donor rise to -14 would otherwise expose 23px above it.
+    assert(HondaMinCameraY(471,0,0,0)==9);
+    assert(HondaDisplayY(-14,9)==9&&HondaObjectYShift(-14,9)==-23);
+    assert(HondaDisplayY(256,9)==256&&HondaObjectYShift(256,9)==0);
+    assert(HondaMinCameraY(471,12,3,2)==26);
+    assert(HondaLayerRect(870,471,192,HondaDisplayY(-14,9),45,0).y==0);
     // Honda 870px art stays 1:1 and covers both native camera ends.
     const auto hl=HondaLayerRect(870,471,0,256,100,12);
     const auto hr=HondaLayerRect(870,471,384,256,100,12);

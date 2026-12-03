@@ -558,6 +558,7 @@ void Video::DrawObjects(int rasterLine, uint16_t *pens, uint8_t *priority, const
                         uint8_t *marks, uint8_t *hudInk, bool customStage) {
     const int xOffset = 64 - m_src.objectRegs[kObjXOffset];
     const int yOffset = 16 - m_src.objectRegs[kObjYOffset];
+    const int worldShift=customStage&&customStageObjectY?customStageObjectY(customStageUser):0;
     const int width = kWide ? Width() : +kWidth;
     for (int i = m_lastObject; i >= 0; i -= 4) {
         int x = m_objects[i];
@@ -629,8 +630,12 @@ void Video::DrawObjects(int rasterLine, uint16_t *pens, uint8_t *priority, const
         const size_t graphicsSize = extra ? m_extraGraphicsSize : m_src.graphicsSize;
         // (where the first column drawn is in the object's own count across, which wraps at 1024)
         const int first = kWide ? kFirstColumn - wide.side - (wide.object ? wide.object(code, attr, i / 4) : 0) - 16 : 0;
+        const bool fixedCameraHud=hudSource||(worldShift&&xmvsf_vs::AuthoredHudSource(
+            nativeHudPhase,level,attr & 0x1Fu,code,sourceX,sourceY,
+            static_cast<unsigned>(across),static_cast<unsigned>(down),scenerySource));
+        const int cameraShift=fixedCameraHud?0:worldShift;
         for (int ty = 0; ty < down; ty++) {
-            const int sy = (y + ty * 16 + yOffset) & 0x3FF;
+            const int sy = (y + ty * 16 + yOffset + cameraShift) & 0x3FF;
             if (rasterLine < sy || rasterLine >= sy + 16) {
                 continue;
             }

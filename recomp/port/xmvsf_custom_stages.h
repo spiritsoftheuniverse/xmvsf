@@ -36,7 +36,7 @@ class CustomStage {
     Image sigmaHot_;
     bool hondaAlign_=false;
     size_t hondaSelected_=0;
-    int hondaBottomPad_=0;
+    int hondaBottomPad_=0,hondaFirstArtRow_=0,hondaCameraMin_=-14;
     std::map<std::string,std::pair<int,int>> hondaOffsets_;
     struct Reaper {
         enum Motion{Idle,Smash,Slash,Ball,Hold};
@@ -210,6 +210,15 @@ class CustomStage {
         std::ofstream out(path,std::ios::trunc);
         for(const auto& [key,pos]:hondaOffsets_)out<<key<<'\t'<<pos.first<<'\t'<<pos.second<<'\n';
     }
+    void UpdateHondaCameraLimit(){
+        const auto* bg=Find("background");if(!bg)return;
+        const auto it=hondaOffsets_.find(HondaKey(*bg));
+        const int dy=it==hondaOffsets_.end()?0:it->second.second;
+        const auto extra=hondaOffsets_.find("@camera");
+        const int adjustment=extra==hondaOffsets_.end()?0:extra->second.first;
+        hondaCameraMin_=std::clamp(HondaMinCameraY(bg->image.height,hondaBottomPad_,
+            bg->y+dy,hondaFirstArtRow_)+adjustment,-14,256);
+    }
     void LoadHonda(){
         auto specs=honda_assets::Layers();
         for(const auto& a:specs)Add(a.file,a.role,a.x,a.y,a.file);
@@ -229,6 +238,18 @@ class CustomStage {
             const auto f=Fields(line);if(f.size()!=3)continue;
             try{hondaOffsets_[f[0]]={std::clamp(std::stoi(f[1]),-1024,1024),std::clamp(std::stoi(f[2]),-1024,1024)};}catch(...){}
         }
+        // Measure the authored background, not the extractor's original
+        // 1024x512 atlas. Only fully transparent leading rows count as padding.
+        if(const auto* bg=Find("background")){
+            const auto& image=bg->image;
+            for(int row=0;row<image.height;++row){
+                const auto start=image.pixels.begin()+size_t(row)*image.width;
+                if(std::any_of(start,start+image.width,[](uint32_t c){return (c>>24)!=0;}))break;
+                ++hondaFirstArtRow_;
+            }
+        }
+        UpdateHondaCameraLimit();
+        std::fprintf(stderr,"Honda vertical camera limit y=%d (upward travel %d)\n",hondaCameraMin_,256-hondaCameraMin_);
         std::fprintf(stderr,"XMVSF Honda loaded: %zu layers, ground bottom padding %d. F8 alignment, Tab selects, arrows nudge.\n",layers_.size(),hondaBottomPad_);
         for(const auto& l:layers_)std::fprintf(stderr,"Honda %s: %s %dx%d\n",l.role.c_str(),l.group.c_str(),l.image.width,l.image.height);
     }
@@ -575,7 +596,7 @@ class CustomStage {
                 else Draw(l->image,px,top+l->y);
             }
         }else if(id_==9){
-            DrawHonda(x,y);
+            DrawHonda(x,HondaDisplayY(y,hondaCameraMin_));
         }else if(id_==8){
             // Back eyes fade A(0004) -> B(0003); water A(0002) -> B(0001).
             // Same 60% authored scale for all five images. The rear
@@ -630,6 +651,13 @@ public:
             return true;
         }
         if(!hondaAlign_)return false;
+        if(key==SDL_SCANCODE_PAGEUP||key==SDL_SCANCODE_PAGEDOWN){
+            auto& extra=hondaOffsets_["@camera"].first;
+            extra=std::clamp(extra+(key==SDL_SCANCODE_PAGEDOWN?1:-1),0,270);
+            UpdateHondaCameraLimit();painted_=~uint64_t(0);SaveHonda();
+            std::fprintf(stderr,"Honda camera top y=%d (travel %d)\n",hondaCameraMin_,256-hondaCameraMin_);
+            return true;
+        }
         if(key==SDL_SCANCODE_TAB){
             if(!repeat){
                 const auto old=HondaKey(layers_[hondaSelected_]);
@@ -649,12 +677,12 @@ public:
         else return false;
         const auto name=HondaKey(layers_[hondaSelected_]);auto& pos=hondaOffsets_[name];
         pos.first=std::clamp(pos.first+dx,-1024,1024);pos.second=std::clamp(pos.second+dy,-1024,1024);
-        painted_=~uint64_t(0);SaveHonda();
+        UpdateHondaCameraLimit();painted_=~uint64_t(0);SaveHonda();
         std::fprintf(stderr,"Honda align %s (%d,%d)\n",name.c_str(),pos.first,pos.second);
         return true;
     }
     double LastPaintMs()const{return lastPaintMs_;}
-    void Clear(){hondaAlign_=false;hondaSelected_=0;hondaBottomPad_=0;hondaOffsets_.clear();id_=0;layers_.clear();guileActors_.clear();wily_={};skyFill_={};natural_={};chimney_={};vapor_={};factoryCycle_.clear();factoryCells_.clear();wilyActors_.clear();sigmaFrames_.clear();sigmaHot_={};reaper_=Reaper{};boomerOffset_=boomerSpread_=0;boomer_={};fdVideo_.Clear();fdMask_.clear();fdSky_.clear();fdCombatStart_=~uint64_t(0);camera_={};profileCount_=0;profileSum_=profileMax_=lastPaintMs_=0;painted_=entered_=~uint64_t(0);}
+    void Clear(){hondaAlign_=false;hondaSelected_=0;hondaBottomPad_=hondaFirstArtRow_=0;hondaCameraMin_=-14;hondaOffsets_.clear();id_=0;layers_.clear();guileActors_.clear();wily_={};skyFill_={};natural_={};chimney_={};vapor_={};factoryCycle_.clear();factoryCells_.clear();wilyActors_.clear();sigmaFrames_.clear();sigmaHot_={};reaper_=Reaper{};boomerOffset_=boomerSpread_=0;boomer_={};fdVideo_.Clear();fdMask_.clear();fdSky_.clear();fdCombatStart_=~uint64_t(0);camera_={};profileCount_=0;profileSum_=profileMax_=lastPaintMs_=0;painted_=entered_=~uint64_t(0);}
     bool Select(unsigned id){
         Clear();if(!id)return true;
         try{
@@ -736,6 +764,13 @@ public:
     }
     static void Latch(void* self,const uint8_t* ram,size_t size,uint64_t frame){
         if(self)static_cast<CustomStage*>(self)->Prepare(ram,size,frame);
+    }
+    // Both CPS2 raster paths shift non-HUD world OBJ by exactly the
+    // same amount as the background, without writing guest RAM or OAM.
+    static int ObjectY(void* self){
+        if(!self)return 0;
+        const auto& s=*static_cast<CustomStage*>(self);
+        return s.id_==9&&s.camera_.active?HondaObjectYShift(s.camera_.y,s.hondaCameraMin_):0;
     }
     static const uint32_t* Scanline(void* self,int line){return self?static_cast<CustomStage*>(self)->Line(line):nullptr;}
 };

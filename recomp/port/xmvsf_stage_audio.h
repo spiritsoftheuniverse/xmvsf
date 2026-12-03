@@ -61,6 +61,7 @@ public:
         case 6:loop="ryustage.ogg";break;
         case 7:start="boomer01.ogg";loop="boomer02.ogg";break;
         case 8:loop="mvc2cavestage.ogg";break;
+        case 9:loop="ehondastage.ogg";break;
         default:return false; // Wily retains native donor music.
         }
         loop_=Open(loop);intro_=Open(start);

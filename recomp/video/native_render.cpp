@@ -284,6 +284,7 @@ void Raster::Overrides(int line, const Layers &layers, const uint8_t *videoRam, 
 void Raster::DrawObjects(int rasterLine, const Layers &layers, const PictureOptions &options, int width, uint16_t *pens, uint8_t *priority,
                          const uint32_t *masks, uint8_t *marks, uint8_t *hudInk, uint8_t *stunOcclusion, bool customStage) const {
     const int xOffset = 64 - layers.xOffset, yOffset = 16 - layers.yOffset;
+    const int worldShift=customStage&&options.customStageObjectY?options.customStageObjectY(options.customStageUser):0;
     for (const ObjectTile &t : m_tiles) {
         if (t.hidden || (options.hideObject && options.hideObject(t.entryTile, t.attributes))) {
             continue;
@@ -297,21 +298,17 @@ void Raster::DrawObjects(int rasterLine, const Layers &layers, const PictureOpti
             x += layers.xOffset;
             y += layers.yOffset;
         }
-        const int sy = (y + yOffset) & 0x3FF;
-        if (rasterLine < sy || rasterLine >= sy + 16) {
-            continue;
-        }
+        const int rawSy = (y + yOffset) & 0x3FF;
+        const int shiftedSy = (y + yOffset + worldShift) & 0x3FF;
+        // Cheap reject before source classification: only one of these
+        // two possible rows can contribute to the current scanline.
+        if ((rasterLine < rawSy || rasterLine >= rawSy + 16) &&
+            (rasterLine < shiftedSy || rasterLine >= shiftedSy + 16))continue;
         // (where the picture's first column is in the objects' count across, which wraps at 1024: the board's own
         // first column, less the added side and where the game's sources move this object to)
         const int first = kFirstColumn - options.side - (options.object ? options.object(t.entryTile, t.attributes, t.entry) : 0) - 16;
         const int sx = ((x + xOffset - first) & 0x3FF) - 16;
         if (sx <= -16 || sx >= width) {
-            continue;
-        }
-        const int line = rasterLine - sy;
-        const uint32_t at = t.tile * 128 + static_cast<uint32_t>(t.flipY ? 15 - line : line) * 8;
-        const uint8_t *graphics = t.extra && m_extraGraphics ? m_extraGraphics : m_graphics;
-        if (at + 8 > (t.extra && m_extraGraphics ? m_extraGraphicsSize : m_graphicsSize)) {
             continue;
         }
         // Retain entry-level identity after the native renderer expands
@@ -333,9 +330,6 @@ void Raster::DrawObjects(int rasterLine, const Layers &layers, const PictureOpti
         if(customStage && scenerySource)continue;
         // Donor scenery is never shown on a custom stage. Reject it before
         // unpacking the two four-plane tile rows, not after doing that work.
-        uint8_t pixels[16];
-        Unpack(&graphics[at], pixels);
-        Unpack(&graphics[at + 4], pixels + 8);
         if(options.customHyperHud && xmvsf_vs::HyperHudSource(nativeHudPhase,t.level,t.attributes & 0x1Fu,
             t.entryTile,sourceX,sourceY,across,down,scenerySource))continue;
         const bool hudSource = options.hudShock && !wallSource &&
@@ -345,6 +339,19 @@ void Raster::DrawObjects(int rasterLine, const Layers &layers, const PictureOpti
                 : XM87392::objectForPhase(nativeHudPhase, t.level,
                     t.attributes & 0x1Fu, t.entryTile, sourceX, sourceY,
                     across, down, false, scenerySource));
+        const bool fixedCameraHud=hudSource||(worldShift&&xmvsf_vs::AuthoredHudSource(
+            nativeHudPhase,t.level,t.attributes & 0x1Fu,t.entryTile,sourceX,sourceY,across,down,scenerySource));
+        const int sy=fixedCameraHud?rawSy:shiftedSy;
+        if(rasterLine<sy||rasterLine>=sy+16)continue;
+        const int line = rasterLine - sy;
+        const uint32_t at = t.tile * 128 + static_cast<uint32_t>(t.flipY ? 15 - line : line) * 8;
+        const uint8_t *graphics = t.extra && m_extraGraphics ? m_extraGraphics : m_graphics;
+        if (at + 8 > (t.extra && m_extraGraphics ? m_extraGraphicsSize : m_graphicsSize)) {
+            continue;
+        }
+        uint8_t pixels[16];
+        Unpack(&graphics[at], pixels);
+        Unpack(&graphics[at + 4], pixels + 8);
         if (hudSource && XM87392::verifiedTransitionHud(t.level,
                 t.attributes & 0x1Fu, t.entryTile, sourceX, sourceY,
                 across, down)) {

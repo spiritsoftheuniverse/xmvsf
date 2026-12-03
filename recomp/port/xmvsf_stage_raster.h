@@ -46,6 +46,16 @@ inline constexpr StageRect HondaLayerRect(int w,int h,int cameraX,int cameraY,
     return {(768-w)/2-192-(x-192)*rateX/100+dx,
             224-h+256-y+bottomPad+dy,w,h};
 }
+// Honda visible camera limit. Y decreases when the native camera rises.
+inline constexpr int HondaMinCameraY(int height,int bottomPad,int layerY,int firstArtRow){
+    return std::clamp(480-height+bottomPad+layerY+firstArtRow,-14,256);
+}
+inline constexpr int HondaDisplayY(int nativeY,int minimum){
+    return std::max(std::clamp(nativeY,-14,256),std::clamp(minimum,-14,256));
+}
+inline constexpr int HondaObjectYShift(int nativeY,int minimum){
+    return std::clamp(nativeY,-14,256)-HondaDisplayY(nativeY,minimum);
+}
 // The source composition is 768x471, but its original presentation was
 // much too close in a 384x224 viewport. Keep authored pixels intact on disk;
 // present the scenery at 60%, with the native floor camera unmodified.

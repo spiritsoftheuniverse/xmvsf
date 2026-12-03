@@ -102,6 +102,12 @@ inline std::vector<Spec> Layers(){
                 throw std::runtime_error("missing Honda stage layer: "+spec.file);
             out.push_back(spec);
         }
+        // scene.json: verified stationary OBJ 008 at atlas (438,423),
+        // 32x32. Native world crop starts at X=256; bottom is atlas Y=512.
+        // Register at 1:1 relative to the world center and bottom;
+        // the edited 870-wide canvas may need user alignment.
+        const Spec prop{native+"static_prop_008.png","actor",-186,-57};
+        if(!FindAsset(prop.file.c_str()).empty())out.push_back(prop);
     }
     unsigned ground=0,pool=0,bg=0;std::set<std::string> seen;
     for(const auto& a:out){

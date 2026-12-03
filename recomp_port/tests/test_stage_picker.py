@@ -78,7 +78,7 @@ def main() -> int:
         assert f'"{name}"' in video
         assert (ROOT / "_art/video" / (name + ".fdb")).is_file()
     for name in ("fd1_start", "fd1_loop", "fd2_start", "fd2_loop", "guilestage",
-                 "sigmastage", "sf3akumastage", "ryustage", "boomer01", "boomer02", "mvc2cavestage"):
+                 "sigmastage", "sf3akumastage", "ryustage", "boomer01", "boomer02", "mvc2cavestage", "ehondastage"):
         assert f'"{name}.ogg"' in audio
         assert (ROOT / "audio/music" / (name + ".ogg")).is_file()
     assert "DrawFdSky(" in stage and "DrawFdMask(" in stage and "DrawSigma(" in stage
@@ -93,6 +93,8 @@ def main() -> int:
         assert (ROOT / "cps1_extractor/exports/sf2hf/stages/01_E_Honda" / filename).is_file()
         assert f'{{native+"{filename}","{role}"}}' in honda
     assert "customStage.HondaKeyEvent(" in frontend
+    assert "customStageObjectY" in frontend and "HondaDisplayY(y,hondaCameraMin_)" in stage
+    assert "static_prop_008.png" in honda
     for layer in ("0000_groundA", "0001_middleB", "0002_middleA", "0003_bgB", "0004_bgA"):
         assert (ROOT / "_art/mvc2cave/extracted" / ("mvc2cave_" + layer + ".png")).is_file()
         assert f'"{layer}"' in stage
