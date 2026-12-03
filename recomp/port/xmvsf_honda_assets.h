@@ -69,7 +69,13 @@ inline std::vector<Spec> Layers(){
             if(n.find("thumb")!=std::string::npos||n.find("preview")!=std::string::npos||
                n.find("reference")!=std::string::npos||n.find("composite")!=std::string::npos)continue;
             std::string role="actor";
-            if(n.find("poolfront")!=std::string::npos||n.find("frontpool")!=std::string::npos||n=="pool")role="poolfront";
+            // Honda native composition is Scroll 3 -> Scroll 2 -> Scroll 1.
+            // The water strip belongs to Scroll 2; the mural to Scroll 3.
+            // Keep the original authored filenames (spaces/underscores normalize).
+            if(n=="scroll1")role="poolfront";
+            else if(n=="scroll2")role="ground";
+            else if(n=="scroll3")role="background";
+            else if(n.find("poolfront")!=std::string::npos||n.find("frontpool")!=std::string::npos||n=="pool")role="poolfront";
             else if(n.find("ground")!=std::string::npos||n.find("floor")!=std::string::npos)role="ground";
             else if(n.find("background")!=std::string::npos||n.find("bg")!=std::string::npos)role="background";
             out.push_back({file.generic_string(),role});
