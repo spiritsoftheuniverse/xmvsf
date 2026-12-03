@@ -1647,7 +1647,7 @@ int RunWindowed(Port &port) {
             port.machine->video.customStageUser=customStage.Id()?&customStage:nullptr;
             port.machine->video.customStageLine=customStage.Id()?&xmvsf_home::CustomStage::Scanline:nullptr;
             port.machine->video.customStageLatch=customStage.Id()?&xmvsf_home::CustomStage::Latch:nullptr;
-            port.machine->video.customStageObjectY=(customStage.Id()==9||customStage.Id()==10)?&xmvsf_home::CustomStage::ObjectY:nullptr;
+            port.machine->video.customStageObjectY=(customStage.Id()==9||customStage.Id()==10||customStage.Id()==11)?&xmvsf_home::CustomStage::ObjectY:nullptr;
         }
         // Optional one-shot automatic diagnostic: begin before the next
         // native selection tick. Never use a keyboard event to arm it.

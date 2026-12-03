@@ -1,0 +1,7 @@
+# Ken Harbor (custom stage 11)
+
+The seven authored kenstage_scroll1..7 PNGs are discovered under _art or the 04_Ken extractor export directory (also accepts kenstage_1..7). They were not tracked when the renderer was implemented. Missing/ambiguous authored PNGs fail with a diagnostic; raw three-scroll atlas is not substituted. The stage uses 11_ken.png and kenstage.ogg.
+
+Right anchor at max camera X for every layer, zero bottom padding. Scroll2 and 3 are full camera rate. Draw order 7 through 1. Front scroll1 rate 118%, rear scroll4/5/6 rates 75/52/30%, clouds 15%. Boat 3 dips 0..5px in a 240-frame cosine cycle; boat 5 uses 330 frames. All registered patches inherit parent X/Y/bob automatically. Cloud drift 0.14px/frame to right, periodic multiscale curl field with stronger deformation at locally darker edges, nearest-neighbor sampling. These rates and periods are initial presentation defaults.
+
+Native mixed RGBA actor 005 (US flag) attaches to scroll5; 006..012 attach to scroll3. Runtime registration searches the authored layer for distinctive native frame pixels and verifies opaque match; ambiguous or low-confidence registrations are skipped and logged. Only matching original pixels can be replaced. Native fight and round-over scripts retained, victory accelerated 3x, including training KO. No guessed static prop placements or unresolved breakable objects. Actual edited art and actor registration must be validated locally. Camera limit derives from tallest authored canvas; no guest camera or collision writes.

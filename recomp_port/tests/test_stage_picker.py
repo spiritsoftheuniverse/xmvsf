@@ -27,6 +27,7 @@ EXTRA_FILES = (
     "08_mvc2cave.png",
     "09_ehonda.png",
     "10_blanka.png",
+    "11_ken.png",
 )
 
 
@@ -44,7 +45,7 @@ def main() -> int:
     assert "constexpr uint32_t kStage = 0xFF5113;" in names
     assert 'AddHook(HookAt(0x00BAEA), "StageChosen", StageChosen);' in modes
     assert "SetRam8(kStage, static_cast<uint8_t>(stage - 1));" in modes
-    assert "kOriginals = 11;" in picker and "kExtras = 10;" in picker
+    assert "kOriginals = 11;" in picker and "kExtras = 11;" in picker
     assert "kCell = 150;" in picker and "kPageSize = 10;" in picker
     assert "SDL_SCALEMODE_NEAREST" in picker
     assert "XMVSF_RECOMP_STAGES_87_455" in picker and frontend
@@ -79,7 +80,7 @@ def main() -> int:
         assert f'"{name}"' in video
         assert (ROOT / "_art/video" / (name + ".fdb")).is_file()
     for name in ("fd1_start", "fd1_loop", "fd2_start", "fd2_loop", "guilestage",
-                 "sigmastage", "sf3akumastage", "ryustage", "boomer01", "boomer02", "mvc2cavestage", "ehondastage", "blankastage"):
+                 "sigmastage", "sf3akumastage", "ryustage", "boomer01", "boomer02", "mvc2cavestage", "ehondastage", "blankastage", "kenstage"):
         assert f'"{name}.ogg"' in audio
         assert (ROOT / "audio/music" / (name + ".ogg")).is_file()
     assert "DrawFdSky(" in stage and "DrawFdMask(" in stage and "DrawSigma(" in stage
@@ -101,11 +102,12 @@ def main() -> int:
     for n in range(1, 4):
         assert (ROOT / "cps1_extractor/exports/sf2hf/stages/02_Blanka" / f"scroll{n}.png").is_file()
     assert "LayerX" in blanka and "CloudSpeed" in blanka and "Curl" in blanka
+    assert "case 11:ken_.Load(" in stage and "ken_.Paint(" in stage
     for layer in ("0000_groundA", "0001_middleB", "0002_middleA", "0003_bgB", "0004_bgA"):
         assert (ROOT / "_art/mvc2cave/extracted" / ("mvc2cave_" + layer + ".png")).is_file()
         assert f'"{layer}"' in stage
     labels = (ROOT / "_art/stagethumbs/levelnames.csv").read_text(encoding="utf-8").splitlines()
-    assert len(labels) == 21 and labels[-2:] == ["E. Honda Bathhouse", "Blanka Amazon River"]
+    assert len(labels) == 22 and labels[-3:] == ["E. Honda Bathhouse", "Blanka Amazon River", "Ken Harbor"]
     assert 'FindAsset("stagethumbs/levelnames.csv")' in picker
     for label in labels:
         assert f'"{label}"' in picker
@@ -164,7 +166,7 @@ def main() -> int:
                         "-fsyntax-only", str(stage_smoke)], check=True)
 
     assert 'XMVSF 87.466 stage picker' in picker
-    print("XMVSF 87.487: 21 stage slots, idempotence, reliable bounded directions PASS")
+    print("XMVSF 87.487: 22 stage slots, idempotence, reliable bounded directions PASS")
     return 0
 
 
