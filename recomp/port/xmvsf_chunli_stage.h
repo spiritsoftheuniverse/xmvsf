@@ -268,9 +268,10 @@ template<class Image> class State{
             const unsigned pal=(k+repetition)%3,pose=(age/8)%6,head=(k*3+1+repetition)%8;
             DrawRider(dst,riders_[pal][pose],heads_[pal][head],center,top,right,lift);
         }
-        constexpr int offsets[]={15,1,3,2,3,4,6,-8,-15,-1,-3,-2,-3,-4,-6,8};
+        // Ground rocks are stationary scenery; only the ground camera
+        // transform changes their screen position.
         for(unsigned k=0;k<2;++k){
-            const auto& a=loose_[k];const int x=(k?879:432)+offsets[(t/90+k*5)%16],y=k?476:473;
+            const auto& a=loose_[k];const int x=k?879:432,y=k?476:473;
             StageBlit(dst,W,H,a,{0,0,a.width,a.height},{left+x,top+y,a.width,a.height});
         }
     }

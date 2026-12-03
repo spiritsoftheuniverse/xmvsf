@@ -113,6 +113,8 @@ def main() -> int:
     assert "Chickens(a,t)" in chun and "PaintFog(" in chun
     assert "ChickenInk(c)" in chun and "ShopShadow(at(q,y))" in chun
     assert "center+(right?8:-8)-8" in chun
+    assert "const int x=k?879:432,y=k?476:473;" in chun
+    assert "offsets[(t/90+k*5)%16]" not in chun
     assert "const int center=left+world;" in chun and "DecideWheelie(repetition*8+k)" in chun
     assert "(3u*wheelieAttempts_+9u)/10u" in chun and "wheelieSuccesses_<required" in chun
     assert "x%100u<30u" in chun and "state.wheelieDecided=true" in chun
