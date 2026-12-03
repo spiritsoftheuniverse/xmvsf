@@ -5,6 +5,7 @@
 #include "xmvsf_fd_video.h"
 #include "xmvsf_stage_raster.h"
 #include "xmvsf_honda_assets.h"
+#include "xmvsf_honda_fx.h"
 #include "xmvsf_boomer_sprites.h"
 #include <memory>
 #include <chrono>
@@ -38,6 +39,12 @@ class CustomStage {
     size_t hondaSelected_=0;
     int hondaBottomPad_=0,hondaFirstArtRow_=0,hondaCameraMin_=-14;
     std::map<std::string,std::pair<int,int>> hondaOffsets_;
+    std::array<Image,4> hondaWater_{};
+    std::array<Image,3> hondaFace_{};
+    struct HondaSun {int x,y;uint32_t color;};
+    std::vector<HondaSun> hondaSun_;
+    bool hondaTraining_=false;
+    honda_fx::Clock hondaClock_;
     struct Reaper {
         enum Motion{Idle,Smash,Slash,Ball,Hold};
         Motion motion=Idle;unsigned modeFrame=0,hoverFrame=0,decision=0,slashes=0,last=~0u,rng=1;
@@ -219,6 +226,47 @@ class CustomStage {
         hondaCameraMin_=std::clamp(HondaMinCameraY(bg->image.height,hondaBottomPad_,
             bg->y+dy,hondaFirstArtRow_)+adjustment,-14,256);
     }
+    void LoadHondaEffects(){
+        const auto* ground=Find("ground");const auto* bg=Find("background");
+        if(!ground||!bg)return;
+        const auto& g=ground->image;const auto& b=bg->image;
+        if(g.width!=870||g.height!=471||b.width!=870||b.height!=471)return;
+        using namespace honda_fx;
+        const std::string root="../cps1_extractor/exports/sf2hf/stages/01_E_Honda/native_effects/";
+        std::array<Image,4> water;std::array<Image,3> face;
+        for(unsigned n=0;n<water.size();++n){
+            water[n]=Png(root+"water_0"+std::to_string(n)+".png");
+            if(water[n].width!=336||water[n].height!=16)throw std::runtime_error("Honda water dimensions");
+        }
+        for(unsigned n=0;n<face.size();++n){
+            face[n]=Png(root+"mural_0"+std::to_string(n)+".png");
+            if(face[n].width!=96||face[n].height!=96)throw std::runtime_error("Honda mural dimensions");
+        }
+        const auto matches=[](const Image& layer,const Image& patch,int x,int y){
+            unsigned hit=0,total=0;
+            for(int yy=0;yy<patch.height;++yy)for(int xx=0;xx<patch.width;++xx){
+                const auto c=patch.pixels[size_t(yy)*patch.width+xx];if(!(c>>24))continue;
+                ++total;hit+=c==layer.pixels[size_t(y+yy)*layer.width+x+xx];
+            }
+            return total&&hit*100u>=total*95u;
+        };
+        if(!matches(g,water[0],WaterX,WaterY)||!matches(b,face[0],FaceX,FaceY)){
+            std::fprintf(stderr,"Honda effects: registration differs; leaving alternate art unchanged\n");return;
+        }
+        // Register to the authored parent layers, not independent screen coordinates.
+        hondaWater_=std::move(water);hondaFace_=std::move(face);
+        for(const auto& copy:Copies){
+            for(int yy=271;yy<375;++yy)for(int xx=309;xx<533;++xx){
+                const auto src=b.pixels[size_t(yy)*b.width+xx];
+                if(!SunInk(src))continue;
+                const int px=xx+copy.x,py=yy+copy.y;
+                if(px<0||px>=b.width||py<0||py>=b.height)continue;
+                const auto local=b.pixels[size_t(py)*b.width+px];
+                if(local>>24)hondaSun_.push_back({px,py,local});
+            }
+        }
+        std::fprintf(stderr,"Honda effects: native water and mural registered; %zu sun pixels\n",hondaSun_.size());
+    }
     void LoadHonda(){
         auto specs=honda_assets::Layers();
         for(const auto& a:specs)Add(a.file,a.role,a.x,a.y,a.file);
@@ -248,12 +296,13 @@ class CustomStage {
                 ++hondaFirstArtRow_;
             }
         }
+        LoadHondaEffects();
         UpdateHondaCameraLimit();
         std::fprintf(stderr,"Honda vertical camera limit y=%d (upward travel %d)\n",hondaCameraMin_,256-hondaCameraMin_);
         std::fprintf(stderr,"XMVSF Honda loaded: %zu layers, ground bottom padding %d. F8 alignment, Tab selects, arrows nudge.\n",layers_.size(),hondaBottomPad_);
         for(const auto& l:layers_)std::fprintf(stderr,"Honda %s: %s %dx%d\n",l.role.c_str(),l.group.c_str(),l.image.width,l.image.height);
     }
-    void DrawHonda(int x,int y){
+    void DrawHonda(int x,int y,unsigned elapsed){
         // Backdrop parallax; foreground pool and floor share full donor
         // camera and one placement offset. All art stays at 1:1 CPS2 scale.
         for(const auto& l:layers_){
@@ -262,6 +311,44 @@ class CustomStage {
             const auto r=HondaLayerRect(l.image.width,l.image.height,x,y,
                 l.role=="background"?45:100,hondaBottomPad_,l.x+offset.first,l.y+offset.second);
             Draw(l.image,r.x,r.y);
+            const bool win=hondaClock_.victory;
+            const unsigned t=hondaClock_.Elapsed(frame_,elapsed);
+            if(l.role=="ground"&&hondaWater_[0].Valid()){
+                const auto& a=hondaWater_[honda_fx::WaterFrame(elapsed)];
+                Draw(a,r.x+honda_fx::WaterX,r.y+honda_fx::WaterY);
+            }
+            if(l.role=="background"&&hondaFace_[0].Valid()){
+                const auto& a=hondaFace_[honda_fx::FaceFrame(t,win)];
+                const auto& original=hondaFace_[0];
+                for(const auto& copy:honda_fx::Copies){
+                    // Only changed native pixels; preserve the authored wall
+                    // and its graded upper copies outside the animation.
+                    for(int yy=0;yy<96;++yy)for(int xx=0;xx<96;++xx){
+                        const int lx=honda_fx::FaceX+copy.x+xx,ly=honda_fx::FaceY+copy.y+yy;
+                        const int px=r.x+lx,py=r.y+ly;
+                        if(lx<0||lx>=l.image.width||ly<0||ly>=l.image.height||px<0||px>=W||py<0||py>=H)continue;
+                        const size_t i=size_t(yy)*96+xx;
+                        const auto old=original.pixels[i],next=a.pixels[i];
+                        if(old==next||!(next>>24))continue;
+                        uint32_t color=next;
+                        if(copy.x||copy.y){
+                            const auto local=l.image.pixels[size_t(ly)*l.image.width+lx];
+                            if(!(local>>24))continue;
+                            color=next&0xff000000u;
+                            for(unsigned shift:{0u,8u,16u}){
+                                const int v=int((next>>shift)&255u)+int((local>>shift)&255u)-int((old>>shift)&255u);
+                                color|=uint32_t(std::clamp(v,0,255))<<shift;
+                            }
+                        }
+                        StageBlend(pixels_[size_t(py)*W+px],color,255,255);
+                    }
+                }
+                for(const auto& p:hondaSun_){
+                    const int px=r.x+p.x,py=r.y+p.y;
+                    if(px>=0&&px<W&&py>=0&&py<H)
+                        pixels_[size_t(py)*W+px]=honda_fx::SunColor(p.color,t,win);
+                }
+            }
         }
     }
     void Manifest(const std::string& root,bool guile){
@@ -596,7 +683,7 @@ class CustomStage {
                 else Draw(l->image,px,top+l->y);
             }
         }else if(id_==9){
-            DrawHonda(x,HondaDisplayY(y,hondaCameraMin_));
+            DrawHonda(x,HondaDisplayY(y,hondaCameraMin_),elapsed);
         }else if(id_==8){
             // Back eyes fade A(0004) -> B(0003); water A(0002) -> B(0001).
             // Same 60% authored scale for all five images. The rear
@@ -682,7 +769,7 @@ public:
         return true;
     }
     double LastPaintMs()const{return lastPaintMs_;}
-    void Clear(){hondaAlign_=false;hondaSelected_=0;hondaBottomPad_=hondaFirstArtRow_=0;hondaCameraMin_=-14;hondaOffsets_.clear();id_=0;layers_.clear();guileActors_.clear();wily_={};skyFill_={};natural_={};chimney_={};vapor_={};factoryCycle_.clear();factoryCells_.clear();wilyActors_.clear();sigmaFrames_.clear();sigmaHot_={};reaper_=Reaper{};boomerOffset_=boomerSpread_=0;boomer_={};fdVideo_.Clear();fdMask_.clear();fdSky_.clear();fdCombatStart_=~uint64_t(0);camera_={};profileCount_=0;profileSum_=profileMax_=lastPaintMs_=0;painted_=entered_=~uint64_t(0);}
+    void Clear(){hondaWater_={};hondaFace_={};hondaSun_.clear();hondaClock_.Reset();hondaTraining_=false;hondaAlign_=false;hondaSelected_=0;hondaBottomPad_=hondaFirstArtRow_=0;hondaCameraMin_=-14;hondaOffsets_.clear();id_=0;layers_.clear();guileActors_.clear();wily_={};skyFill_={};natural_={};chimney_={};vapor_={};factoryCycle_.clear();factoryCells_.clear();wilyActors_.clear();sigmaFrames_.clear();sigmaHot_={};reaper_=Reaper{};boomerOffset_=boomerSpread_=0;boomer_={};fdVideo_.Clear();fdMask_.clear();fdSky_.clear();fdCombatStart_=~uint64_t(0);camera_={};profileCount_=0;profileSum_=profileMax_=lastPaintMs_=0;painted_=entered_=~uint64_t(0);}
     bool Select(unsigned id){
         Clear();if(!id)return true;
         try{
@@ -757,8 +844,10 @@ public:
     }
     // Called at the actual OAM latch, before the visible raster starts.
     // Capture by value: never re-read live work RAM halfway through a picture.
+    void SetTraining(bool enabled){hondaTraining_=enabled;}
     void Prepare(const uint8_t* ram,size_t size,uint64_t frame){
         camera_=StageCamera::Read(ram,size);
+        if(id_==9)hondaClock_.Observe(ram,size,camera_.active,hondaTraining_,frame);
         frame_=frame;painted_=~uint64_t(0);lastPaintMs_=0;
         if(!camera_.active){entered_=fdCombatStart_=~uint64_t(0);boomer_.Restart();}
     }

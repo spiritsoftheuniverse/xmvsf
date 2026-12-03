@@ -1,4 +1,5 @@
 #include "../../recomp/port/xmvsf_stage_raster.h"
+#include "../../recomp/port/xmvsf_honda_fx.h"
 #include <cassert>
 #include <random>
 using namespace port::xmvsf_home;
@@ -24,6 +25,22 @@ static void reference(std::vector<uint32_t>& target,int width,int height,const I
     }
 }
 int main(){
+    using namespace honda_fx;
+    assert(WaterFrame(0)==0&&WaterFrame(8)==1&&WaterFrame(24)==3&&WaterFrame(48)==0);
+    assert(FaceFrame(2,true)==1&&FaceFrame(2,false)==0);
+    assert(SunColor(0xff554444u,0,true)!=SunColor(0xff554444u,3,true));
+    assert(SunInk(0xff554444u)&&!SunInk(0xffeeeeeeu));
+    std::array<uint8_t,65536> hr{};
+    Clock hclock;
+    hr[0x5000]=8;hr[0x4400]=1;hr[0x4611]=144;
+    hclock.Observe(hr.data(),hr.size(),true,true,10);assert(!hclock.victory);
+    hr[0x4611]=0;hclock.Observe(hr.data(),hr.size(),true,true,11);assert(hclock.victory);
+    hr[0x4611]=144;hclock.Observe(hr.data(),hr.size(),true,true,12);
+    hclock.Observe(hr.data(),hr.size(),true,true,101);assert(!hclock.victory);
+    hr[0x4611]=0;hclock.Observe(hr.data(),hr.size(),true,true,102);assert(hclock.victory);
+    hclock.Reset();hr[0x5000]=10;hr[0x5005]=1;
+    hclock.Observe(hr.data(),hr.size(),true,false,200);assert(hclock.victory);
+    hclock.Observe(hr.data(),hr.size(),false,false,201);assert(!hclock.victory);
     // Exact historical Wily camera registration, including the previously
     // frozen right corner and the missing left-world offset.
     assert(WilyCameraX(0)==-64&&WilyCameraX(384)==317);

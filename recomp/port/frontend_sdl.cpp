@@ -1643,6 +1643,7 @@ int RunWindowed(Port &port) {
             port.machine->video.customHyperHud= combatHud.HasHyperArt();
             port.machine->captureStunDepth=stunVisible || combatHud.Ready();
             port.machine->soundtrack.customXmvsfStageMusic=stageAudio.Ready();
+            customStage.SetTraining(session::InSession()&&!localVersus);
             port.machine->video.customStageUser=customStage.Id()?&customStage:nullptr;
             port.machine->video.customStageLine=customStage.Id()?&xmvsf_home::CustomStage::Scanline:nullptr;
             port.machine->video.customStageLatch=customStage.Id()?&xmvsf_home::CustomStage::Latch:nullptr;
