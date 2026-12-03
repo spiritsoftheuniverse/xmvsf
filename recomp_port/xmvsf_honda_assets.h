@@ -89,6 +89,20 @@ inline std::vector<Spec> Layers(){
             return rank(l.role)<rank(r.role);
         });
     }
+    // The edited, tracked Honda scrolls live beside _art in the extractor
+    // tree. FindAsset resolves these relative to the same asset root.
+    // Only use the exact three authored files, not arbitrary raw exports.
+    if(out.empty()){
+        const std::string native="../cps1_extractor/exports/sf2hf/stages/01_E_Honda/";
+        for(const auto& spec:std::array<Spec,3>{{
+            {native+"scroll3.png","background"},
+            {native+"scroll2.png","ground"},
+            {native+"scroll1.png","poolfront"}}}){
+            if(FindAsset(spec.file.c_str()).empty())
+                throw std::runtime_error("missing Honda stage layer: "+spec.file);
+            out.push_back(spec);
+        }
+    }
     unsigned ground=0,pool=0,bg=0;std::set<std::string> seen;
     for(const auto& a:out){
         ground+=a.role=="ground";pool+=a.role=="poolfront";bg+=a.role=="background";

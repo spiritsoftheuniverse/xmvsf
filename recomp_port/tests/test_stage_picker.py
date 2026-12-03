@@ -85,6 +85,13 @@ def main() -> int:
     assert "DrawBoomerWalls(" in stage
     assert "CavePairBlit(" in stage and "case 8:" in stage
     assert "case 9:LoadHonda();" in stage and "DrawHonda(x,y);" in stage
+    honda = (RECOMP / "port/xmvsf_honda_assets.h").read_text(encoding="utf-8")
+    assert honda == (SRC / "xmvsf_honda_assets.h").read_text(encoding="utf-8")
+    assert "../cps1_extractor/exports/sf2hf/stages/01_E_Honda/" in honda
+    for scroll,role in ((3,"background"),(2,"ground"),(1,"poolfront")):
+        filename = f"scroll{scroll}.png"
+        assert (ROOT / "cps1_extractor/exports/sf2hf/stages/01_E_Honda" / filename).is_file()
+        assert f'{{native+"{filename}","{role}"}}' in honda
     assert "customStage.HondaKeyEvent(" in frontend
     for layer in ("0000_groundA", "0001_middleB", "0002_middleA", "0003_bgB", "0004_bgA"):
         assert (ROOT / "_art/mvc2cave/extracted" / ("mvc2cave_" + layer + ".png")).is_file()
