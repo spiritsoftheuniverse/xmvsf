@@ -37,6 +37,15 @@ inline constexpr int RyuParallaxX(int layerX,int nativeX,int rate){
     return layerX-192-(nativeX-296)*rate/100;
 }
 struct StageRect {int x,y,w,h;};
+// Honda uses authored CPS2-scale pixels, not a resize to the 768-wide
+// collision envelope. Center the 870-wide art and keep the native floor.
+inline constexpr StageRect HondaLayerRect(int w,int h,int cameraX,int cameraY,
+                                           int rateX,int bottomPad,int dx=0,int dy=0){
+    const int x=std::clamp(cameraX,0,384);
+    const int y=std::clamp(cameraY,-14,256);
+    return {(768-w)/2-192-(x-192)*rateX/100+dx,
+            224-h+256-y+bottomPad+dy,w,h};
+}
 // The source composition is 768x471, but its original presentation was
 // much too close in a 384x224 viewport. Keep authored pixels intact on disk;
 // present the scenery at 60%, with the native floor camera unmodified.

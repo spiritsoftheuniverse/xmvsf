@@ -144,6 +144,17 @@ int main(){
         for(int x=0;x<scaled;++x)assert(target[x]==(x<scaled/2?0xff0000ffu:0xff101010u));
         tint.pixels[0]=0xff787800u;
     }
+    // Honda 870px art stays 1:1 and covers both native camera ends.
+    const auto hl=HondaLayerRect(870,471,0,256,100,12);
+    const auto hr=HondaLayerRect(870,471,384,256,100,12);
+    const auto hc=HondaLayerRect(870,471,192,256,100,12);
+    const auto bl=HondaLayerRect(870,471,0,256,45,12);
+    const auto br=HondaLayerRect(870,471,384,256,45,12);
+    assert(hl.x==-51&&hr.x==-435&&hc.x==-243);
+    assert(hl.w==870&&hl.h==471&&hl.y==-235);
+    assert(hl.x<=0&&hr.x+hr.w>=384&&bl.x-br.x<hl.x-hr.x);
+    assert(HondaLayerRect(870,471,192,256,100,12,3,-4).x==hc.x+3);
+    assert(HondaLayerRect(870,471,192,256,100,12,3,-4).y==hc.y-4);
     std::vector<uint8_t> ram(0x10000);
     auto word=[&](size_t i,int n){ram[i]=uint8_t(unsigned(n)>>8);ram[i+1]=uint8_t(n);};
     ram[0x5000]=8;ram[0x5113]=5;word(0x5104,8);word(0x524c,-64);word(0x5250,256);

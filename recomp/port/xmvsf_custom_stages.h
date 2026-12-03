@@ -4,6 +4,7 @@
 #include "xmvsf_home.h"
 #include "xmvsf_fd_video.h"
 #include "xmvsf_stage_raster.h"
+#include "xmvsf_honda_assets.h"
 #include "xmvsf_boomer_sprites.h"
 #include <memory>
 #include <chrono>
@@ -33,6 +34,10 @@ class CustomStage {
     std::map<std::pair<int,int>,std::vector<int>> factoryCycle_;
     std::vector<Layer> wilyActors_,sigmaFrames_;
     Image sigmaHot_;
+    bool hondaAlign_=false;
+    size_t hondaSelected_=0;
+    int hondaBottomPad_=0;
+    std::map<std::string,std::pair<int,int>> hondaOffsets_;
     struct Reaper {
         enum Motion{Idle,Smash,Slash,Ball,Hold};
         Motion motion=Idle;unsigned modeFrame=0,hoverFrame=0,decision=0,slashes=0,last=~0u,rng=1;
@@ -190,6 +195,55 @@ class CustomStage {
     }
     void Add(const std::string& file,const std::string& role,int x=0,int y=0,const std::string& group={}){
         layers_.push_back({Png(file),role,group,x,y});
+    }
+    static std::string HondaPref(){
+        if(char* p=SDL_GetPrefPath("XMVSF","Stages")){
+            std::string path=std::string(p)+"honda_placement.tsv";SDL_free(p);return path;
+        }
+        return {};
+    }
+    static std::string HondaKey(const Layer& l){
+        return (l.role=="ground"||l.role=="poolfront")?"foreground":l.group;
+    }
+    void SaveHonda(){
+        const auto path=HondaPref();if(path.empty())return;
+        std::ofstream out(path,std::ios::trunc);
+        for(const auto& [key,pos]:hondaOffsets_)out<<key<<'\t'<<pos.first<<'\t'<<pos.second<<'\n';
+    }
+    void LoadHonda(){
+        auto specs=honda_assets::Layers();
+        for(const auto& a:specs)Add(a.file,a.role,a.x,a.y,a.file);
+        // Shared registration; only transparent rows of the actual ground
+        // contribute automatic bottom padding. Do not crop opaque artwork.
+        const auto* ground=Find("ground");
+        if(!ground||ground->image.width<WorldW)throw std::runtime_error("Honda ground does not cover 768px");
+        const auto& a=ground->image;
+        for(int yy=a.height-1;yy>=0;--yy){
+            const auto row=a.pixels.begin()+size_t(yy)*a.width;
+            if(std::any_of(row,row+a.width,[](uint32_t c){return (c>>24)!=0;}))break;
+            ++hondaBottomPad_;
+        }
+        const auto path=HondaPref();
+        std::ifstream in(path);std::string line;
+        while(std::getline(in,line)){
+            const auto f=Fields(line);if(f.size()!=3)continue;
+            try{hondaOffsets_[f[0]]={std::clamp(std::stoi(f[1]),-1024,1024),std::clamp(std::stoi(f[2]),-1024,1024)};}catch(...){}
+        }
+        std::fprintf(stderr,"XMVSF Honda loaded: %zu layers, ground bottom padding %d. F8 alignment, Tab selects, arrows nudge.\n",layers_.size(),hondaBottomPad_);
+        for(const auto& l:layers_)std::fprintf(stderr,"Honda %s: %s %dx%d\n",l.role.c_str(),l.group.c_str(),l.image.width,l.image.height);
+    }
+    void DrawHonda(int x,int y){
+        // Backdrop parallax; foreground pool and floor share full donor
+        // camera and one placement offset. All art stays at 1:1 CPS2 scale.
+        for(const char* role:{"background","actor","ground","poolfront"}){
+            for(const auto& l:layers_)if(l.role==role){
+                const auto it=hondaOffsets_.find(HondaKey(l));
+                const auto offset=it==hondaOffsets_.end()?std::pair<int,int>{}:it->second;
+                const auto r=HondaLayerRect(l.image.width,l.image.height,x,y,
+                    l.role=="background"?45:100,hondaBottomPad_,l.x+offset.first,l.y+offset.second);
+                Draw(l.image,r.x,r.y);
+            }
+        }
     }
     void Manifest(const std::string& root,bool guile){
         std::ifstream in(FindAsset((root+"manifest.tsv").c_str()));
@@ -522,6 +576,8 @@ class CustomStage {
                 if(l->role=="skytop"||l->role=="skybottom")Tile(l->image,px+(l->role=="skytop"?-1:1)*int(elapsed/15),top+l->y);
                 else Draw(l->image,px,top+l->y);
             }
+        }else if(id_==9){
+            DrawHonda(x,y);
         }else if(id_==8){
             // Back eyes fade A(0004) -> B(0003); water A(0002) -> B(0001).
             // Same 60% authored scale for all five images. The rear
@@ -563,8 +619,40 @@ class CustomStage {
     }
 public:
     unsigned Id()const{return id_;}
+    bool HondaAligning()const{return id_==9&&hondaAlign_&&camera_.active;}
+    bool HondaKeyEvent(SDL_Scancode key,bool repeat){
+        if(id_!=9||!camera_.active||layers_.empty())return false;
+        if(key==SDL_SCANCODE_F8){
+            if(!repeat){hondaAlign_=!hondaAlign_;SaveHonda();
+                std::fprintf(stderr,"Honda alignment %s\n",hondaAlign_?"ON (Tab / arrows)":"OFF / saved");}
+            return true;
+        }
+        if(!hondaAlign_)return false;
+        if(key==SDL_SCANCODE_TAB){
+            if(!repeat){
+                const auto old=HondaKey(layers_[hondaSelected_]);
+                for(size_t i=0;i<layers_.size();++i){
+                    hondaSelected_=(hondaSelected_+1)%layers_.size();
+                    if(HondaKey(layers_[hondaSelected_])!=old)break;
+                }
+                const auto name=HondaKey(layers_[hondaSelected_]);
+                const auto pos=hondaOffsets_[name];
+                std::fprintf(stderr,"Honda align %s (%d,%d)\n",name.c_str(),pos.first,pos.second);
+            }
+            return true;
+        }
+        int dx=0,dy=0;
+        if(key==SDL_SCANCODE_LEFT)dx=-1;else if(key==SDL_SCANCODE_RIGHT)dx=1;
+        else if(key==SDL_SCANCODE_UP)dy=-1;else if(key==SDL_SCANCODE_DOWN)dy=1;
+        else return false;
+        const auto name=HondaKey(layers_[hondaSelected_]);auto& pos=hondaOffsets_[name];
+        pos.first=std::clamp(pos.first+dx,-1024,1024);pos.second=std::clamp(pos.second+dy,-1024,1024);
+        painted_=~uint64_t(0);SaveHonda();
+        std::fprintf(stderr,"Honda align %s (%d,%d)\n",name.c_str(),pos.first,pos.second);
+        return true;
+    }
     double LastPaintMs()const{return lastPaintMs_;}
-    void Clear(){id_=0;layers_.clear();guileActors_.clear();wily_={};skyFill_={};natural_={};chimney_={};vapor_={};factoryCycle_.clear();factoryCells_.clear();wilyActors_.clear();sigmaFrames_.clear();sigmaHot_={};reaper_=Reaper{};boomerOffset_=boomerSpread_=0;boomer_={};fdVideo_.Clear();fdMask_.clear();fdSky_.clear();fdCombatStart_=~uint64_t(0);camera_={};profileCount_=0;profileSum_=profileMax_=lastPaintMs_=0;painted_=entered_=~uint64_t(0);}
+    void Clear(){hondaAlign_=false;hondaSelected_=0;hondaBottomPad_=0;hondaOffsets_.clear();id_=0;layers_.clear();guileActors_.clear();wily_={};skyFill_={};natural_={};chimney_={};vapor_={};factoryCycle_.clear();factoryCells_.clear();wilyActors_.clear();sigmaFrames_.clear();sigmaHot_={};reaper_=Reaper{};boomerOffset_=boomerSpread_=0;boomer_={};fdVideo_.Clear();fdMask_.clear();fdSky_.clear();fdCombatStart_=~uint64_t(0);camera_={};profileCount_=0;profileSum_=profileMax_=lastPaintMs_=0;painted_=entered_=~uint64_t(0);}
     bool Select(unsigned id){
         Clear();if(!id)return true;
         try{
@@ -607,6 +695,7 @@ public:
                     }
                 }
                 break;
+            case 9:LoadHonda();break;
             case 8:
                 for(const char* name:{"0000_groundA","0001_middleB","0002_middleA",
                                       "0003_bgB","0004_bgA"}){
