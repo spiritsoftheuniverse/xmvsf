@@ -2102,6 +2102,12 @@ int RunWindowed(Port &port) {
                 else if(zoomed.panel&&port.ShownWidth()==384&&shown.size()>=2*xmvsf_stun::kPixels)
                     combatHud.Paint(shown.data()+xmvsf_stun::kPixels,shown.size()-xmvsf_stun::kPixels,384,Video::kHeight,stunShockStep(),port.machine->video,stunBar,port.machine->CombatHudDepth());
             }
+            // Shopping District fog is above the final combat HUD and HC meters.
+            if(!zoomed.columns){
+                if(!isZoomed)customStage.PaintTopFog(shown.data(),shown.size(),port.ShownWidth(),Video::kHeight);
+                else if(zoomed.panel&&port.ShownWidth()==384&&shown.size()>=2*xmvsf_stun::kPixels)
+                    customStage.PaintTopFog(shown.data()+xmvsf_stun::kPixels,shown.size()-xmvsf_stun::kPixels,384,Video::kHeight);
+            }
             // Frame data belongs exclusively to the external side pane;
             // do not rasterize the old floating S:xxF text in combat.
             if(trainingMenu.Active()){

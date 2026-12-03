@@ -1,0 +1,7 @@
+# Shopping District (custom stage 12)
+
+Uses authored cl_scroll1/2/3.png, 1024x512, right/bottom anchored, scroll2 full camera rate, scroll3 45% parallax. Native vertical camera bounds, no extra padding. Thumbnail 12_chunli.png and chunlistage.ogg.
+
+Eight native mixed actor regions are registered against the exact edited artwork: 000 at 368,352 (97.75% native opaque match), 001 at 480,352 (100%), 002 at 592,384 (100%), 003 at 704,352 (100%), 004 at 832,384 (96.94%), 005 at 912,304 (100%), 006 at 628,256 (100%), 007 at 308,256 (100%). Only matching changing pixels are owned; the left pink-room duplicate is not an actor. First four have native victory clips accelerated 3x with the existing KO clock; other clips retain normal native timing. The two hanging-chicken groups use a tapered 3.5px horizontal inverse warp in the native shop band. Independent native rider/head OBJ animations use staggered deterministic spawns and native 2px/frame speed, with two native loose ground props using their extracted X choices. The spawn schedule is an approximation, not native RNG emulation.
+
+Fog is warped with moderate coherent noise (up to 15px X and 11px Y) and composited after authored combat HUD/HC gauges, before training menus and shown-picture replay capture. Source alpha is capped at 82/255 for visibility. Normal 384x224 and split-panel zoom presentation supported; turned or column-zoom presentation not separately supported. All authored PNGs unchanged. Local compile and visual verification required.

@@ -28,6 +28,7 @@ EXTRA_FILES = (
     "09_ehonda.png",
     "10_blanka.png",
     "11_ken.png",
+    "12_chunli.png",
 )
 
 
@@ -45,7 +46,7 @@ def main() -> int:
     assert "constexpr uint32_t kStage = 0xFF5113;" in names
     assert 'AddHook(HookAt(0x00BAEA), "StageChosen", StageChosen);' in modes
     assert "SetRam8(kStage, static_cast<uint8_t>(stage - 1));" in modes
-    assert "kOriginals = 11;" in picker and "kExtras = 11;" in picker
+    assert "kOriginals = 11;" in picker and "kExtras = 12;" in picker
     assert "kCell = 150;" in picker and "kPageSize = 10;" in picker
     assert "SDL_SCALEMODE_NEAREST" in picker
     assert "XMVSF_RECOMP_STAGES_87_455" in picker and frontend
@@ -80,7 +81,7 @@ def main() -> int:
         assert f'"{name}"' in video
         assert (ROOT / "_art/video" / (name + ".fdb")).is_file()
     for name in ("fd1_start", "fd1_loop", "fd2_start", "fd2_loop", "guilestage",
-                 "sigmastage", "sf3akumastage", "ryustage", "boomer01", "boomer02", "mvc2cavestage", "ehondastage", "blankastage", "kenstage"):
+                 "sigmastage", "sf3akumastage", "ryustage", "boomer01", "boomer02", "mvc2cavestage", "ehondastage", "blankastage", "kenstage", "chunlistage"):
         assert f'"{name}.ogg"' in audio
         assert (ROOT / "audio/music" / (name + ".ogg")).is_file()
     assert "DrawFdSky(" in stage and "DrawFdMask(" in stage and "DrawSigma(" in stage
@@ -103,6 +104,13 @@ def main() -> int:
         assert (ROOT / "cps1_extractor/exports/sf2hf/stages/02_Blanka" / f"scroll{n}.png").is_file()
     assert "LayerX" in blanka and "CloudSpeed" in blanka and "Curl" in blanka
     assert "case 11:ken_.Load(" in stage and "ken_.Paint(" in stage
+    assert "case 12:chun_.Load(" in stage and "chun_.Paint(" in stage
+    assert "PaintTopFog(" in stage and "customStage.PaintTopFog(" in frontend
+    for n in range(1,4):
+        assert (ROOT / "cps1_extractor/exports/sf2hf/stages/05_Chun_Li" / f"cl_scroll{n}.png").is_file()
+    chun = (RECOMP / "port/xmvsf_chunli_stage.h").read_text(encoding="utf-8")
+    assert "add(0,2,368,352" in chun and "add(6,3,628,256" in chun and "add(7,3,308,256" in chun
+    assert "Chickens(a,t)" in chun and "PaintFog(" in chun
     ken = (RECOMP / "port/xmvsf_ken_stage.h").read_text(encoding="utf-8")
     assert "Rates{{118,100,100,52,52,52,15}}" in ken
     assert "ForegroundLine(" in ken and "ForegroundScanline(" in stage
@@ -122,7 +130,7 @@ def main() -> int:
         assert (ROOT / "_art/mvc2cave/extracted" / ("mvc2cave_" + layer + ".png")).is_file()
         assert f'"{layer}"' in stage
     labels = (ROOT / "_art/stagethumbs/levelnames.csv").read_text(encoding="utf-8").splitlines()
-    assert len(labels) == 22 and labels[-3:] == ["E. Honda Bathhouse", "Blanka Amazon River", "Ken Harbor"]
+    assert len(labels) == 23 and labels[-4:] == ["E. Honda Bathhouse", "Blanka Amazon River", "Ken Harbor", "Shopping District"]
     assert 'FindAsset("stagethumbs/levelnames.csv")' in picker
     for label in labels:
         assert f'"{label}"' in picker
@@ -181,7 +189,7 @@ def main() -> int:
                         "-fsyntax-only", str(stage_smoke)], check=True)
 
     assert 'XMVSF 87.466 stage picker' in picker
-    print("XMVSF 87.487: 22 stage slots, idempotence, reliable bounded directions PASS")
+    print("XMVSF 87.487: 23 stage slots, idempotence, reliable bounded directions PASS")
     return 0
 
 
