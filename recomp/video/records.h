@@ -76,6 +76,7 @@ namespace native_video {
         bool customHyperHud = false;
         void* customStageUser = nullptr;
         const uint32_t* (*customStageLine)(void*,int) = nullptr;
+        const uint32_t* (*customStageForeground)(void*,int) = nullptr;
         int (*customStageObjectY)(void*) = nullptr;
         bool hudShock = false;       // 87.482: original FBNeo source HUD materialization
         unsigned hudShockFrame = 0;

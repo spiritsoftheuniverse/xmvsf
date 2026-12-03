@@ -874,6 +874,12 @@ public:
         if(s.id_==10)return HondaObjectYShift(s.camera_.y,blanka_fx::CameraMin);
         return s.id_==9?HondaObjectYShift(s.camera_.y,s.hondaCameraMin_):0;
     }
+    static const uint32_t* ForegroundScanline(void* self,int line){
+        if(!self)return nullptr;
+        auto& s=*static_cast<CustomStage*>(self);
+        if(s.id_!=11||!s.Line(line))return nullptr;
+        return s.ken_.ForegroundLine(line);
+    }
     static const uint32_t* Scanline(void* self,int line){return self?static_cast<CustomStage*>(self)->Line(line):nullptr;}
 };
 }

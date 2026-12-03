@@ -625,6 +625,8 @@ void Raster::Line(int line, const Layers &layers, const uint8_t *videoRam, const
         DrawObjects(rasterLine, layers, options, width, pens, priority, masks,
                     marking ? marks : nullptr, hudInk, stunOcclusion, stage!=nullptr);
     }
+    const uint32_t* foreground=stage && (options.layerMask & 1) && (control & options.layerMask & 0x0eu) && options.customStageForeground
+        ? options.customStageForeground(options.customStageUser,line):nullptr;
     for (int x = 0; x < width; x++) {
         out[x] = stage && (control & options.layerMask & 0x0eu) && pens[x]==kBackdrop
             ? stage[x]&0xffffffu : m_colours[pens[x]];
@@ -642,6 +644,16 @@ void Raster::Line(int line, const Layers &layers, const uint8_t *videoRam, const
                        (glow & 0xFF00u) |
                      ((glow >> 16) & 0xFFu);
         }
+    }
+    if(foreground)for(int x=0;x<width;++x){
+            // Alpha-over custom foreground after world OBJ, before the authored HUD.
+            const uint32_t c=foreground[x],a=c>>24;
+            if(a){
+                const uint32_t d=out[x];uint32_t result=d&0xff000000u;
+                for(unsigned shift:{0u,8u,16u})
+                    result|=((((c>>shift)&255u)*a+((d>>shift)&255u)*(255u-a)+127u)/255u)<<shift;
+                out[x]=result;
+            }
     }
     if (options.markFront) {
         // (in front: an object marked so, or a scroll screen's pixel an object of the fighters' level is behind)

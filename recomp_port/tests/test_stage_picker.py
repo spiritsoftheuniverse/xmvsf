@@ -103,6 +103,13 @@ def main() -> int:
         assert (ROOT / "cps1_extractor/exports/sf2hf/stages/02_Blanka" / f"scroll{n}.png").is_file()
     assert "LayerX" in blanka and "CloudSpeed" in blanka and "Curl" in blanka
     assert "case 11:ken_.Load(" in stage and "ken_.Paint(" in stage
+    ken = (RECOMP / "port/xmvsf_ken_stage.h").read_text(encoding="utf-8")
+    assert "Rates{{118,100,100,52,52,52,15}}" in ken
+    assert "ForegroundLine(" in ken and "ForegroundScanline(" in stage
+    assert "customStageForeground" in frontend
+    for renderer in ("video.cpp", "native_render.cpp"):
+        code = (RECOMP / "video" / renderer).read_text(encoding="utf-8")
+        assert "customStageForeground" in code and "if(foreground)for" in code
     for layer in ("0000_groundA", "0001_middleB", "0002_middleA", "0003_bgB", "0004_bgA"):
         assert (ROOT / "_art/mvc2cave/extracted" / ("mvc2cave_" + layer + ".png")).is_file()
         assert f'"{layer}"' in stage

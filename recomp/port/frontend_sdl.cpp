@@ -1646,6 +1646,7 @@ int RunWindowed(Port &port) {
             customStage.SetTraining(session::InSession()&&!localVersus);
             port.machine->video.customStageUser=customStage.Id()?&customStage:nullptr;
             port.machine->video.customStageLine=customStage.Id()?&xmvsf_home::CustomStage::Scanline:nullptr;
+            port.machine->video.customStageForeground=customStage.Id()==11?&xmvsf_home::CustomStage::ForegroundScanline:nullptr;
             port.machine->video.customStageLatch=customStage.Id()?&xmvsf_home::CustomStage::Latch:nullptr;
             port.machine->video.customStageObjectY=(customStage.Id()==9||customStage.Id()==10||customStage.Id()==11)?&xmvsf_home::CustomStage::ObjectY:nullptr;
         }

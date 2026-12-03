@@ -142,6 +142,7 @@ public:
     bool customHyperHud = false; // only when all five authored gauge PNGs load
     void* customStageUser = nullptr;
     const uint32_t* (*customStageLine)(void*,int) = nullptr;
+    const uint32_t* (*customStageForeground)(void*,int) = nullptr;
     int (*customStageObjectY)(void*) = nullptr;
     // Camera snapshot travels with the actual CPS-2 latched object list.
     void (*customStageLatch)(void*,const uint8_t*,size_t,uint64_t) = nullptr;
@@ -228,6 +229,7 @@ public:
         o.customHyperHud = customHyperHud;
         o.customStageUser = customStageUser;
         o.customStageLine = customStageLine;
+        o.customStageForeground = customStageForeground;
         o.customStageObjectY = customStageObjectY;
         o.hudShockFrame = hudShockFrame;
         o.hudShockPhase = hudShockPhase;

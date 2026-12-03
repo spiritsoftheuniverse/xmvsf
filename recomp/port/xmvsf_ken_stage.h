@@ -11,7 +11,7 @@
 namespace port::xmvsf_home::ken_fx {
 namespace fs=std::filesystem;
 constexpr int W=384,H=224;
-constexpr std::array<int,7> Rates{{118,100,100,75,52,30,15}};
+constexpr std::array<int,7> Rates{{118,100,100,52,52,52,15}};
 inline constexpr int X(int width,int camera,int rate){
     return 384-width+(384-std::clamp(camera,0,384))*rate/100;
 }
@@ -73,6 +73,7 @@ template<class Image> class State {
     std::array<Image,7> art_,scratch_;
     std::vector<Actor> actors_;
     int minimum_=9;
+    std::vector<uint32_t> foreground_;
     template<class Loader> Clip Read(Loader& load,const std::string& id,const char* state,std::initializer_list<unsigned> ticks){
         Clip c;c.ticks.assign(ticks);
         for(size_t n=0;n<c.ticks.size();++n){
@@ -163,8 +164,11 @@ template<class Image> class State {
         }
     }
 public:
-    void Clear(){art_={};scratch_={};actors_.clear();minimum_=9;}
+    void Clear(){art_={};scratch_={};actors_.clear();foreground_.clear();minimum_=9;}
     int MinCamera()const{return minimum_;}
+    const uint32_t* ForegroundLine(int line)const{
+        return line>=0&&line<H&&foreground_.size()==size_t(W)*H?foreground_.data()+size_t(line)*W:nullptr;
+    }
     template<class Loader> void Load(Loader load){
         Clear();
         auto paths=Resolve();
@@ -194,7 +198,7 @@ public:
     }
     void Paint(std::vector<uint32_t>& dst,int x,int y,unsigned t,bool win,unsigned wt){
         Sky(dst,x,y,t);
-        for(int layer=6;layer>=1;--layer){
+        for(int layer=6;layer>=2;--layer){
             const auto& base=art_[size_t(layer-1)];
             const Image* source=&base;
             if(layer==3||layer==5){
@@ -213,6 +217,14 @@ public:
             const int bob=layer==3?Bob(t,240):layer==5?Bob(t,330):0;
             StageBlit(dst,W,H,a,{0,0,a.width,a.height},{X(a.width,x,Rates[size_t(layer-1)]),Y(a.height,y)+bob,a.width,a.height});
         }
+        // Scroll1 is the chains: retain source alpha for the post-OBJ
+        // compositor. StageBlit onto a transparent surface would flatten it.
+        foreground_.assign(size_t(W)*H,0u);
+        const auto& chains=art_[0];
+        const int left=X(chains.width,x,Rates[0]),top=Y(chains.height,y);
+        for(int py=std::max(0,top);py<std::min(H,top+chains.height);++py)
+            for(int px=std::max(0,left);px<std::min(W,left+chains.width);++px)
+                foreground_[size_t(py)*W+px]=chains.pixels[size_t(py-top)*chains.width+px-left];
     }
 };
 }

@@ -1012,6 +1012,8 @@ void Video::RenderLineAs(int line, uint32_t *out) {
         DrawObjects<kWide>(rasterLine, pens, priority, masks,
                            marking ? marks : nullptr, hudInk, stage!=nullptr);
     }
+    const uint32_t* foreground=stage && (layerMask & 1) && (control & layerMask & 0x0eu) && customStageForeground
+        ? customStageForeground(customStageUser,line):nullptr;
     for (int x = 0; x < width; x++) {
         if (captureObjectPens) captureObjectPens[x] = priority[x] == 31 ? pens[x] : 0xFFFFu;
         out[x] = stage && (control & layerMask & 0x0eu) && pens[x]==0xbffu
@@ -1031,6 +1033,16 @@ void Video::RenderLineAs(int line, uint32_t *out) {
                       (light & 0xFF00u) |
                      ((light >> 16) & 0xFFu);
         }
+    }
+    if(foreground)for(int x=0;x<width;++x){
+            // Alpha-over custom foreground after world OBJ, before the authored HUD.
+            const uint32_t c=foreground[x],a=c>>24;
+            if(a){
+                const uint32_t d=out[x];uint32_t result=d&0xff000000u;
+                for(unsigned shift:{0u,8u,16u})
+                    result|=((((c>>shift)&255u)*a+((d>>shift)&255u)*(255u-a)+127u)/255u)<<shift;
+                out[x]=result;
+            }
     }
     if (markFront) {
         // (in front: an object marked so, or a scroll screen's pixel an object of the fighters' level is behind)
