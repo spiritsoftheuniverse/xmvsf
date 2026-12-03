@@ -1,0 +1,334 @@
+{
+  "driver": "sf2hf",
+  "revision": "World 921209",
+  "chips": [
+    {
+      "expected": "s2te_23.8f",
+      "member": "s2te_23.8f",
+      "crc32": "2dd72514",
+      "size": 524288
+    },
+    {
+      "expected": "s2te_22.7f",
+      "member": "s2te_22.7f",
+      "crc32": "aea6e035",
+      "size": 524288
+    },
+    {
+      "expected": "s2te_21.6f",
+      "member": "s2te_21.6f",
+      "crc32": "fd200288",
+      "size": 524288
+    },
+    {
+      "expected": "s92-1m.3a",
+      "member": "s92-1m.3a",
+      "crc32": "03b0d852",
+      "size": 524288
+    },
+    {
+      "expected": "s92-3m.5a",
+      "member": "s92-3m.5a",
+      "crc32": "840289ec",
+      "size": 524288
+    },
+    {
+      "expected": "s92-2m.4a",
+      "member": "s92-2m.4a",
+      "crc32": "cdb5f027",
+      "size": 524288
+    },
+    {
+      "expected": "s92-4m.6a",
+      "member": "s92-4m.6a",
+      "crc32": "e2799472",
+      "size": 524288
+    },
+    {
+      "expected": "s92-5m.7a",
+      "member": "s92-5m.7a",
+      "crc32": "ba8a2761",
+      "size": 524288
+    },
+    {
+      "expected": "s92-7m.9a",
+      "member": "s92-7m.9a",
+      "crc32": "e584bfb5",
+      "size": 524288
+    },
+    {
+      "expected": "s92-6m.8a",
+      "member": "s92-6m.8a",
+      "crc32": "21e3f87d",
+      "size": 524288
+    },
+    {
+      "expected": "s92-8m.10a",
+      "member": "s92-8m.10a",
+      "crc32": "befc47df",
+      "size": 524288
+    },
+    {
+      "expected": "s92-10m.3c",
+      "member": "s92-10m.3c",
+      "crc32": "960687d5",
+      "size": 524288
+    },
+    {
+      "expected": "s92-12m.5c",
+      "member": "s92-12m.5c",
+      "crc32": "978ecd18",
+      "size": 524288
+    },
+    {
+      "expected": "s92-11m.4c",
+      "member": "s92-11m.4c",
+      "crc32": "d6ec9a0a",
+      "size": 524288
+    },
+    {
+      "expected": "s92-13m.6c",
+      "member": "s92-13m.6c",
+      "crc32": "ed2c67f6",
+      "size": 524288
+    }
+  ],
+  "program_bytes": 1572864,
+  "graphics_bytes": 6291456,
+  "program_sha256": "d99f69104ca85116b6c05d412cbdd2a20f0ef3e4c981520dd3e4ff082e396608",
+  "graphics_sha256": "fc22ed82829298cda6e3cd17518539808a49d9c0ff56410baee276fccaca5463",
+  "candidate_writes": [
+    {
+      "pc": "006e14",
+      "opcode": "33fc",
+      "value": "0004",
+      "destination": "800140"
+    },
+    {
+      "pc": "007478",
+      "opcode": "33fc",
+      "value": "0020",
+      "destination": "800140"
+    },
+    {
+      "pc": "0074f6",
+      "opcode": "33fc",
+      "value": "0010",
+      "destination": "800140"
+    },
+    {
+      "pc": "0077be",
+      "opcode": "33fc",
+      "value": "0008",
+      "destination": "800142"
+    },
+    {
+      "pc": "00786a",
+      "opcode": "33fc",
+      "value": "0004",
+      "destination": "800142"
+    },
+    {
+      "pc": "0078d8",
+      "opcode": "33fc",
+      "value": "0004",
+      "destination": "800140"
+    },
+    {
+      "pc": "007928",
+      "opcode": "33fc",
+      "value": "0004",
+      "destination": "800140"
+    },
+    {
+      "pc": "007978",
+      "opcode": "33fc",
+      "value": "0004",
+      "destination": "800140"
+    },
+    {
+      "pc": "017df4",
+      "opcode": "33fc",
+      "value": "ffc0",
+      "destination": "80010c"
+    },
+    {
+      "pc": "017dfc",
+      "opcode": "33fc",
+      "value": "0000",
+      "destination": "80010e"
+    },
+    {
+      "pc": "01d71c",
+      "opcode": "33fc",
+      "value": "ffc0",
+      "destination": "80010c"
+    },
+    {
+      "pc": "01d724",
+      "opcode": "33fc",
+      "value": "0000",
+      "destination": "80010e"
+    },
+    {
+      "pc": "0abc70",
+      "opcode": "33fc",
+      "value": "f765",
+      "destination": "900802"
+    },
+    {
+      "pc": "0abcc2",
+      "opcode": "33fc",
+      "value": "f8f8",
+      "destination": "900802"
+    },
+    {
+      "pc": "0b9200",
+      "opcode": "33fc",
+      "value": "ffc0",
+      "destination": "80010c"
+    },
+    {
+      "pc": "0b9208",
+      "opcode": "33fc",
+      "value": "0000",
+      "destination": "80010e"
+    },
+    {
+      "pc": "0b9210",
+      "opcode": "33fc",
+      "value": "9100",
+      "destination": "800100"
+    },
+    {
+      "pc": "0b9218",
+      "opcode": "33fc",
+      "value": "90c0",
+      "destination": "800102"
+    },
+    {
+      "pc": "0b9220",
+      "opcode": "33fc",
+      "value": "9040",
+      "destination": "800104"
+    },
+    {
+      "pc": "0b9228",
+      "opcode": "33fc",
+      "value": "9080",
+      "destination": "800106"
+    },
+    {
+      "pc": "0b9230",
+      "opcode": "33fc",
+      "value": "9200",
+      "destination": "800108"
+    },
+    {
+      "pc": "0b9238",
+      "opcode": "33fc",
+      "value": "12c2",
+      "destination": "800166"
+    },
+    {
+      "pc": "0b9240",
+      "opcode": "33fc",
+      "value": "003e",
+      "destination": "800122"
+    },
+    {
+      "pc": "0b9248",
+      "opcode": "33fc",
+      "value": "003f",
+      "destination": "800170"
+    },
+    {
+      "pc": "0b9250",
+      "opcode": "33fc",
+      "value": "9000",
+      "destination": "80010a"
+    },
+    {
+      "pc": "0b92a8",
+      "opcode": "33fc",
+      "value": "003f",
+      "destination": "800122"
+    },
+    {
+      "pc": "0b92c8",
+      "opcode": "33fc",
+      "value": "9100",
+      "destination": "800100"
+    },
+    {
+      "pc": "0b92d6",
+      "opcode": "33fc",
+      "value": "90c0",
+      "destination": "800102"
+    },
+    {
+      "pc": "0b92e4",
+      "opcode": "33fc",
+      "value": "9040",
+      "destination": "800104"
+    },
+    {
+      "pc": "0b92f2",
+      "opcode": "33fc",
+      "value": "9080",
+      "destination": "800106"
+    },
+    {
+      "pc": "0b9300",
+      "opcode": "33fc",
+      "value": "9200",
+      "destination": "800108"
+    }
+  ],
+  "stage_descriptors_verified": 1,
+  "note": "Candidate writes are not verified executable instructions or stage loaders.",
+  "selected_stages": [
+    "Balrog"
+  ],
+  "scroll_atlases_exported": 3,
+  "stage_layout": "Native block atlases plus editable scenery, independent actors and static OBJ placement",
+  "stage_actor_records": 25,
+  "editable_scene_coverage": {
+    "detached_actors": 0,
+    "detached_tiles": 0,
+    "static_obj_images": 0,
+    "scroll_clips": 18,
+    "scroll_frames": 53,
+    "actor_records": 25,
+    "unresolved_actors": 16,
+    "per_stage": [
+      {
+        "stage_id": 10,
+        "name": "Balrog",
+        "actor_records": 25,
+        "static_verified": 0,
+        "detached": 0,
+        "native_background_regions": 9,
+        "unresolved": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ]
+      }
+    ]
+  },
+  "actor_coverage": "Selected stage only; native-format effects and per-stage unresolved actor audit"
+}
