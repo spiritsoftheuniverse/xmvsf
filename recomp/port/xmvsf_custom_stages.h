@@ -235,14 +235,12 @@ class CustomStage {
     void DrawHonda(int x,int y){
         // Backdrop parallax; foreground pool and floor share full donor
         // camera and one placement offset. All art stays at 1:1 CPS2 scale.
-        for(const char* role:{"background","actor","ground","poolfront"}){
-            for(const auto& l:layers_)if(l.role==role){
-                const auto it=hondaOffsets_.find(HondaKey(l));
-                const auto offset=it==hondaOffsets_.end()?std::pair<int,int>{}:it->second;
-                const auto r=HondaLayerRect(l.image.width,l.image.height,x,y,
-                    l.role=="background"?45:100,hondaBottomPad_,l.x+offset.first,l.y+offset.second);
-                Draw(l.image,r.x,r.y);
-            }
+        for(const auto& l:layers_){
+            const auto it=hondaOffsets_.find(HondaKey(l));
+            const auto offset=it==hondaOffsets_.end()?std::pair<int,int>{}:it->second;
+            const auto r=HondaLayerRect(l.image.width,l.image.height,x,y,
+                l.role=="background"?45:100,hondaBottomPad_,l.x+offset.first,l.y+offset.second);
+            Draw(l.image,r.x,r.y);
         }
     }
     void Manifest(const std::string& root,bool guile){
@@ -624,7 +622,11 @@ public:
         if(id_!=9||!camera_.active||layers_.empty())return false;
         if(key==SDL_SCANCODE_F8){
             if(!repeat){hondaAlign_=!hondaAlign_;SaveHonda();
-                std::fprintf(stderr,"Honda alignment %s\n",hondaAlign_?"ON (Tab / arrows)":"OFF / saved");}
+                std::fprintf(stderr,"Honda alignment %s\n",hondaAlign_?"ON (Tab / arrows)":"OFF / saved");
+                if(hondaAlign_){
+                    const auto name=HondaKey(layers_[hondaSelected_]);const auto pos=hondaOffsets_[name];
+                    std::fprintf(stderr,"Honda align %s (%d,%d)\n",name.c_str(),pos.first,pos.second);
+                }}
             return true;
         }
         if(!hondaAlign_)return false;

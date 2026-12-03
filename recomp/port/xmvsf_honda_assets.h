@@ -5,6 +5,7 @@
 #include <cctype>
 #include <set>
 #include <sstream>
+#include <stdexcept>
 namespace port::xmvsf_home {
 namespace honda_assets {
 namespace fs=std::filesystem;
@@ -73,6 +74,14 @@ inline std::vector<Spec> Layers(){
             else if(n.find("background")!=std::string::npos||n.find("bg")!=std::string::npos)role="background";
             out.push_back({file.generic_string(),role});
         }
+        // Auto-discovery uses the conventional back-to-front order;
+        // explicit manifest rows instead retain their authored Z order.
+        const auto rank=[](const std::string& role){
+            return role=="background"?0:role=="actor"?1:role=="ground"?2:3;
+        };
+        std::stable_sort(out.begin(),out.end(),[&](const Spec& l,const Spec& r){
+            return rank(l.role)<rank(r.role);
+        });
     }
     unsigned ground=0,pool=0,bg=0;std::set<std::string> seen;
     for(const auto& a:out){
