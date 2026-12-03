@@ -36,6 +36,11 @@ int main() {
     assert(Page(9, false, true, 19)==18);
     assert(Page(18, true, false, 19)==8);
 
+    // Honda is the last slot on the full second page, without wrapping.
+    assert(Move(18, Right, 20)==19);
+    assert(Move(19, Right, 20)==19);
+    assert(Move(14, Down, 20)==19);
+    assert(Page(9, false, true, 20)==19);
     Edges keys;
     // HOME's held Right at stage entry never leaks into stage selection.
     assert(keys.Press(Right, false) == 0);

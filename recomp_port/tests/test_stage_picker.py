@@ -25,6 +25,7 @@ EXTRA_FILES = (
     "06_ryustage.png",
     "07_boomerstage.png",
     "08_mvc2cave.png",
+    "09_ehonda.png",
 )
 
 
@@ -42,7 +43,7 @@ def main() -> int:
     assert "constexpr uint32_t kStage = 0xFF5113;" in names
     assert 'AddHook(HookAt(0x00BAEA), "StageChosen", StageChosen);' in modes
     assert "SetRam8(kStage, static_cast<uint8_t>(stage - 1));" in modes
-    assert "kOriginals = 11;" in picker and "kExtras = 8;" in picker
+    assert "kOriginals = 11;" in picker and "kExtras = 9;" in picker
     assert "kCell = 150;" in picker and "kPageSize = 10;" in picker
     assert "SDL_SCALEMODE_NEAREST" in picker
     assert "XMVSF_RECOMP_STAGES_87_455" in picker and frontend
@@ -83,11 +84,13 @@ def main() -> int:
     assert "DrawFdSky(" in stage and "DrawFdMask(" in stage and "DrawSigma(" in stage
     assert "DrawBoomerWalls(" in stage
     assert "CavePairBlit(" in stage and "case 8:" in stage
+    assert "case 9:LoadHonda();" in stage and "DrawHonda(x,y);" in stage
+    assert "customStage.HondaKeyEvent(" in frontend
     for layer in ("0000_groundA", "0001_middleB", "0002_middleA", "0003_bgB", "0004_bgA"):
         assert (ROOT / "_art/mvc2cave/extracted" / ("mvc2cave_" + layer + ".png")).is_file()
         assert f'"{layer}"' in stage
     labels = (ROOT / "_art/stagethumbs/levelnames.csv").read_text(encoding="utf-8").splitlines()
-    assert len(labels) == 19 and labels[-1] == "Mystic Cavern"
+    assert len(labels) == 20 and labels[-1] == "E. Honda Bathhouse"
     assert 'FindAsset("stagethumbs/levelnames.csv")' in picker
     for label in labels:
         assert f'"{label}"' in picker
@@ -146,7 +149,7 @@ def main() -> int:
                         "-fsyntax-only", str(stage_smoke)], check=True)
 
     assert 'XMVSF 87.466 stage picker' in picker
-    print("XMVSF 87.487: 19 stage slots, idempotence, reliable bounded directions PASS")
+    print("XMVSF 87.487: 20 stage slots, idempotence, reliable bounded directions PASS")
     return 0
 
 

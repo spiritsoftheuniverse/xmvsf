@@ -812,6 +812,10 @@ int RunWindowed(Port &port) {
                 if (!options.Active()) home.Open();
                 continue;
             }
+            // Honda editing is explicit and never changes the guest camera.
+            if(ev.type==SDL_EVENT_KEY_DOWN&&!home.Visible()&&!options.Active()&&
+               !trainingMenu.Active()&&!stagePicker.Active()&&!port.menu.IsOpen()&&
+               customStage.HondaKeyEvent(ev.key.scancode,ev.key.repeat))continue;
             switch (ev.type) {
             case SDL_EVENT_QUIT: running = false; break;
             case SDL_EVENT_KEY_DOWN:
@@ -994,7 +998,7 @@ int RunWindowed(Port &port) {
             if (keysAfterChat) {
                 keysAfterChat = std::any_of(keys, keys + keyCount, [](bool down) { return down; });
             }
-            if (!(SDL_GetModState() & SDL_KMOD_ALT) && !port.typing && !keysAfterChat) {
+            if (!(SDL_GetModState() & SDL_KMOD_ALT) && !port.typing && !keysAfterChat && !customStage.HondaAligning()) {
                 for (int player = 0; player < Players(); player++) {
                     // Stage13: a controller-owned player only
                     // receives explicitly bound physical/K actions,
@@ -1008,7 +1012,7 @@ int RunWindowed(Port &port) {
             // (the camera moved by the arrows with Left Shift held, and by each gamepad's d-pad or stick with its click held)
             if (!port.menu.IsOpen()) {
                 int across = 0, down = 0;
-                if (KeyZoomHeld(keys) && !(SDL_GetModState() & SDL_KMOD_ALT)) {
+                if (KeyZoomHeld(keys) && !(SDL_GetModState() & SDL_KMOD_ALT) && !customStage.HondaAligning()) {
                     across += keys[SDL_SCANCODE_RIGHT] - keys[SDL_SCANCODE_LEFT];
                     down += keys[SDL_SCANCODE_DOWN] - keys[SDL_SCANCODE_UP];
                 }
