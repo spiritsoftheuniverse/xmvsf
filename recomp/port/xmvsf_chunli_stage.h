@@ -33,6 +33,12 @@ template<class Image> class State{
     std::array<std::array<Image,6>,3> riders_;
     std::array<std::array<Image,8>,3> heads_;
     std::array<Image,2> loose_;
+    struct RiderPass {
+        unsigned spawn=~0u,previousAge=0,liftAge=~0u;
+        int previousCenter=0;
+    };
+    std::array<RiderPass,8> passes_{};
+    unsigned lastRiderTime_=~0u;
     std::vector<uint32_t> fog_;
     template<class Loader> Clip Read(Loader& load,int id,const char* state,std::initializer_list<unsigned> ticks){
         Clip c;c.ticks.assign(ticks);
@@ -156,28 +162,100 @@ template<class Image> class State{
             fog_[size_t(py)*W+px]=(c&0xffffffu)|(alpha<<24);
         }
     }
+    static bool ShadowInk(uint32_t c,int y){
+        // Native body frames bake the ground shadow into a distinct
+        // ochre pen (RGB 119,102,51). Never rotate that pen with the bike.
+        return y>=60&&(c&0xffffffu)==0x00336677u&&(c>>24)!=0;
+    }
+    static bool WheeliePass(unsigned pass){
+        // Exactly three of each ten passes, with the positions rotated
+        // deterministically per block so the sequence is not a fixed cycle.
+        const unsigned block=pass/10;
+        const unsigned seed=(block*2654435761u)^(block*2246822519u>>13);
+        return (pass%10+seed%10)%10<3;
+    }
+    void DrawRider(std::vector<uint32_t>& dst,const Image& body,const Image& h,
+                   int center,int top,bool right,double lift){
+        const int bx=center-64,by=top+448-80;
+        const int hx=center+(right?8:-8)-8,hy=top+448-64-32;
+        const auto bodyAt=[&](int x,int y){
+            if(x<0||x>=body.width||y<0||y>=body.height)return uint32_t(0);
+            return body.pixels[size_t(y)*body.width+(right?body.width-1-x:x)];
+        };
+        const auto headAt=[&](int x,int y){
+            if(x<0||x>=h.width||y<0||y>=h.height)return uint32_t(0);
+            return h.pixels[size_t(y)*h.width+(right?h.width-1-x:x)];
+        };
+        // Keep the shadow in its unrotated ground plane; disappear in
+        // lockstep with the lift, then stay absent until the rider exits.
+        const int shadowOpacity=int(std::lround(255.0*(1.0-lift)));
+        if(shadowOpacity>0)for(int y=60;y<body.height;++y){
+            const int py=by+y;if(py<0||py>=H)continue;
+            for(int x=0;x<body.width;++x){
+                const int px=bx+x;if(px<0||px>=W)continue;
+                const auto c=bodyAt(x,y);
+                if(ShadowInk(c,y))StageBlend(dst[size_t(py)*W+px],c,shadowOpacity,255);
+            }
+        }
+        // Rotate the assembled body and head around the actual rear axle
+        // (91,64 in the native 128x80 left-facing body). Pixel center
+        // mirroring gives axle x=36 for the right-facing body.
+        const int ax=bx+(right?36:91),ay=by+64;
+        constexpr double quarterTurn=0.7853981633974483;
+        const double angle=(right?-1.0:1.0)*quarterTurn*lift;
+        const double cs=std::cos(angle),sn=std::sin(angle);
+        const int minX=std::max(0,lift>0?ax-150:bx);
+        const int maxX=std::min(W,lift>0?ax+151:bx+body.width);
+        const int minY=std::max(0,lift>0?ay-150:std::min(by,hy));
+        const int maxY=std::min(H,lift>0?ay+151:by+body.height);
+        for(int py=minY;py<maxY;++py)for(int px=minX;px<maxX;++px){
+            const double dx=px-ax,dy=py-ay;
+            const int sx=ax+int(std::lround(cs*dx+sn*dy));
+            const int sy=ay+int(std::lround(-sn*dx+cs*dy));
+            const auto c=bodyAt(sx-bx,sy-by);
+            if(!ShadowInk(c,sy-by))StageBlend(dst[size_t(py)*W+px],c,255,255);
+            const auto face=headAt(sx-hx,sy-hy);
+            if(face>>24)StageBlend(dst[size_t(py)*W+px],face,255,255);
+        }
+    }
     void Riders(std::vector<uint32_t>& dst,int left,int top,unsigned t){
-        // Native rider/head OBJ pairs, 2px/frame. Deterministic staggered
-        // spawning avoids changing guest RNG or replay behavior.
+        // World-space route: the playable ground is native atlas x256..1023.
+        // Spawn 80px beyond either end. Camera shifts are applied ONLY at
+        // rendering, so fighter motion cannot alter world position or speed.
+        constexpr int begin=176,end=1104;
+        constexpr unsigned travel=(end-begin)/2;
         constexpr unsigned delays[]={60,300,300,420,420,420,420,300};
         constexpr unsigned cycle=2640;
+        if(lastRiderTime_!=~0u&&t<lastRiderTime_)passes_={};
+        lastRiderTime_=t;
         unsigned spawn=0;
         for(unsigned k=0;k<8;++k){
             spawn+=delays[k];
-            const unsigned age=(t+cycle-(spawn%cycle))%cycle;
-            // Skip pre-first-spawn events and keep at most one passage per event.
-            if(t<spawn||age>=272)continue;
+            if(t<spawn)continue;
+            const unsigned repetition=(t-spawn)/cycle;
+            const unsigned start=spawn+repetition*cycle,age=t-start;
+            if(age>=travel)continue;
             const bool right=(k&1)!=0;
-            const int center=right?-80+int(age)*2:464-int(age)*2;
-            const unsigned pal=k%3,pose=(age/8)%6,head=(k*3+1)%8;
-            const auto& body=riders_[pal][pose];const auto& h=heads_[pal][head];
-            const int bx=center-64,by=top+448-80;
-            StageBlit(dst,W,H,body,{0,0,body.width,body.height},{bx,by,body.width,body.height},255,255,right);
-            // Native head offset is relative to the facing direction.
-            // Left-facing body shoulder socket starts at local x=48;
-            // horizontal flip mirrors that 16px block to x=64.
-            const int hx=center+(right?8:-8)-8,hy=top+448-64-32;
-            StageBlit(dst,W,H,h,{0,0,h.width,h.height},{hx,hy,h.width,h.height},255,255,right);
+            const int world=right?begin+int(age)*2:end-int(age)*2;
+            const int center=left+world;
+            auto& state=passes_[k];
+            const bool newPass=state.spawn!=start;
+            if(newPass){state=RiderPass{};state.spawn=start;state.previousCenter=center;state.previousAge=age;}
+            if(state.liftAge==~0u&&WheeliePass(repetition*8+k)){
+                // Latch once on the first visible midpoint crossing.
+                // Camera can affect when the trick starts, never the rider
+                // trajectory or the already-latched 60-frame animation.
+                const bool crossed=!newPass&&
+                    ((state.previousCenter<W/2&&center>=W/2)||
+                     (state.previousCenter>W/2&&center<=W/2));
+                if(std::abs(center-W/2)<=3||(crossed&&std::abs(center-W/2)<=40))
+                    state.liftAge=age;
+            }
+            state.previousCenter=center;state.previousAge=age;
+            const double lift=state.liftAge==~0u?0.0:
+                std::clamp(double(age-state.liftAge)/60.0,0.0,1.0);
+            const unsigned pal=(k+repetition)%3,pose=(age/8)%6,head=(k*3+1+repetition)%8;
+            DrawRider(dst,riders_[pal][pose],heads_[pal][head],center,top,right,lift);
         }
         constexpr int offsets[]={15,1,3,2,3,4,6,-8,-15,-1,-3,-2,-3,-4,-6,8};
         for(unsigned k=0;k<2;++k){
@@ -186,7 +264,7 @@ template<class Image> class State{
         }
     }
 public:
-    void Clear(){art_={};scratch_={};actors_.clear();riders_={};heads_={};loose_={};fog_.clear();}
+    void Clear(){art_={};scratch_={};actors_.clear();riders_={};heads_={};loose_={};fog_.clear();passes_={};lastRiderTime_=~0u;}
     template<class Loader> void Load(Loader load){
         Clear();
         for(unsigned n=0;n<3;++n){
