@@ -7,3 +7,5 @@ Right anchor at max camera X for every layer, zero bottom padding. Scroll2 and 3
 Native mixed RGBA actor 005 (US flag) attaches to scroll5; 006..012 attach to scroll3. Runtime registration searches the authored layer for distinctive native frame pixels and verifies opaque match; ambiguous or low-confidence registrations are skipped and logged. Only matching original pixels can be replaced. Native fight and round-over scripts retained, victory accelerated 3x, including training KO. No guessed static prop placements or unresolved breakable objects. Actual edited art and actor registration must be validated locally. Camera limit derives from tallest authored canvas; no guest camera or collision writes.
 
 Cloud horizontal repeat uses the nontransparent X bounds of scroll7 rather than its padded canvas. Drift, curl periodicity and all source sampling use the same repeat width; Y and interior alpha remain unchanged.
+
+Scroll1 chains are shifted left by half their visible horizontal artwork span, excluding transparent canvas margins. Their parallax and post-fighter/pre-HUD draw order remain unchanged.

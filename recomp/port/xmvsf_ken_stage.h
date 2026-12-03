@@ -74,6 +74,7 @@ template<class Image> class State {
     std::vector<Actor> actors_;
     int minimum_=9;
     int cloudX_=0,cloudWidth_=0;
+    int chainShift_=0;
     std::vector<uint32_t> foreground_;
     template<class Loader> Clip Read(Loader& load,const std::string& id,const char* state,std::initializer_list<unsigned> ticks){
         Clip c;c.ticks.assign(ticks);
@@ -168,7 +169,7 @@ template<class Image> class State {
         }
     }
 public:
-    void Clear(){art_={};scratch_={};actors_.clear();foreground_.clear();minimum_=9;cloudX_=cloudWidth_=0;}
+    void Clear(){art_={};scratch_={};actors_.clear();foreground_.clear();minimum_=9;cloudX_=cloudWidth_=chainShift_=0;}
     int MinCamera()const{return minimum_;}
     const uint32_t* ForegroundLine(int line)const{
         return line>=0&&line<H&&foreground_.size()==size_t(W)*H?foreground_.data()+size_t(line)*W:nullptr;
@@ -182,6 +183,16 @@ public:
             if(!art_[n].Valid())throw std::runtime_error("Invalid Ken authored scroll");
             maxHeight=std::max(maxHeight,art_[n].height);
         }
+        // Shift by half the visible chain artwork width, not half the
+        // padded stage canvas. Preserve scale and foreground camera rate.
+        const auto& chain=art_[0];
+        int chainFirst=chain.width,chainLast=-1;
+        for(int yy=0;yy<chain.height;++yy)for(int xx=0;xx<chain.width;++xx)
+            if(chain.pixels[size_t(yy)*chain.width+xx]>>24){
+                chainFirst=std::min(chainFirst,xx);chainLast=std::max(chainLast,xx);
+            }
+        chainShift_=chainLast>=chainFirst?(chainLast-chainFirst+1)/2:0;
+        std::fprintf(stderr,"Ken chains shifted left %dpx (half visible width)\n",chainShift_);
         // Remove only fully transparent outer X columns from the repeat
         // period. Keep vertical registration and internal alpha unchanged.
         const auto& sky=art_[6];
@@ -234,7 +245,7 @@ public:
         // compositor. StageBlit onto a transparent surface would flatten it.
         foreground_.assign(size_t(W)*H,0u);
         const auto& chains=art_[0];
-        const int left=X(chains.width,x,Rates[0]),top=Y(chains.height,y);
+        const int left=X(chains.width,x,Rates[0])-chainShift_,top=Y(chains.height,y);
         for(int py=std::max(0,top);py<std::min(H,top+chains.height);++py)
             for(int px=std::max(0,left);px<std::min(W,left+chains.width);++px)
                 foreground_[size_t(py)*W+px]=chains.pixels[size_t(py-top)*chains.width+px-left];

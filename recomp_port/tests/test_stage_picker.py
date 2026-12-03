@@ -107,6 +107,7 @@ def main() -> int:
     assert "Rates{{118,100,100,52,52,52,15}}" in ken
     assert "ForegroundLine(" in ken and "ForegroundScanline(" in stage
     assert "cloudX_+Wrap(x,period)" in ken and "cloudWidth_=last-first+1" in ken
+    assert "(chainLast-chainFirst+1)/2" in ken and "X(chains.width,x,Rates[0])-chainShift_" in ken
     assert "customStageForeground" in frontend
     for renderer in ("video.cpp", "native_render.cpp"):
         code = (RECOMP / "video" / renderer).read_text(encoding="utf-8")
