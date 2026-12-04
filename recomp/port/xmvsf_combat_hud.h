@@ -192,7 +192,7 @@ class Hud {
         const int faceX=32+int((36u*pointValue+50u)/100u);
         const unsigned brightness=70u+(30u*pointValue+50u)/100u;
         const uint32_t purple=rgba(0x48,0x00,0x6c);
-        const uint32_t accent=side?rgba(0xff,0x00,0x00):rgba(0x47,0x5a,0xff);
+        const uint32_t accent=side?rgba(0x47,0x5a,0xff):rgba(0xff,0x00,0x00);
         const uint32_t bg=portraitMix(purple,accent,pointValue);
         const uint32_t brace=portraitMix(rgba(0xa0,0xa0,0xa0),0xffffffffu,pointValue);
         // The two slots share a diagonal two-pixel edge. Draw the incoming
