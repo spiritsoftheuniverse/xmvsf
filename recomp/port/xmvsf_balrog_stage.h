@@ -13,9 +13,154 @@ template<class Image> class State {
     struct Frame{unsigned ticks;std::vector<Delta> pixels;};
     struct Actor{std::vector<Frame> fight,win;};
     std::array<Image,4> art_{};
-    Image crowd_,neon_;
+    Image crowd_,neon_,ground_;
     std::vector<Actor> actors_;
-    std::vector<size_t> lamps_;
+    std::vector<size_t> lamps_,floorInk_,goldInk_;
+    struct Stripe {size_t index;std::array<uint32_t,8> phase;};
+    struct Letter {size_t index;unsigned letter;};
+    struct Bulb {size_t a,b;unsigned phase;};
+    std::vector<Stripe> stripes_[2];
+    std::vector<Letter> letters_;
+    std::vector<Bulb> bulbs_;
+    static unsigned R(uint32_t c){return c&255u;}
+    static unsigned G(uint32_t c){return (c>>8)&255u;}
+    static unsigned B(uint32_t c){return (c>>16)&255u;}
+    static uint32_t RGB(uint32_t a,unsigned r,unsigned g,unsigned b){
+        return (a&0xff000000u)|r|(g<<8)|(b<<16);
+    }
+    static bool Blue(uint32_t c){
+        return (c>>24)&&B(c)>=R(c)+30u&&G(c)>=R(c)+18u&&B(c)>=65u;
+    }
+    static bool LetterInk(uint32_t c){
+        return (c>>24)&&R(c)>=170u&&G(c)>=155u&&R(c)<=G(c)+100u;
+    }
+    static bool BrightBulb(uint32_t c){
+        return (c>>24)&&R(c)>=185u&&G(c)>=135u&&R(c)>=B(c)+38u&&G(c)>=B(c)+22u;
+    }
+    static bool DimBulb(uint32_t c){
+        return (c>>24)&&R(c)>=35u&&R(c)>B(c)+15u&&R(c)>=G(c)&&G(c)<145u;
+    }
+    // Integer HSV hue rotation preserves the original min/max channels,
+    // including the lettering and dither contrast. No resampling/blur.
+    static uint32_t Hue(uint32_t c,unsigned shift){
+        const int r=int(R(c)),g=int(G(c)),b=int(B(c));
+        const int hi=std::max({r,g,b}),lo=std::min({r,g,b}),d=hi-lo;
+        if(!d||!shift)return c;
+        int h=r==hi?256*(g-b)/d:g==hi?512+256*(b-r)/d:1024+256*(r-g)/d;
+        h=Wrap(h+int(shift),1536);
+        const int q=h/256,k=h%256;
+        const int u=lo+(d*k+128)/256,v=hi-(d*k+128)/256;
+        switch(q){
+            case 0:return RGB(c,hi,u,lo);case 1:return RGB(c,v,hi,lo);
+            case 2:return RGB(c,lo,hi,u);case 3:return RGB(c,lo,v,hi);
+            case 4:return RGB(c,u,lo,hi);default:return RGB(c,hi,lo,v);
+        }
+    }
+    void BuildGroundFx(){
+        const auto& a=art_[1];
+        const auto at=[&](int x,int y){return a.pixels[size_t(y)*AW+x];};
+        // Authored 1024x512 atlas: all effects on scroll2, attached to
+        // the ground; scroll1 spectators/cars are never recolored.
+        for(int y=452;y<AH;++y)for(int x=256;x<AW;++x){
+            const auto c=at(x,y);
+            if((c>>24)&&R(c)>=G(c)+8u&&B(c)>=G(c)+8u)
+                floorInk_.push_back(size_t(y)*AW+x);
+        }
+        for(int y=264;y<353;++y)for(int x=575;x<705;++x){
+            const auto c=at(x,y);
+            if((c>>24)&&std::max({R(c),G(c),B(c)})>=35u)
+                goldInk_.push_back(size_t(y)*AW+x);
+        }
+        // Casino stripe artwork repeats vertically. Resolve an eight-row
+        // cycle per column from only the existing blue ink, preserving
+        // the gold outlines, silhouette and lettering. No pixels outside
+        // the original blue region can be written by the scroll.
+        constexpr int panelLeft[]={320,849};
+        constexpr int textLeft[]={351,879};
+        for(unsigned p=0;p<2;++p){
+            const int x0=panelLeft[p],x1=x0+111;
+            for(int y=354;y<450;++y)for(int x=x0;x<x1;++x){
+                const auto c=at(x,y);
+                if(!Blue(c))continue;
+                Stripe strip{size_t(y)*AW+x,{}};
+                for(int phase=0;phase<8;++phase){
+                    const int desired=y+phase;
+                    int best=1000;uint32_t sample=c;
+                    for(int yy=354;yy<450;++yy){
+                        const auto ink=at(x,yy);
+                        if(!Blue(ink)||Wrap(yy-desired,8))continue;
+                        const int dist=std::abs(yy-desired);
+                        if(dist<best){best=dist;sample=ink;}
+                    }
+                    strip.phase[size_t(phase)]=sample;
+                }
+                stripes_[p].push_back(strip);
+            }
+            // Six letter bands, restricted to the pale actual letter ink,
+            // excluding the surrounding red/gold bulb frame.
+            const int tx=textLeft[p];
+            for(int y=391;y<411;++y)for(int x=tx;x<tx+50;++x){
+                const auto c=at(x,y);
+                if(LetterInk(c))letters_.push_back({size_t(y)*AW+x,unsigned(std::min(5,(x-tx)*6/50))});
+            }
+        }
+        // Register existing bright/dim adjacent pixels on the vertical
+        // perspective structures, never add floating dots. Pair each
+        // pixel at most once; swapping is a true one-pixel marquee chase.
+        std::vector<uint8_t> used(a.pixels.size(),0);
+        for(int y=325;y<386;++y)for(int x=256;x<AW;++x){
+            // Exclude the casino emblems and the central named signs.
+            if((x>=318&&x<449)||(x>=574&&x<788)||(x>=833&&x<962))continue;
+            const size_t k=size_t(y)*AW+x;
+            if(used[k]||!BrightBulb(at(x,y)))continue;
+            // Dots must interrupt a vertical run, not a solid edge.
+            const int next=(y&1)?-1:1;
+            for(int dy:{next,-next}){
+                const int yy=y+dy;if(yy<325||yy>=386)continue;
+                const size_t q=size_t(yy)*AW+x;
+                if(used[q]||!DimBulb(at(x,yy)))continue;
+                // A bright/dim pair belongs to a warm vertical light
+                // strip, not an isolated mark in the background.
+                if(!BrightBulb(at(x,y-2))&&!BrightBulb(at(x,y+2))&&
+                   !DimBulb(at(x,y-2))&&!DimBulb(at(x,y+2)))continue;
+                used[k]=used[q]=1;
+                bulbs_.push_back({k,q,unsigned((x/8+y/4)&1)});
+                break;
+            }
+        }
+        std::fprintf(stderr,"Las Vegas FX: %zu floor, %zu/%zu stripes, %zu letters, %zu bulb pairs, %zu gold pixels\\n",
+            floorInk_.size(),stripes_[0].size(),stripes_[1].size(),letters_.size(),bulbs_.size(),goldInk_.size());
+    }
+    void Ground(unsigned t){
+        ground_.pixels=art_[1].pixels;
+        const auto& base=art_[1].pixels;
+        // One complete spectrum cycle per eight seconds, starting magenta.
+        const unsigned hue=(t%480u)*1536u/480u;
+        for(size_t k:floorInk_)ground_.pixels[k]=Hue(base[k],hue);
+        const int step=int((t/4u)%8u);
+        for(unsigned p=0;p<2;++p){
+            const unsigned phase=unsigned(Wrap(p==0?step:-step,8));
+            for(const auto& s:stripes_[p])ground_.pixels[s.index]=s.phase[phase];
+        }
+        for(const auto& l:letters_){
+            const auto c=base[l.index];
+            const unsigned v=std::max({R(c),G(c),B(c)});
+            const bool blue=((l.letter+t/12u)&1u)==0;
+            ground_.pixels[l.index]=blue?RGB(c,v*55u/100u,v*90u/100u,v):
+                                          RGB(c,v,v*91u/100u,v*23u/100u);
+        }
+        for(const auto& b:bulbs_)if(((t/5u+b.phase)&1u)!=0){
+            ground_.pixels[b.a]=base[b.b];ground_.pixels[b.b]=base[b.a];
+        }
+        constexpr double tau=6.283185307179586;
+        const double pulse=0.5-0.5*std::cos(tau*double(t%144u)/144.0);
+        const unsigned gain=100u+unsigned(std::lround(pulse*45.0));
+        for(size_t k:goldInk_){
+            const auto c=base[k];
+            const auto boost=[&](unsigned v){return std::min(255u,v*gain/100u);};
+            ground_.pixels[k]=RGB(c,boost(R(c)),boost(G(c)),boost(B(c)));
+        }
+    }
     static bool Same(uint32_t a,uint32_t b){return a==b||(!(a>>24)&&!(b>>24));}
     template<class Loader> std::vector<Frame> Read(Loader& load,const Image& original,int id,const char* state,std::initializer_list<Spec> specs){
         std::vector<Frame> result;
@@ -89,7 +234,7 @@ template<class Image> class State {
         }
     }
 public:
-    void Clear(){art_={};crowd_={};neon_={};actors_.clear();lamps_.clear();}
+    void Clear(){art_={};crowd_={};neon_={};ground_={};actors_.clear();lamps_.clear();floorInk_.clear();goldInk_.clear();stripes_[0].clear();stripes_[1].clear();letters_.clear();bulbs_.clear();}
     template<class Loader> void Load(Loader load){
         Clear();
         for(unsigned n=0;n<4;++n){
@@ -116,17 +261,17 @@ public:
         add(22,{{672,320,64,128,12},{672,320,64,128,12},{672,320,64,128,12}},{{672,320,64,128,7},{672,320,64,128,7},{672,320,64,128,7}});
         add(23,{{800,352,64,32,12},{800,352,64,32,12}},{{800,352,64,32,8},{800,352,64,32,8}});
         add(24,{{736,352,32,32,8},{736,352,32,32,8}},{{736,352,32,32,7},{736,352,32,32,7}});
-        crowd_=art_[0];neon_=art_[2];
+        crowd_=art_[0];neon_=art_[2];ground_=art_[1];BuildGroundFx();
         for(size_t k=0;k<art_[2].pixels.size();++k){
             const auto c=art_[2].pixels[k];const unsigned r=c&255u,g=(c>>8)&255u,b=(c>>16)&255u;
             if((c>>24)&&std::max({r,g,b})>=24&&std::max({r,g,b})-std::min({r,g,b})>=10)lamps_.push_back(k);
         }
     }
     void Paint(std::vector<uint32_t>& dst,int x,int y,unsigned t,bool win,unsigned wt){
-        Clouds(dst,x,y,t);Crowd(t,win,wt);Neon(t,win);
+        Clouds(dst,x,y,t);Crowd(t,win,wt);Neon(t,win);Ground(t);
         const int top=Y(y);
         StageBlit(dst,W,H,neon_,{0,0,AW,AH},{X(x,45),top,AW,AH});
-        StageBlit(dst,W,H,art_[1],{0,0,AW,AH},{X(x,100),top,AW,AH});
+        StageBlit(dst,W,H,ground_,{0,0,AW,AH},{X(x,100),top,AW,AH});
         StageBlit(dst,W,H,crowd_,{0,0,AW,AH},{X(x,100),top,AW,AH});
     }
 };
