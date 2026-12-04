@@ -698,11 +698,15 @@ static void xm44CaptureAfterDraw() {
 
 #include "../../../../../../cps2_extractor/cps2_capture.h"
 
+bool CPS2ExtractToggle(){return cps2_extract::toggle();}
+void CPS2ExtractStop(){cps2_extract::stop();}
+void CPS2ExtractFrame(bool drawn){cps2_extract::capture(drawn);}
+
 INT32 CpsDraw()
 {
 	DoDraw(CpsRecalcPal);
 	xm44CaptureAfterDraw();
-    cps2_extract::capture();
+
 
 	CpsRecalcPal = 0;
 	return 0;

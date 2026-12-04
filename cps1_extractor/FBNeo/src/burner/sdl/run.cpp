@@ -1,5 +1,6 @@
 // Run module
 #include "burner.h"
+extern bool CPS2ExtractToggle();
 #include <cstdio>
 #include "xmvsf_stage14_training.h"
 #include "xmvsf_stage15_machine.h"
@@ -530,7 +531,7 @@ int RunMessageLoop()
 					bAppDoFast = 1;
 					break;
 				case SDLK_F9:
-					QuickState(0);
+                    if (!event.key.repeat && !CPS2ExtractToggle()) QuickState(0);
 					break;
 				case SDLK_F10:
 					QuickState(1);

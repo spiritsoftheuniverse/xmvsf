@@ -1,5 +1,7 @@
 // CPS - Run
 #include "cps.h"
+extern void CPS2ExtractFrame(bool);
+extern void CPS2ExtractStop();
 
 // CPS2
 INT32 Cps2Volume = 39;
@@ -212,6 +214,7 @@ INT32 CpsRunInit()
 
 INT32 CpsRunExit()
 {
+    CPS2ExtractStop();
 	if (Cps == 2 || PangEEP || Cps1Qs == 1 || CpsBootlegEEPROM) EEPROMExit();
 
 	// Sound exit
@@ -535,6 +538,7 @@ INT32 Cps2Frame()
 	if (pBurnDraw) {
 		CpsDraw();
 	}
+    CPS2ExtractFrame(pBurnDraw != NULL); // real CPS2 frame, even when video is skipped
 
 	LatchCpsFrg();										// Latch the f-regs
 

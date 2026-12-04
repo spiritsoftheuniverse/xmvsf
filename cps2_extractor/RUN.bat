@@ -27,7 +27,7 @@ set "CPS2_CAPTURE_DIR=%~dp0captures\%GAME%"
 if not exist "%CPS2_CAPTURE_DIR%" mkdir "%CPS2_CAPTURE_DIR%"
 set "CPS1_CAPTURE_DIR="
 set "XM44_CAPTURE="
-echo Enter a match, then run CAPTURE.bat %GAME% in another terminal.
+echo F9 starts and stops continuous native data capture. No screenshots.
 pushd "%~dp0runtime" || exit /b 1
 fbneo.exe %GAME% -joy
 set "RC=%ERRORLEVEL%"
