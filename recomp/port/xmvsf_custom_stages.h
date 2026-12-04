@@ -691,7 +691,7 @@ class CustomStage {
                 else Draw(l->image,px,top+l->y);
             }
         }else if(id_==13){
-            zangief_.Paint(pixels_,x,y);
+            zangief_.Paint(pixels_,x,y,elapsed,hondaClock_.victory,hondaClock_.Elapsed(frame_,elapsed));
         }else if(id_==12){
             chun_.Paint(pixels_,x,HondaDisplayY(y,chun_fx::CameraMin),elapsed,hondaClock_.victory,hondaClock_.Elapsed(frame_,elapsed));
         }else if(id_==11){
@@ -867,7 +867,7 @@ public:
     void SetTraining(bool enabled){hondaTraining_=enabled;}
     void Prepare(const uint8_t* ram,size_t size,uint64_t frame){
         camera_=StageCamera::Read(ram,size);
-        if(id_==9||id_==10||id_==11||id_==12)hondaClock_.Observe(ram,size,camera_.active,hondaTraining_,frame);
+        if(id_==9||id_==10||id_==11||id_==12||id_==13)hondaClock_.Observe(ram,size,camera_.active,hondaTraining_,frame);
         frame_=frame;painted_=~uint64_t(0);lastPaintMs_=0;
         if(!camera_.active){entered_=fdCombatStart_=~uint64_t(0);boomer_.Restart();}
     }
