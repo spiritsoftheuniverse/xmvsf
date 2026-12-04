@@ -156,7 +156,8 @@ build_details.h = $(srcdir)dep/generated/build_details.h
 
 # Resolve the exact configured driver list to sources, not object targets.
 # The manifest is written by make itself, avoiding Windows argument limits.
-driver_sources := $(foreach file,$(drvsrc:.o=.cpp),$(firstword $(foreach dir,$(alldir),$(wildcard $(srcdir)$(dir)/$(file))))
+driver_source = $(firstword $(foreach dir,$(alldir),$(wildcard $(srcdir)$(dir)/$(1))))
+driver_sources := $(foreach file,$(drvsrc:.o=.cpp),$(call driver_source,$(file)))
 driver_manifest := $(objdir)dep/generated/driver_sources.txt
 
 allobj	= $(objdir)cpu/m68k/m68kcpu.o $(objdir)cpu/m68k/m68kops.o \
