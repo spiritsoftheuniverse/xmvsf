@@ -9,8 +9,8 @@
 
 #include <stdio.h>
 #include <SDL.h>
-#include "../../../burner/sdl/xmvsf_stage23_ui.h" /* XMVSF_STAGE23_TRAINING_MENU */
-#include "../../../burner/sdl/xmvsf_stage24_versus.h" /* XMVSF_STAGE24_VERSUS */
+#include "xmvsf_stage23_ui.h" /* XMVSF_STAGE23_TRAINING_MENU */
+#include "xmvsf_stage24_versus.h" /* XMVSF_STAGE24_VERSUS */
 #include <SDL_image.h>
 
 extern int vsync;

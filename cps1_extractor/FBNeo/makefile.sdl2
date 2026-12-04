@@ -100,7 +100,15 @@ incdir	= $(foreach dir,$(alldir),-I$(srcdir)$(dir)) -I$(objdir)dep/generated \
 		  -I$(srcdir)intf/input/sdl `sdl2-config --cflags`
 
 # Reuse tracked custom frontend headers rather than duplicate them.
-incdir += -iquote ../../dev/stable/buildtree/src/burner/sdl
+xm_shared_src := ../../dev/stable/buildtree/src
+# Quoted custom includes first resolve in the donor source directory.
+# Then route to the existing custom header directories, including audio.
+# No source tree copies or dependency on absolute machine-specific paths.
+incdir += -iquote $(xm_shared_src)/burner/sdl \
+          -iquote $(xm_shared_src)/intf/audio/sdl \
+          -iquote $(xm_shared_src)/intf/input/sdl \
+          -iquote $(xm_shared_src)/intf/video/sdl \
+          -iquote $(xm_shared_src)/burn/drv/capcom
 
 ifdef WINDOWS
 lib	= -lstdc++ `sdl2-config --libs` -lopengl32 -lSDL2_image -lm

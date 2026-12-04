@@ -1,11 +1,11 @@
 // Module for input using SDL
 #include <SDL.h>
-#include "../../../burner/sdl/xmvsf_stage13_controls.h"
-#include "../../../burner/sdl/xmvsf_stage14_mode.h"
-#include "../../../burner/sdl/xmvsf_stage15_machine.h"
-#include "../../../burner/sdl/xmvsf_stage17_auto.h"
-#include "../../../burner/sdl/xmvsf_stage18_position.h" /* XMVSF_STAGE18_POSITION */
-#include "../../../burner/sdl/xmvsf_stage23_ui.h" /* XMVSF_STAGE23_TRAINING_MENU */ // XMVSF_STAGE17_AUTO // XMVSF_STAGE15_MACHINE // XMVSF_STAGE14_INPUT_HANDOFF // XMVSF_STAGE13_CONTROLLERS
+#include "xmvsf_stage13_controls.h"
+#include "xmvsf_stage14_mode.h"
+#include "xmvsf_stage15_machine.h"
+#include "xmvsf_stage17_auto.h"
+#include "xmvsf_stage18_position.h" /* XMVSF_STAGE18_POSITION */
+#include "xmvsf_stage23_ui.h" /* XMVSF_STAGE23_TRAINING_MENU */ // XMVSF_STAGE17_AUTO // XMVSF_STAGE15_MACHINE // XMVSF_STAGE14_INPUT_HANDOFF // XMVSF_STAGE13_CONTROLLERS
 
 #include "burner.h"
 
