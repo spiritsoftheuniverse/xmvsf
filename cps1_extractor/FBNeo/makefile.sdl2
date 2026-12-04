@@ -9,6 +9,8 @@ unexport
 # Explicit build phase; direct invocation starts at MAKELEVEL=0.
 SDL_BUILD_PHASE ?= prepare
 .DEFAULT_GOAL := all
+.DELETE_ON_ERROR:
+PERL ?= perl
 
 UNAME_S := $(shell uname -s)
 ifeq ($(UNAME_S),Darwin)
@@ -151,6 +153,11 @@ cave_sprite_func.h = $(srcdir)dep/generated/cave_sprite_func.h
 psikyo_tile_func.h = $(srcdir)dep/generated/psikyo_tile_func.h
 pgm_sprite.h = $(srcdir)dep/generated/pgm_sprite.h
 build_details.h = $(srcdir)dep/generated/build_details.h
+
+# Resolve the exact configured driver list to sources, not object targets.
+# The manifest is written by make itself, avoiding Windows argument limits.
+driver_sources := $(foreach file,$(drvsrc:.o=.cpp),$(firstword $(foreach dir,$(alldir),$(wildcard $(srcdir)$(dir)/$(file))))
+driver_manifest := $(objdir)dep/generated/driver_sources.txt
 
 allobj	= $(objdir)cpu/m68k/m68kcpu.o $(objdir)cpu/m68k/m68kops.o \
 	  $(foreach file,$(autobj:.o=.c), \
@@ -354,6 +361,10 @@ vpath %.d 	$(foreach dir,$(alldir),$(objdir)$(dir)/ )
 
 .PHONY:	all init cleandep touch clean
 
+# An all: init ... list alone does not order parallel siblings.
+# Every compile/dependency target must have its destination directory first.
+$(autobj) $(autdrv) $(autdep) $(drvdep) $(allobj) $(alldep): | init
+
 ifeq ($(SDL_BUILD_PHASE),prepare)
 ifdef DEPEND
 
@@ -421,21 +432,15 @@ endif
 #	Generate the gamelist
 #
 
-burn.o burn.d:	driverlist.h
+burn.o burn.d: $(driverlist.h)
+$(objdir)burn/burn.o $(objdir)burn/burn.d: $(driverlist.h)
 
-$(driverlist.h): $(drvsrc) $(srcdir)dep/scripts/gamelist.pl
-ifdef	PERL
-	@$(srcdir)dep/scripts/gamelist.pl -o $@ -l gamelist.txt \
-		$(filter %.cpp,$(foreach file,$(drvsrc:.o=.cpp),$(foreach dir,$(alldir), \
-		$(firstword $(wildcard $(srcdir)$(dir)/$(file))))))
-else
-ifeq ($(SDL_BUILD_PHASE),link)
-	@echo
-	@echo Warning: Perl is not available on this system.
-	@echo $@ cannot be updated or created!
-	@echo
-endif
-endif
+$(driverlist.h): $(driver_sources) $(srcdir)dep/scripts/gamelist.pl makefile.burn_rules makefile.sdl2 | init
+	$(if $(strip $(driver_sources)),,$(error No C++ driver sources resolved))
+	$(file >$(driver_manifest))
+	$(foreach source,$(driver_sources),$(file >>$(driver_manifest),$(source)))
+	@$(PERL) $(srcdir)dep/scripts/gamelist.pl -o $@ -l gamelist.txt -f $(driver_manifest)
+	@test -s $@ || { echo "Driver list generator did not produce $@"; exit 1; }
 
 #
 # Verify if driverlist.h needs to be updated
@@ -478,7 +483,7 @@ $(objdir)cpu/m68k/m68kops.o: $(objdir)cpu/m68k/m68kmake $(objdir)dep/generated/m
 $(objdir)dep/generated/m68kops.h $(objdir)dep/generated/m68kops.c: $(objdir)cpu/m68k/m68kmake $(srcdir)cpu/m68k/m68k_in.c
 	$(objdir)cpu/m68k/m68kmake $(objdir)dep/generated/ $(srcdir)cpu/m68k/m68k_in.c
 
-$(objdir)cpu/m68k/m68kmake: $(srcdir)cpu/m68k/m68kmake.c
+$(objdir)cpu/m68k/m68kmake: $(srcdir)cpu/m68k/m68kmake.c | init
 	@echo Compiling Musashi MC680x0 core \(m68kmake.c\)...
 	@$(HOST_CC) $(HOST_CFLAGS) $(srcdir)cpu/m68k/m68kmake.c -o $(objdir)cpu/m68k/m68kmake -Dmain=main
 
@@ -489,7 +494,7 @@ $(objdir)cpu/m68k/m68kmake: $(srcdir)cpu/m68k/m68kmake.c
 
 ctv.d ctv.o:	$(ctv.h)
 
-$(ctv.h):	ctv_make.cpp
+$(ctv.h):	ctv_make.cpp | init
 	@echo Generating $(srcdir)dep/generated/$(@F)...
 	@$(HOST_CC) $(HOST_CXXFLAGS) $(HOST_LDFLAGS) $< \
 		-o $(subst $(srcdir),$(objdir),$(<D))/$(<F:.cpp=.exe)  -Dmain=main
@@ -501,8 +506,8 @@ $(ctv.h):	ctv_make.cpp
 
 toa_bcu2.d toa_bcu2.o toa_gp9001.d toa_gp9001.o: $(toa_gp9001_func.h)
 
-$(toa_gp9001_func.h):	$(srcdir)dep/scripts/toa_gp9001_func.pl
-	@$(srcdir)dep/scripts/toa_gp9001_func.pl -o $(toa_gp9001_func.h)
+$(toa_gp9001_func.h):	$(srcdir)dep/scripts/toa_gp9001_func.pl | init
+	@$(PERL) $(srcdir)dep/scripts/toa_gp9001_func.pl -o $(toa_gp9001_func.h)
 
 #
 #	Extra rules for generated header file neo_sprite_func.h, needed by neo_sprite.cpp
@@ -510,8 +515,8 @@ $(toa_gp9001_func.h):	$(srcdir)dep/scripts/toa_gp9001_func.pl
 
 neo_sprite.d neo_sprite.o: $(neo_sprite_func.h)
 
-$(neo_sprite_func.h):	$(srcdir)dep/scripts/neo_sprite_func.pl
-	@$(srcdir)dep/scripts/neo_sprite_func.pl -o $(neo_sprite_func.h)
+$(neo_sprite_func.h):	$(srcdir)dep/scripts/neo_sprite_func.pl | init
+	@$(PERL) $(srcdir)dep/scripts/neo_sprite_func.pl -o $(neo_sprite_func.h)
 
 #
 #	Extra rules for generated header file cave_tile_func.h, needed by cave_tile.cpp
@@ -519,8 +524,8 @@ $(neo_sprite_func.h):	$(srcdir)dep/scripts/neo_sprite_func.pl
 
 cave_tile.d cave_tile.o: $(cave_tile_func.h)
 
-$(cave_tile_func.h):	$(srcdir)dep/scripts/cave_tile_func.pl
-	@$(srcdir)dep/scripts/cave_tile_func.pl -o $(cave_tile_func.h)
+$(cave_tile_func.h):	$(srcdir)dep/scripts/cave_tile_func.pl | init
+	@$(PERL) $(srcdir)dep/scripts/cave_tile_func.pl -o $(cave_tile_func.h)
 
 #
 #	Extra rules for generated header file cave_sprite_func.h, needed by cave_sprite.cpp
@@ -528,8 +533,8 @@ $(cave_tile_func.h):	$(srcdir)dep/scripts/cave_tile_func.pl
 
 cave_sprite.d cave_sprite.o: $(cave_sprite_func.h)
 
-$(cave_sprite_func.h):	$(srcdir)dep/scripts/cave_sprite_func.pl
-	@$(srcdir)dep/scripts/cave_sprite_func.pl -o $(cave_sprite_func.h)
+$(cave_sprite_func.h):	$(srcdir)dep/scripts/cave_sprite_func.pl | init
+	@$(PERL) $(srcdir)dep/scripts/cave_sprite_func.pl -o $(cave_sprite_func.h)
 
 #
 #	Extra rules for generated header file psikyo_tile_func.h / psikyo_sprite_func.h, needed by psikyo_tile.cpp / psikyo_sprite.cpp
@@ -537,8 +542,8 @@ $(cave_sprite_func.h):	$(srcdir)dep/scripts/cave_sprite_func.pl
 
 psikyo_tile.d psikyo_tile.o psikyosprite.d psikyo_sprite.o: $(psikyo_tile_func.h)
 
-$(psikyo_tile_func.h):	$(srcdir)dep/scripts/psikyo_tile_func.pl
-	$(srcdir)dep/scripts/psikyo_tile_func.pl -o $(psikyo_tile_func.h)
+$(psikyo_tile_func.h):	$(srcdir)dep/scripts/psikyo_tile_func.pl | init
+	$(PERL) $(srcdir)dep/scripts/psikyo_tile_func.pl -o $(psikyo_tile_func.h)
 
 #
 #	Extra rules for generated header file pgm_sprite.h, needed by pgm_draw.cpp
@@ -546,7 +551,7 @@ $(psikyo_tile_func.h):	$(srcdir)dep/scripts/psikyo_tile_func.pl
 
 pgm_draw.d pgm_draw.o:	$(pgm_sprite.h)
 
-$(pgm_sprite.h):	pgm_sprite_create.cpp
+$(pgm_sprite.h):	pgm_sprite_create.cpp | init
 	@echo Generating $(srcdir)dep/generated/$(@F)...
 	@$(HOST_CC) $(HOST_CXXFLAGS) $(HOST_LDFLAGS) $< \
 		-o $(subst $(srcdir),$(objdir),$(<D))/$(<F:.cpp=.exe)  -Dmain=main

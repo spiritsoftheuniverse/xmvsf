@@ -6,6 +6,11 @@ if not exist "%~dp0FBNeo\src\burn\drv\capcom\cps_draw.cpp" (
     echo Missing donor. Run COPY_FBNEO.ps1 first.
     exit /b 1
 )
+perl -e "exit 0" >nul 2>&1
+if errorlevel 1 (
+    echo Missing MSYS2 Perl. In MSYS2 UCRT64 run: pacman -S --needed perl
+    exit /b 1
+)
 python "%~dp0install_capture.py"
 if errorlevel 1 exit /b 1
 pushd "%~dp0FBNeo" || exit /b 1
