@@ -89,8 +89,12 @@ static inline bool confirmedHeavyNormal(unsigned action,unsigned button,
                                         bool buttonEvidence,bool airborne,
                                         bool grounded){
     if(!buttonEvidence || (button!=(1u<<2u) && button!=(1u<<5u)))return false;
-    return (airborne && heavyAirAttack(action)) ||
-           (grounded && groundedNormalHeavy(action));
+    if(airborne && heavyAirAttack(action))return true;
+    // Ground normal slots distinguish HP/HK; a buffered opposite heavy
+    // must never relabel the connected move. Shared air slots still use
+    // the physical button captured at their native action boundary.
+    return grounded && groundedNormalHeavy(action) &&
+           ((action&0x000eu)==0x0004u ? button==(1u<<2u) : button==(1u<<5u));
 }
 // XM87.124: fighter +0x52 is the ROM's character-id field. Values below
 // follow the native roster convention (Cyclops=0x02 in 87.119 snapshots).
@@ -100,6 +104,17 @@ static inline bool excludedCharacterHP(unsigned fighterId,unsigned action,unsign
     if(button==(1u<<5))return false; // verified HK edge is not HP
     if(button==(1u<<2))return true; // confirmed HP edge
     return heavyAirAttack(action); // ambiguous => preserve native reaction
+}
+// A native flying-screen launch is a newly SETTLED severe reaction,
+// not its substate-0 inherited velocity, a rising launcher, or gravity.
+static inline bool settledNativeFlight(unsigned action,unsigned profile,
+        unsigned reaction,unsigned sub,unsigned previousSub,unsigned previousReaction,
+        std::uint32_t vx,std::uint32_t vy){
+    if(action!=SEVERE_ACTION||profile!=SEVERE_PROFILE||reaction!=0x000cu||
+       previousReaction!=0x000cu||sub!=2u||previousSub!=0u)return false;
+    const auto x=magnitude(signedFixed(vx)),y=signedFixed(vy);
+    return x>=0x00060000LL&&x<=0x00300000LL&&y>=0&&
+        (y<0x00080000LL||(y>=0x00100000LL&&x<=0x000a0000LL));
 }
 static inline bool nativeLaunchReaction(unsigned action,unsigned profile){
     return action==0x1C14u && profile==0x0210u;
@@ -153,7 +168,10 @@ struct Actor {
     unsigned fsPendingAge=1000u,fsPendingAction=0u,fsPendingSerial=0u;
     unsigned fsPendingButton=0u; // confirmed HP/HK at original hit; never reassigned
     unsigned fsPendingPreviousHitButton=0u;
-    unsigned fsPendingAttacker=~0u,fsPendingVictim=~0u;
+    unsigned fsPendingAttacker=~0u,fsPendingVictim=~0u,fsPendingBank=0u;
+    unsigned pendingSerial=0u,pendingVictimId=~0u;
+    unsigned moveButton=0u,moveButtonAge=1000u,prevAttackerBank=0u;
+    bool moveButtonValid=false;
     unsigned lastConnectedButton=0u,lastConnectedAttacker=~0u,lastConnectedVictim=~0u;
     unsigned prevAction,prevProfile,prevSubstate,prevReaction,prevVictimY;
     unsigned prevAttackerAction,attackSerial,lastConfirmedSerial,connectedAirHits,connectedStormHeavyHits,attackAge;
@@ -172,6 +190,7 @@ struct Actor {
         fsPendingAge=1000u;
         fsPendingAction=0u;fsPendingSerial=0u;fsPendingButton=0u;
         fsPendingGround=false;
+        moveButton=0u;moveButtonAge=1000u;moveButtonValid=false;
         // This air-sequence gate deliberately survives ordinary combo
         // gaps. Only tag-out, a confirmed landing, or match exit clears
         // postFlightNeedsNativeLanding.
@@ -236,7 +255,8 @@ struct Actor {
         const unsigned attackerFloor=wordAt(r,attacker+0x254u);
         const unsigned groundY=attackerFloor>0u && attackerFloor<2048u?
             attackerFloor:472u;
-        const bool attackerAir=attackerY>0u && attackerY<472u;
+        const bool attackerAir=attackerY>0u &&
+            (wordAt(r,attacker+0xaau)>>8u)!=0u;
         const bool attackerGrounded=(attackerY>=groundY ||
             attackerY==0u) && !attackerAir &&
             wordAt(r,attacker)!=0u &&
@@ -270,8 +290,20 @@ struct Actor {
         if(combat && d.reaction==0x000Cu && d.y<472u &&
            nativeLaunchReaction(d.victimActionBefore,d.victimProfileBefore))nativeLaunched=true;
         d.nativeLaunched=nativeLaunched;
-        d.airAttackStart=attackNow && (!prevAttackNow || d.attackerAction!=prevAttackerAction || d.buttonEdge);
-        if(d.airAttackStart){++attackSerial;attackAge=0;}else if(attackAge<1000u)++attackAge;
+        const bool newMove=attackNow && (!prevAttackNow ||
+            d.attackerAction!=prevAttackerAction || d.attackerBank!=prevAttackerBank);
+        d.airAttackStart=attackNow && (newMove || d.buttonEdge);
+        if(d.airAttackStart){
+            ++attackSerial;attackAge=0;
+            // Freeze the physical button at actual native move entry.
+            // A button buffered during a running animation is not proof
+            // of the attack that is currently hitting the opponent.
+            moveButtonValid=newMove && pressSequence!=consumedSequence &&
+                recentButtonAge<=8u && recentButton!=0u;
+            moveButton=moveButtonValid?recentButton:0u;
+            moveButtonAge=moveButtonValid?recentButtonAge:1000u;
+            if(moveButtonValid)consumedSequence=pressSequence;
+        }else if(attackAge<1000u)++attackAge;
         d.airAttackIndex=attackSerial;
         d.connectedBefore=connectedAirHits;
         const bool soft=d.victimActionBefore==SOFT_ACTION && d.victimProfileBefore==SOFT_PROFILE;
@@ -280,19 +312,26 @@ struct Actor {
         // A real ROM-native severe flight also qualifies as existing FS,
         // but only when its velocity is inside the recorded FS range.
         // No plain 1C18/0230 knockdown is enough on its own.
-        if(combat && !nativeLanded && severe && d.reaction==0x000cu &&
-           d.y<472u && magnitude(signedFixed(d.beforeX))>=0x00060000LL &&
-           magnitude(signedFixed(d.beforeX))<=0x00300000LL)
+        if(observed && combat && !nativeLanded && d.y<472u &&
+           settledNativeFlight(d.victimActionBefore,d.victimProfileBefore,
+               d.reaction,d.substate,prevSubstate,prevReaction,d.beforeX,d.beforeY))
             postFlightNeedsNativeLanding=true;
         d.activeFS=unsigned(stormFlightUsedUntilLanding ||
                              postFlightNeedsNativeLanding);
         d.previousHitButton=lastConnectedButton;
-        const bool stateChanged=!observed || prevAction!=d.victimActionBefore || prevProfile!=d.victimProfileBefore;
         // Fresh victim hit onset: game transition from native hit substate 2 to 0,
         // or a new hit reaction. It must coincide with a NEW airborne move.
-        const bool freshReaction=observed && d.substate==0u &&
-          (prevSubstate==2u || prevReaction!=d.reaction) &&
-          (stateChanged || prevSubstate==2u);
+        const bool freshReaction=observed && d.reaction==0x000cu && d.substate==0u &&
+          (prevSubstate!=0u || prevReaction!=d.reaction);
+        // Cancel BOTH writers at every new native impact, even if the
+        // new attack is a special, projectile, or unclassified move.
+        // It is not sufficient to cancel only recognized normal hits.
+        if(freshReaction){
+            fsConditionalPending=false;fsPendingSevere=false;
+            fsPendingAge=1000u;fsPendingButton=0u;
+            pendingSevere=false;pendingStormRepeatHK=false;
+            pendingAge=1000u;pendingButton=0u;
+        }
         d.hitConfirmed=combat && attackNow && d.reaction==0x000Cu &&
           d.y<472u && freshReaction && attackAge<=24u && attackSerial!=lastConfirmedSerial;
         if(d.hitConfirmed){
@@ -303,11 +342,10 @@ struct Actor {
             fsPendingAge=1000u;fsPendingButton=0u;
             // A new hit invalidates any older pending Storm conversion.
             pendingSevere=false;pendingStormRepeatHK=false;pendingAge=1000u;pendingButton=0u;
-            d.buttonAge=recentButtonAge;
-            d.buttonEvidence=pressSequence!=consumedSequence &&
-                recentButtonAge<=30u && recentButton!=0u;
-            d.taggedButton=d.buttonEvidence?recentButton:0u;
-            consumedSequence=pressSequence;
+            d.buttonAge=moveButtonAge;
+            d.buttonEvidence=moveButtonValid;
+            d.taggedButton=d.buttonEvidence?moveButton:0u;
+            moveButtonValid=false; // exactly one confirmed hit owns this evidence
             const bool previousWasHP=lastConnectedButton==(1u<<2u) &&
                 lastConnectedAttacker==d.attackerId &&
                 lastConnectedVictim==d.victimId;
@@ -364,6 +402,7 @@ struct Actor {
                 fsPendingSerial=attackSerial;
                 fsPendingAttacker=d.attackerId;
                 fsPendingVictim=d.victimId;
+                fsPendingBank=d.attackerBank;
             }
             d.stormMediumButton=d.taggedButton==(1u<<4); // native MK
             d.stormHeavyButton=d.taggedButton==(1u<<2) || d.taggedButton==(1u<<5); // HP/HK
@@ -460,9 +499,17 @@ struct Actor {
                 pendingButton=d.taggedButton;
                 pendingBank=d.attackerBank;
                 pendingAttackerId=d.attackerId;
+                pendingVictimId=d.victimId;pendingSerial=attackSerial;
                 d.outcome=enabled?"CONNECTED_HEAVY_HIT_LATCHED":"TEST_DISABLED_PRESERVED";
             }
         }else{
+            if(freshReaction){
+                // A new native impact outside the recognized normals
+                // also breaks the previous connected HP/HK sequence.
+                lastConnectedButton=0u;lastConnectedAttacker=~0u;lastConnectedVictim=~0u;
+                connectedAirHits=0u;connectedStormHeavyHits=0u;
+                moveButtonValid=false;
+            }
             d.connectedAfter=connectedAirHits;
             if(d.airAttackStart)d.outcome="AIR_ATTACK_ATTEMPT_UNCONFIRMED";
         }
@@ -474,7 +521,7 @@ struct Actor {
             if(fsPendingAge<1000u)++fsPendingAge;
             const bool sameHit=d.attackerId==fsPendingAttacker &&
                 d.victimId==fsPendingVictim &&
-                d.attackerAction==fsPendingAction &&
+                d.attackerAction==fsPendingAction && d.attackerBank==fsPendingBank &&
                 attackSerial==fsPendingSerial && !d.airAttackStart;
             const bool nativePair=paired ||
                 nativeLaunchReaction(d.victimActionBefore,
@@ -482,10 +529,8 @@ struct Actor {
             // Defense in depth: a previous attack's button, or an
             // ambiguous/medium hit, can never survive into a velocity
             // write even if a future change accidentally re-arms FS.
-            const bool originalHeavy=
-                (fsPendingButton==(1u<<2u) || fsPendingButton==(1u<<5u)) &&
-                (heavyAirAttack(fsPendingAction) ||
-                 groundedNormalHeavy(fsPendingAction));
+            const bool originalHeavy=confirmedHeavyNormal(fsPendingAction,
+                fsPendingButton,true,!fsPendingOriginGrounded,fsPendingOriginGrounded);
             const bool expired=fsPendingAge>24u || !enabled || !combat ||
                 !originalHeavy || !sameHit || nativeLanded ||
                 !(postFlightNeedsNativeLanding || stormFlightUsedUntilLanding) ||
@@ -495,7 +540,7 @@ struct Actor {
                 fsPendingSevere=false;
                 fsPendingAge=1000u;fsPendingButton=0u;
                 d.outcome="FS_HIT_CONVERSION_CANCELLED";
-            }else if(d.substate==2u && nativePair){
+            }else if(d.substate==2u && prevSubstate==0u && nativePair){
                 d.candidate=true; // also log native-steep preservation
                 // Log the exact HP/HK from the originally confirmed hit.
                 // Current-frame buttons have naturally been released by
@@ -562,7 +607,8 @@ struct Actor {
                 heavyAirAttack(pendingAction);
             const bool stale=stormFlightUsedUntilLanding ||
               (postFlightNeedsNativeLanding && !alreadyNativeSteep) ||
-              !pendingHeavy || pendingAge>24u || !combat || !attackerAir ||
+              !pendingHeavy || pendingAge>24u || !enabled || !combat || !attackerAir ||
+              d.airAttackStart || attackSerial!=pendingSerial || d.victimId!=pendingVictimId ||
               d.reaction!=0x000Cu || d.y>=472u ||
               d.attackerAction!=pendingAction || d.attackerBank!=pendingBank ||
               d.attackerId!=pendingAttackerId || (!nativeLaunched && !pendingStormRepeatHK);
@@ -570,7 +616,7 @@ struct Actor {
                 pendingSevere=false;
                 pendingStormRepeatHK=false;
                 d.outcome="LATCH_CANCELLED_BEFORE_NATIVE_LAUNCH";
-            }else if(d.substate==2u && paired){
+            }else if(d.substate==2u && prevSubstate==0u && paired){
                 pendingSevere=false;
                 pendingStormRepeatHK=false;
                 d.heavyFollowup=true;
@@ -613,7 +659,7 @@ struct Actor {
         prevAction=d.victimActionAfter;prevProfile=d.victimProfileAfter;
         prevSubstate=d.substate;prevReaction=d.reaction;prevVictimY=d.y;
         prevAttackNow=attackNow;
-        prevAttackerAction=d.attackerAction;
+        prevAttackerAction=d.attackerAction;prevAttackerBank=d.attackerBank;
         return d;
     }
 };
