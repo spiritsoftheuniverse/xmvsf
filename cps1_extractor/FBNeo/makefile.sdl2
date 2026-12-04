@@ -188,7 +188,12 @@ alldep	= $(foreach file,$(autobj:.o=.c), \
 		$(foreach dir,$(alldir),$(subst $(srcdir),$(objdir), \
 		$(firstword $(subst .rc,.d,$(wildcard $(srcdir)$(dir)/$(file)))))))
 
-autdrv := $(drvsrc:.cpp=.o)
+driver_build_sources := $(foreach file,$(drvsrc),$(firstword $(foreach ext,cpp c asm rc,$(call driver_source,$(file:.o=.$(ext))))))
+autdrv := $(patsubst $(srcdir)%,$(objdir)%,$(addsuffix .o,$(basename $(driver_build_sources))))
+driver_deps := $(patsubst $(srcdir)%,$(objdir)%,$(addsuffix .d,$(basename $(filter %.c %.cpp,$(driver_build_sources)))))
+ifneq ($(words $(driver_build_sources)),$(words $(drvsrc)))
+$(error Incomplete driver build source list)
+endif
 
 #
 #
@@ -364,17 +369,17 @@ vpath %.d 	$(foreach dir,$(alldir),$(objdir)$(dir)/ )
 
 # An all: init ... list alone does not order parallel siblings.
 # Every compile/dependency target must have its destination directory first.
-$(autobj) $(autdrv) $(autdep) $(drvdep) $(allobj) $(alldep): | init
+$(allobj) $(autdrv) $(alldep) $(driver_deps): | init
 
 ifeq ($(SDL_BUILD_PHASE),prepare)
 ifdef DEPEND
 
-all:	init $(drvdep) $(autdep) $(autobj) $(autdrv)
+all:	init $(driver_deps) $(alldep)
 	@$(MAKE) -f makefile.sdl2 -s SDL_BUILD_PHASE=link all
 
 else
 
-all:	init $(autobj) $(autdrv)
+all:	init
 	@$(MAKE) -f makefile.sdl2 -s SDL_BUILD_PHASE=link all
 
 endif
@@ -433,7 +438,6 @@ endif
 #	Generate the gamelist
 #
 
-burn.o burn.d: $(driverlist.h)
 $(objdir)burn/burn.o $(objdir)burn/burn.d: $(driverlist.h)
 
 $(driverlist.h): $(driver_sources) $(srcdir)dep/scripts/gamelist.pl makefile.burn_rules makefile.sdl2 | init
@@ -481,7 +485,7 @@ $(objdir)cpu/m68k/m68kops.o: $(objdir)cpu/m68k/m68kmake $(objdir)dep/generated/m
 	@echo Compiling Musashi MC680x0 core \(m68kops.c\)...
 	@$(CC) $(CFLAGS) -c $(objdir)dep/generated/m68kops.c -o $(objdir)cpu/m68k/m68kops.o
 
-$(objdir)dep/generated/m68kops.h $(objdir)dep/generated/m68kops.c: $(objdir)cpu/m68k/m68kmake $(srcdir)cpu/m68k/m68k_in.c
+$(objdir)dep/generated/m68kops.h $(objdir)dep/generated/m68kops.c &: $(objdir)cpu/m68k/m68kmake $(srcdir)cpu/m68k/m68k_in.c
 	$(objdir)cpu/m68k/m68kmake $(objdir)dep/generated/ $(srcdir)cpu/m68k/m68k_in.c
 
 $(objdir)cpu/m68k/m68kmake: $(srcdir)cpu/m68k/m68kmake.c | init
@@ -493,7 +497,7 @@ $(objdir)cpu/m68k/m68kmake: $(srcdir)cpu/m68k/m68kmake.c | init
 #	Extra rules for generated header file ctv.h, needed by ctv.cpp
 #
 
-ctv.d ctv.o:	$(ctv.h)
+$(filter %/ctv.d %/ctv.o,$(allobj) $(autdrv) $(alldep) $(driver_deps)): $(ctv.h)
 
 $(ctv.h):	ctv_make.cpp | init
 	@echo Generating $(srcdir)dep/generated/$(@F)...
@@ -505,7 +509,7 @@ $(ctv.h):	ctv_make.cpp | init
 #	Extra rules for generated header file toa_gp9001_func.h, needed by toa_gp9001.cpp
 #
 
-toa_bcu2.d toa_bcu2.o toa_gp9001.d toa_gp9001.o: $(toa_gp9001_func.h)
+$(filter %/toa_bcu2.d %/toa_bcu2.o %/toa_gp9001.d %/toa_gp9001.o,$(allobj) $(autdrv) $(alldep) $(driver_deps)): $(toa_gp9001_func.h)
 
 $(toa_gp9001_func.h):	$(srcdir)dep/scripts/toa_gp9001_func.pl | init
 	@$(PERL) $(srcdir)dep/scripts/toa_gp9001_func.pl -o $(toa_gp9001_func.h)
@@ -514,7 +518,7 @@ $(toa_gp9001_func.h):	$(srcdir)dep/scripts/toa_gp9001_func.pl | init
 #	Extra rules for generated header file neo_sprite_func.h, needed by neo_sprite.cpp
 #
 
-neo_sprite.d neo_sprite.o: $(neo_sprite_func.h)
+$(filter %/neo_sprite.d %/neo_sprite.o,$(allobj) $(autdrv) $(alldep) $(driver_deps)): $(neo_sprite_func.h)
 
 $(neo_sprite_func.h):	$(srcdir)dep/scripts/neo_sprite_func.pl | init
 	@$(PERL) $(srcdir)dep/scripts/neo_sprite_func.pl -o $(neo_sprite_func.h)
@@ -523,7 +527,7 @@ $(neo_sprite_func.h):	$(srcdir)dep/scripts/neo_sprite_func.pl | init
 #	Extra rules for generated header file cave_tile_func.h, needed by cave_tile.cpp
 #
 
-cave_tile.d cave_tile.o: $(cave_tile_func.h)
+$(filter %/cave_tile.d %/cave_tile.o,$(allobj) $(autdrv) $(alldep) $(driver_deps)): $(cave_tile_func.h)
 
 $(cave_tile_func.h):	$(srcdir)dep/scripts/cave_tile_func.pl | init
 	@$(PERL) $(srcdir)dep/scripts/cave_tile_func.pl -o $(cave_tile_func.h)
@@ -532,7 +536,7 @@ $(cave_tile_func.h):	$(srcdir)dep/scripts/cave_tile_func.pl | init
 #	Extra rules for generated header file cave_sprite_func.h, needed by cave_sprite.cpp
 #
 
-cave_sprite.d cave_sprite.o: $(cave_sprite_func.h)
+$(filter %/cave_sprite.d %/cave_sprite.o,$(allobj) $(autdrv) $(alldep) $(driver_deps)): $(cave_sprite_func.h)
 
 $(cave_sprite_func.h):	$(srcdir)dep/scripts/cave_sprite_func.pl | init
 	@$(PERL) $(srcdir)dep/scripts/cave_sprite_func.pl -o $(cave_sprite_func.h)
@@ -541,7 +545,7 @@ $(cave_sprite_func.h):	$(srcdir)dep/scripts/cave_sprite_func.pl | init
 #	Extra rules for generated header file psikyo_tile_func.h / psikyo_sprite_func.h, needed by psikyo_tile.cpp / psikyo_sprite.cpp
 #
 
-psikyo_tile.d psikyo_tile.o psikyosprite.d psikyo_sprite.o: $(psikyo_tile_func.h)
+$(filter %/psikyo_tile.d %/psikyo_tile.o %/psikyo_sprite.d %/psikyo_sprite.o,$(allobj) $(autdrv) $(alldep) $(driver_deps)): $(psikyo_tile_func.h)
 
 $(psikyo_tile_func.h):	$(srcdir)dep/scripts/psikyo_tile_func.pl | init
 	$(PERL) $(srcdir)dep/scripts/psikyo_tile_func.pl -o $(psikyo_tile_func.h)
@@ -550,7 +554,7 @@ $(psikyo_tile_func.h):	$(srcdir)dep/scripts/psikyo_tile_func.pl | init
 #	Extra rules for generated header file pgm_sprite.h, needed by pgm_draw.cpp
 #
 
-pgm_draw.d pgm_draw.o:	$(pgm_sprite.h)
+$(filter %/pgm_draw.d %/pgm_draw.o,$(allobj) $(autdrv) $(alldep) $(driver_deps)): $(pgm_sprite.h)
 
 $(pgm_sprite.h):	pgm_sprite_create.cpp | init
 	@echo Generating $(srcdir)dep/generated/$(@F)...
@@ -562,7 +566,7 @@ $(pgm_sprite.h):	pgm_sprite_create.cpp | init
 ifeq ($(SDL_BUILD_PHASE),link)
 ifdef DEPEND
 
-include	$(alldep)
+include	$(alldep) $(driver_deps)
 
 endif
 endif
@@ -575,54 +579,36 @@ endif
 # to avoid parallization issues on fresh builds.
 #
 
-ifeq ($(SDL_BUILD_PHASE),prepare)
-
-%.o:	%.cpp
-	@echo Compiling $<...
-	@$(CC) $(CXXFLAGS) -c $< -o $(subst $(srcdir),$(objdir),$(<D))/$(@F)
-
-%.o:	%.c
-	@echo Compiling $<...
-	@$(CC) $(CFLAGS) -c $< -o $(subst $(srcdir),$(objdir),$(<D))/$(@F)
-
-%.o:	%.asm | init
-	@echo Assembling $<...
-	@$(AS) $(ASFLAGS) $< -o $(subst $(srcdir),$(objdir),$(<D))/$(@F)
-
-else
-
-%.o:	%.c
+# Match the complete relative path. GNU make strips directory names from
+# slashless implicit patterns, so %.o: %.c is not sufficient here.
+$(objdir)%.o: $(srcdir)%.c | init
 	@echo Compiling $<...
 	@$(CC) $(CFLAGS) -c $< -o $@
 
-%.o:	%.asm | init
-	@echo Assembling $<...
-	@$(AS) $(ASFLAGS) $< -o $@
-
-%.o:
-	$(if $(strip $<),,$(error No source prerequisite for $@))
+$(objdir)%.o: $(srcdir)%.cpp | init
 	@echo Compiling $<...
 	@$(CC) $(CXXFLAGS) -c $< -o $@
 
-endif
+$(objdir)%.o: $(srcdir)%.asm | init
+	@echo Assembling $<...
+	@$(AS) $(ASFLAGS) $< -o $@
 
-#
-#	Generate dependencies for C/C++ files
-#
-
+# Write dependencies atomically so a failed scan cannot leave an empty
+# .d file that is later considered current. Refresh existing dependency
+# files once when this makefile changes, preserving compiled objects.
 ifdef DEPEND
 
-%.d:	%.c
+$(objdir)%.d: $(srcdir)%.c makefile.sdl2 | init
 	@echo Generating depend file for $<...
-	@$(CC) -MM -MT "$(subst $(srcdir),$(objdir),$(<D))/$(*F).o $(subst $(srcdir),$(objdir),$(<D))/$(@F)" -x c++ $(CXXFLAGS) $< >$(subst $(srcdir),$(objdir),$(<D))/$(@F)
+	@$(CC) -MM -MP -MT "$(@:.d=.o) $@" $(CFLAGS) $< >$@.tmp && mv -f $@.tmp $@
 
-%.d:	%.cpp
+$(objdir)%.d: $(srcdir)%.cpp makefile.sdl2 | init
 	@echo Generating depend file for $<...
-	@$(CC) -MM -MT "$(subst $(srcdir),$(objdir),$(<D))/$(*F).o $(subst $(srcdir),$(objdir),$(<D))/$(@F)" -x c++ $(CXXFLAGS) $< >$(subst $(srcdir),$(objdir),$(<D))/$(@F)
+	@$(CC) -MM -MP -MT "$(@:.d=.o) $@" $(CXXFLAGS) $< >$@.tmp && mv -f $@.tmp $@
 
-%.d:	%.rc
+$(objdir)%.d: $(srcdir)%.rc makefile.sdl2 | init
 	@echo Generating depend file for $<...
-	@$(CC) -MM -MT "$(subst $(srcdir),$(objdir),$(<D))/$(*F).o $(subst $(srcdir),$(objdir),$(<D))/$(@F)" -x c++ $(CXXFLAGS) $< >$(subst $(srcdir),$(objdir),$(<D))/$(@F)
+	@$(CC) -MM -MP -MT "$(@:.d=.o) $@" -x c++ $(CXXFLAGS) $< >$@.tmp && mv -f $@.tmp $@
 
 endif
 
