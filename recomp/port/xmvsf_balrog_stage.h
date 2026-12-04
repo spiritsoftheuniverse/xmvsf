@@ -15,7 +15,7 @@ template<class Image> class State {
     std::array<Image,4> art_{};
     Image crowd_,neon_,ground_;
     std::vector<Actor> actors_;
-    std::vector<size_t> lamps_,floorInk_,goldInk_;
+    std::vector<size_t> lamps_,floorInk_,goldInk_,wireInk_;
     struct Stripe {size_t index;unsigned color;};
     // ABGR8888; exact four-color stripe palette in the authored PNG,
     // ordered in the same sequence as its original repeating rows.
@@ -81,16 +81,13 @@ template<class Image> class State {
             if((c>>24)&&std::max({R(c),G(c),B(c)})>=35u)
                 goldInk_.push_back(size_t(y)*AW+x);
         }
-        // Palette cycling only. Geometry never moves, and cyan trim
-        // (#77eeff) is not one of the four stripe colors. The roundel's
-        // full text area is explicitly excluded from the stripe mask.
+        // Exact four-color palette mask, including blue pixels beside
+        // the oval roundel. No rectangular exclusion or positional sampling.
         constexpr int panelLeft[]={320,849};
-        constexpr int roundelLeft[]={338,867};
         constexpr int textLeft[]={348,877};
         for(unsigned p=0;p<2;++p){
             const int x0=panelLeft[p],x1=x0+111;
             for(int y=354;y<450;++y)for(int x=x0;x<x1;++x){
-                if(y>=386&&y<=413&&x>=roundelLeft[p]&&x<roundelLeft[p]+76)continue;
                 const int idx=StripeColor(at(x,y));
                 if(idx>=0)stripes_[p].push_back({size_t(y)*AW+x,unsigned(idx)});
             }
@@ -103,6 +100,22 @@ template<class Image> class State {
                     letters_.push_back(size_t(y)*AW+x);
             }
         }
+        // The mirrored neon ornaments above the two panels. Keep
+        // their tubing in place and exclude neighboring warm towers.
+        for(unsigned p=0;p<2;++p){
+            for(int y=268;y<351;++y)for(int u=347;u<448;++u){
+                const int x=p==0?u:1279-u;
+                const auto c=at(x,y);
+                if(!(c>>24))continue;
+                const int r=int(R(c)),g=int(G(c)),b=int(B(c));
+                const bool green=g>=r+10&&g>=b+10;
+                const bool pink=r>=g+12&&b>=g+8;
+                const bool orange=r>=g+8&&g>=b+8&&!(u>=418&&y>=319);
+                if((green||pink||orange)&&std::max({r,g,b})>=24)
+                    wireInk_.push_back(size_t(y)*AW+x);
+            }
+        }
+        std::fprintf(stderr,"Las Vegas overhead wire pixels: %zu\n",wireInk_.size());
         // Register existing bright/dim adjacent pixels on the vertical
         // perspective structures, never add floating dots. Pair each
         // pixel at most once; swapping is a true one-pixel marquee chase.
@@ -136,6 +149,9 @@ template<class Image> class State {
         // One complete spectrum cycle per eight seconds, starting magenta.
         const unsigned hue=(t%480u)*1536u/480u;
         for(size_t k:floorInk_)ground_.pixels[k]=Hue(base[k],hue);
+        // Exactly twice the floor's hue rate: 240 frames per cycle.
+        const unsigned wireHue=(t%240u)*1536u/240u;
+        for(size_t k:wireInk_)ground_.pixels[k]=Hue(base[k],wireHue);
         const int step=int((t/4u)%stripePalette_.size());
         for(unsigned p=0;p<2;++p){
             const int direction=p==0?1:-1;
@@ -233,7 +249,7 @@ template<class Image> class State {
         }
     }
 public:
-    void Clear(){art_={};crowd_={};neon_={};ground_={};actors_.clear();lamps_.clear();floorInk_.clear();goldInk_.clear();stripes_[0].clear();stripes_[1].clear();letters_.clear();bulbs_.clear();}
+    void Clear(){art_={};crowd_={};neon_={};ground_={};actors_.clear();lamps_.clear();floorInk_.clear();goldInk_.clear();wireInk_.clear();stripes_[0].clear();stripes_[1].clear();letters_.clear();bulbs_.clear();}
     template<class Loader> void Load(Loader load){
         Clear();
         for(unsigned n=0;n<4;++n){
