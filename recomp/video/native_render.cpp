@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Tommy McLeroy. Part of cps2recomp.
 
 #include "native_render.h"
+#include "../port/xmvsf_stage_flash.h"
 #include "xmvsf_stun_depth.h"
 #include "dummy_selector_sources.h" // 87.495 exact paired dummy selector sources
 #include "../port/xmvsf_source_identity.h" // 87.490 native OAM wall exemption
@@ -600,12 +601,16 @@ void Raster::Line(int line, const Layers &layers, const uint8_t *videoRam, const
         default: return false;
         }
     };
-    const bool stageVisible=on(1)||on(2)||on(3);
+    const auto effectMap=[&](unsigned layer){
+        return port::xmvsf_home::stagefx::NativeEffectMap(layer,layers.maps[layer-1]);
+    };
+    const bool nativeEffect=(on(1)&&effectMap(1))||(on(2)&&effectMap(2))||(on(3)&&effectMap(3));
+    const bool stageVisible=(on(1)||on(2)||on(3))&&!nativeEffect;
     const uint32_t* stage = width==384 && options.customStageLine
         ? options.customStageLine(options.customStageUser,line,m_colours,stageVisible) : nullptr;
     const unsigned order[3] = {l0, l1, l2};
     for (int n = 0; n < 3; n++) {
-        if (!stage && order[n] && on(order[n])) {
+        if (order[n] && on(order[n]) && (!stage || effectMap(order[n]))) {
             DrawScroll(static_cast<int>(order[n]) - 1, rasterLine, layers, videoRam, options, width, pens, priority,
                        static_cast<uint8_t>(1u << n), scrollExtra);
         }

@@ -8,6 +8,16 @@ int main(){
         palette[i]=0x00102030u+((i%10)*0x000b0907u);
     const auto base=palette;
     Flash flash;
+    assert(!NativeEffectMap(1,0x9080));
+    assert(!NativeEffectMap(2,0x90c0));
+    assert(!NativeEffectMap(3,0x9100));
+    assert(NativeEffectMap(3,0x92c0));
+    assert(DonorBrightness(170)==45);
+    assert(DonorBrightness(117)==31);
+    // Exact CPS2 floor division, from the actual F9 super capture.
+    palette[0xbff]=117;
+    assert(flash.Observe(palette.data(),0,8).Apply(0xffbb9988u)==0xff80695du);
+    palette=base;
     assert(flash.Observe(palette.data(),1,8).Identity());
     palette[0x401]=0xffffffu;
     assert(flash.Observe(palette.data(),2,8).Identity());

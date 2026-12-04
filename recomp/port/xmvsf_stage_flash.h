@@ -9,18 +9,38 @@ namespace port::xmvsf_home::stagefx {
 struct Effect {
     int scale=255;
     std::array<int,3> add{};
-    bool Identity() const {return scale==255 && add[0]==0 && add[1]==0 && add[2]==0;}
+    int nativeBrightness=45;
+    bool Identity() const {return nativeBrightness==45 && scale==255 && add[0]==0 && add[1]==0 && add[2]==0;}
     uint32_t Apply(uint32_t pixel) const {
         if(Identity())return pixel;
         uint32_t out=pixel&0xff000000u;
         for(unsigned c=0;c<3;++c){
             const int v=int((pixel>>(8*c))&255u);
-            out|=uint32_t(std::clamp((v*scale+127)/255+add[c],0,255))<<(8*c);
+            const int lit=v*nativeBrightness/45;
+            out|=uint32_t(std::clamp((lit*scale+127)/255+add[c],0,255))<<(8*c);
         }
         return out;
     }
 };
 inline Effect White(){return {0,{255,255,255}};}
+// The custom stages all replace native stage 05. Its normal scroll
+// maps are 9080/90c0/9100; a different enabled map is guest effect art,
+// not donor scenery. F9 frames 46894..46949 switch scroll 3 to 92c0.
+inline constexpr bool NativeEffectMap(unsigned layer,uint16_t map){
+    return layer>=1 && layer<=3 && (map&0x3fc0u)!=(0x1080u+(layer-1)*0x40u);
+}
+// Native stage 05 uses raw xA00 for its backdrop pen (0xbff).
+// Recover the exact CPS2 brightness numerator from the decoded red
+// channel, independent of any earlier capture or RGB fitting. F->8 in
+// the supplied super startup means 45->31.
+inline int DonorBrightness(uint32_t backdrop){
+    backdrop&=0xffffffu;
+    for(int n=0;n<16;++n){
+        const int bright=15+2*n;
+        if(backdrop==uint32_t(170*bright/45))return bright;
+    }
+    return -1;
+}
 // The donor's scroll 2/3 palette is the native stage's lighting signal.
 // Exclude transparent pens and unused black entries from the reference.
 // A broad, coherent change is required; small actor/palette animations
@@ -103,6 +123,11 @@ public:
     void Reset(){*this=Flash{};}
     Effect Observe(const uint32_t* p,uint64_t frame,unsigned phase){
         if(!p)return {};
+        const auto backdrop=p[0xbff]&0xffffffu;
+        if(backdrop==0xffffffu)return White();
+        const int brightness=DonorBrightness(backdrop);
+        // Native brightness works even if capture begins mid-flash.
+        if(brightness>=0 && brightness<45)return {255,{0,0,0},brightness};
         // The backdrop itself is a native full-white signal, including
         // when the scroll layers have been switched off.
         if(ready_ && backdrop_!=0xffffffu && (p[0xbff]&0xffffffu)==0xffffffu)return White();

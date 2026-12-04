@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Tommy McLeroy. Part of cps2recomp.
 
 #include "video.h"
+#include "../port/xmvsf_stage_flash.h"
 #include "../port/xmvsf_character_select_rewrite.h"
 #include "xmvsf_stun_depth.h"
 #include "dummy_selector_sources.h" // 87.495 source-exact Training P2 selectors
@@ -964,7 +965,11 @@ void Video::RenderLineAs(int line, uint32_t *out) {
         default: return false;
         }
     };
-    const bool stageVisible=enabled(1)||enabled(2)||enabled(3);
+    const auto effectMap=[&](unsigned layer){
+        return port::xmvsf_home::stagefx::NativeEffectMap(layer,m_src.cpsA[kScroll1Base+layer-1]);
+    };
+    const bool nativeEffect=(enabled(1)&&effectMap(1))||(enabled(2)&&effectMap(2))||(enabled(3)&&effectMap(3));
+    const bool stageVisible=(enabled(1)||enabled(2)||enabled(3))&&!nativeEffect;
     const uint32_t* stage = width==384 && customStageLine && !layerProbe
         ? customStageLine(customStageUser,line,m_palette,stageVisible) : nullptr;
     const unsigned order[3] = {l0, l1, l2};
@@ -974,7 +979,7 @@ void Video::RenderLineAs(int line, uint32_t *out) {
         }
     }
     for (int n = 0; n < 3; n++) {
-        if (!stage && order[n] && enabled(order[n])) {
+        if (order[n] && enabled(order[n]) && (!stage || effectMap(order[n]))) {
             DrawScroll<kWide>(static_cast<int>(order[n]) - 1, rasterLine, pens, priority, static_cast<uint8_t>(1u << n));
         }
     }
