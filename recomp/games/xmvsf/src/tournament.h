@@ -67,13 +67,13 @@ static inline bool normalAirAttack(unsigned action){
 static inline bool heavyAirAttack(unsigned action){
     return action==0x1804u || action==0x180Au || action==0x1A04u || action==0x1A0Au;
 }
-// Ground normals are 100x/120x/140x, never super-jump 1Axx.
+// Ground normals include 100x/120x (standing), 140x/160x (crouching), never super-jump 1Axx.
 // Include ordinary light/medium hits in the PREVIOUS CONNECTED HIT
 // ledger so a landed MP between HP and HK correctly breaks the chain.
 static inline bool groundedNormalAttack(unsigned action){
     const unsigned group=action&0xfff0u;
     const unsigned suffix=action&0x000eu;
-    return (group==0x1000u || group==0x1200u || group==0x1400u) &&
+    return (group==0x1000u || group==0x1200u || group==0x1400u || group==0x1600u) &&
            suffix<=0x000au && !(action&1u);
 }
 static inline bool groundedNormalHeavy(unsigned action){
@@ -93,8 +93,13 @@ static inline bool confirmedHeavyNormal(unsigned action,unsigned button,
     // Ground normal slots distinguish HP/HK; a buffered opposite heavy
     // must never relabel the connected move. Shared air slots still use
     // the physical button captured at their native action boundary.
+    const unsigned group=action&0xfff0u;
+    // Replay 20261204: Magneto 1004 + physical 0040 = HP,
+    // 1204 + physical 0200 = HK. The group, not the suffix,
+    // distinguishes standing punch and kick. Preserve legacy alternate
+    // heavy slots with the same physical group constraint.
     return grounded && groundedNormalHeavy(action) &&
-           ((action&0x000eu)==0x0004u ? button==(1u<<2u) : button==(1u<<5u));
+           ((group==0x1000u||group==0x1400u)?button==(1u<<2u):button==(1u<<5u));
 }
 // XM87.124: fighter +0x52 is the ROM's character-id field. Values below
 // follow the native roster convention (Cyclops=0x02 in 87.119 snapshots).
@@ -118,6 +123,18 @@ static inline bool settledNativeFlight(unsigned action,unsigned profile,
 }
 static inline bool nativeLaunchReaction(unsigned action,unsigned profile){
     return action==0x1C14u && profile==0x0210u;
+}
+// A fresh native straight-up relaunch is not a flying-screen finisher.
+// Magneto standing HK first hit: 1C04/0230 or 1C18/0230,
+// VX=0, VY=FFF8B000 (or FFF96000 one native step later).
+// Never turn that native vertical trajectory into either host downforce.
+static inline bool nativeVerticalRelaunch(unsigned action,unsigned profile,
+        unsigned reaction,unsigned sub,unsigned previousSub,
+        std::uint32_t vx,std::uint32_t vy){
+    return reaction==0x000cu&&sub==2u&&previousSub==0u&&
+        (nativeLaunchReaction(action,profile)||
+         ((action==0x1c04u||action==SOFT_ACTION||action==SEVERE_ACTION)&&
+          signedFixed(vy)<0&&vx==0u));
 }
 struct Signature {unsigned bank,action,pointer,victimAction,victimProfile;bool preserveNative;};
 // Bank/action/pointer are captured from attacker FFxx40/FFxx60/FFxx42
@@ -182,15 +199,16 @@ struct Actor {
       lastConfirmedSerial(0),connectedAirHits(0),connectedStormHeavyHits(0),attackAge(1000),pendingAge(1000),pendingAction(0),pendingButton(0),pendingBank(0),pendingAttackerId(0),lastAttackerId(0),lastVictimId(0),
       previousButtons(0),recentButton(0),recentButtonAge(1000),pressSequence(0),consumedSequence(0){}
     void clearChain(){
-        connectedAirHits=0;connectedStormHeavyHits=0;attackSerial=0;
-        lastConfirmedSerial=0;attackAge=1000;prevAttackNow=false;
+        connectedAirHits=0;connectedStormHeavyHits=0;
+        // Keep monotonic move serial/entry state across combo resets.
         pendingSevere=false;pendingStormRepeatHK=false;
         pendingAge=1000;pendingButton=0;nativeLaunched=false;
         fsConditionalPending=false;fsPendingSevere=false;
         fsPendingAge=1000u;
         fsPendingAction=0u;fsPendingSerial=0u;fsPendingButton=0u;
         fsPendingGround=false;
-        moveButton=0u;moveButtonAge=1000u;moveButtonValid=false;
+        // Move-entry input belongs to the attack, not the victim's
+        // previous combo. Keep it through ordinary pre-impact frames.
         // This air-sequence gate deliberately survives ordinary combo
         // gaps. Only tag-out, a confirmed landing, or match exit clears
         // postFlightNeedsNativeLanding.
@@ -227,7 +245,10 @@ struct Actor {
             lastConnectedAttacker=~0u;
             lastConnectedVictim=~0u;
         }
-        if(observed && (d.attackerId!=lastAttackerId || d.victimId!=lastVictimId))clearChain();
+        if(observed && (d.attackerId!=lastAttackerId || d.victimId!=lastVictimId)){
+            clearChain();moveButton=0u;moveButtonAge=1000u;moveButtonValid=false;
+            prevAttackNow=false;attackAge=1000u;
+        }
         lastAttackerId=d.attackerId;lastVictimId=d.victimId;
         // A single synthetic flight boost per continuous aerial sequence.
         // Re-arm only at a REAL native landing, not upon hitstun transitions.
@@ -290,6 +311,7 @@ struct Actor {
         if(combat && d.reaction==0x000Cu && d.y<472u &&
            nativeLaunchReaction(d.victimActionBefore,d.victimProfileBefore))nativeLaunched=true;
         d.nativeLaunched=nativeLaunched;
+        if(!attackNow){moveButtonValid=false;moveButton=0u;moveButtonAge=1000u;}
         const bool newMove=attackNow && (!prevAttackNow ||
             d.attackerAction!=prevAttackerAction || d.attackerBank!=prevAttackerBank);
         d.airAttackStart=attackNow && (newMove || d.buttonEdge);
@@ -316,8 +338,19 @@ struct Actor {
            settledNativeFlight(d.victimActionBefore,d.victimProfileBefore,
                d.reaction,d.substate,prevSubstate,prevReaction,d.beforeX,d.beforeY))
             postFlightNeedsNativeLanding=true;
-        d.activeFS=unsigned(stormFlightUsedUntilLanding ||
-                             postFlightNeedsNativeLanding);
+        const bool verticalRelaunch=observed && combat && nativeVerticalRelaunch(
+            d.victimActionBefore,d.victimProfileBefore,d.reaction,d.substate,
+            prevSubstate,d.beforeX,d.beforeY);
+        if(verticalRelaunch){
+            // Native relaunch replaces the old FS trajectory. Cancel both
+            // conversions, but keep the one-boost-per-landing history.
+            postFlightNeedsNativeLanding=false;
+            fsConditionalPending=false;fsPendingSevere=false;
+            fsPendingAge=1000u;fsPendingButton=0u;
+            pendingSevere=false;pendingStormRepeatHK=false;pendingAge=1000u;pendingButton=0u;
+            d.excluded=true;d.outcome="NATIVE_VERTICAL_RELAUNCH_PRESERVED";
+        }
+        d.activeFS=unsigned(postFlightNeedsNativeLanding);
         d.previousHitButton=lastConnectedButton;
         // Fresh victim hit onset: game transition from native hit substate 2 to 0,
         // or a new hit reaction. It must coincide with a NEW airborne move.
@@ -349,8 +382,7 @@ struct Actor {
             const bool previousWasHP=lastConnectedButton==(1u<<2u) &&
                 lastConnectedAttacker==d.attackerId &&
                 lastConnectedVictim==d.victimId;
-            const bool flightAlready=postFlightNeedsNativeLanding ||
-                stormFlightUsedUntilLanding;
+            const bool flightAlready=postFlightNeedsNativeLanding;
             const bool hpThenHK=flightAlready && previousWasHP &&
                 d.buttonEvidence && d.taggedButton==(1u<<5u) &&
                 attackerAir && heavyAirAttack(d.attackerAction) &&
@@ -517,7 +549,7 @@ struct Actor {
         // Normal FS hits receive Storm's gentle knockdown; only the
         // confirmed HP->HK and grounded HP/HK cases receive Cyclops severe.
         // Never carry either variant into the next move/attack serial.
-        if(fsConditionalPending && !d.hitConfirmed){
+        if(fsConditionalPending && !d.hitConfirmed && !verticalRelaunch){
             if(fsPendingAge<1000u)++fsPendingAge;
             const bool sameHit=d.attackerId==fsPendingAttacker &&
                 d.victimId==fsPendingVictim &&
@@ -533,7 +565,7 @@ struct Actor {
                 fsPendingButton,true,!fsPendingOriginGrounded,fsPendingOriginGrounded);
             const bool expired=fsPendingAge>24u || !enabled || !combat ||
                 !originalHeavy || !sameHit || nativeLanded ||
-                !(postFlightNeedsNativeLanding || stormFlightUsedUntilLanding) ||
+                !postFlightNeedsNativeLanding ||
                 d.reaction!=0x000cu || d.y>=472u;
             if(expired){
                 fsConditionalPending=false;
@@ -593,7 +625,7 @@ struct Actor {
                 fsPendingAge=1000u;fsPendingButton=0u;
             }
         }
-        if(pendingSevere && !d.hitConfirmed){
+        if(pendingSevere && !d.hitConfirmed && !verticalRelaunch){
             ++pendingAge;
             // A source-native steep Cyclops slam must reach the
             // existing NATIVE_STEEP_SLAM_PRESERVED branch below. Do not
