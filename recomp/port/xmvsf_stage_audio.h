@@ -69,6 +69,7 @@ public:
         case 14:loop="dhalsimstage.ogg";break;
         case 15:loop="mbisonstage.ogg";break;
         case 16:loop="sagatstage.ogg";break;
+        case 17:loop="balrogstage.ogg";break;
         default:return false; // Wily retains native donor music.
         }
         loop_=Open(loop);intro_=Open(start);
