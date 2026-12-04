@@ -79,7 +79,7 @@ class Hud {
         return {word(r,p+0x52),unsigned(r[p+0x220]&1),std::min(144u,word(r,p+0x210)),std::min(144u,word(r,p+0x21a)),unsigned(r[p+0x217]&1u)};
     }
     static const char* Name(unsigned id){
-        static constexpr const char* names[]={"Wolverine","Cyclops","Storm","Rogue","Gambit","Sabretooth","Juggernaut","Magneto","Apocalypse","Ryu","Ken","Chun-Li","Dhalsim","Zangief","M. Bison","Akuma","Charlie","Cammy","Chun-Li"};
+        static constexpr const char* names[]={"Wolverine","Cyclops","Storm","Rogue","Gambit","Sabretooth","Juggernaut","Magneto","Apocalypse","Ryu","Ken","Chun-Li","Dhalsim","Zangief","Mr. Bison","Akuma","Charlie","Cammy","Chun-Li"};
         return !(id&1u)&&id<=36?names[id/2]:"";
     }
     void pixel(int x,int y,uint32_t c){

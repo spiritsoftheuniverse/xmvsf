@@ -100,7 +100,7 @@ constexpr uint32_t kCharacter = 0x52;
 constexpr int kCharacters = 19;
 inline constexpr const char *kCharacterNames[kCharacters] = {
     "Wolverine", "Cyclops", "Storm", "Rogue", "Gambit", "Sabretooth", "Juggernaut", "Magneto", "Apocalypse", "Ryu",
-    "Ken", "Chun-Li", "Dhalsim", "Zangief", "M. Bison", "Akuma", "Charlie", "Cammy", "Chun-Li (Alpha)"};
+    "Ken", "Chun-Li", "Dhalsim", "Zangief", "Mr. Bison", "Akuma", "Charlie", "Cammy", "Chun-Li (Alpha)"};
 // A word: who is in charge of the character, 0 itself (the player); other values reeling from a hit (0C), thrown, and
 // so on (RAM dumps through hits)
 constexpr uint32_t kControl = 0x06;

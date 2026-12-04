@@ -30,7 +30,7 @@ inline constexpr std::array<Slot, 18> kSlots{{
     {"Alpha Chun-Li", "layer_0009_0x24_Alpha Chun-Li.png", 0x24, 0xAB},
     {"Zangief",       "layer_0011_0x1A_Zangief.png",       0x1A, 0xAD},
     {"Dhalsim",      "layer_0003_0x18_Dhalsim.png",       0x18, 0xAC},
-    {"M. Bison",      "layer_0001_0x1C_M. Bison.png",      0x1C, 0xAE}
+    {"Mr. Bison",      "layer_0001_0x1C_M. Bison.png",      0x1C, 0xAE}
 }};
 inline constexpr int kColumns = 9;
 inline constexpr int kX0 = 43, kY0 = 136, kStepX = 33, kStepY = 39;
