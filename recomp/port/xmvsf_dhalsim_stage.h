@@ -20,6 +20,27 @@ template<size_t N> inline unsigned Pose(const std::array<unsigned,N>& ticks,unsi
     for(unsigned i=0;i<N;++i){if(t<ticks[i])return i;t-=ticks[i];}
     return 0;
 }
+// Independent deterministic clocks: one native action per jittered slot.
+// Distinct slot lengths prevent the four elephants settling into lockstep.
+// The hash is local to scenery, not guest RNG, and replay/seek safe.
+inline constexpr uint32_t Mix(uint32_t x){
+    x^=x>>16;x*=0x7feb352du;x^=x>>15;x*=0x846ca68bu;x^=x>>16;
+    return x;
+}
+inline unsigned ElephantPose(unsigned id,unsigned t,bool victory){
+    constexpr std::array<unsigned,4> FightSlots{{373,449,521,607}};
+    constexpr std::array<unsigned,4> WinSlots{{181,211,251,283}};
+    const unsigned period=victory?WinSlots[id]:FightSlots[id];
+    const unsigned duration=victory?109u:154u;
+    const unsigned slot=t/period,local=t%period;
+    const unsigned room=period-duration;
+    // Leave at least a short idle gap at either end of each slot.
+    const unsigned start=12u+Mix((slot+1u)*0x9e3779b9u^(id+1u)*0x85ebca6bu^
+        (victory?0xc2b2ae35u:0u))%(room-23u);
+    if(local<start||local-start>=duration)return 0;
+    const unsigned age=local-start;
+    return victory?Pose(WinTicks,age):Pose(FightTicks,age);
+}
 inline bool Same(uint32_t a,uint32_t b){return a==b||(!(a>>24)&&!(b>>24));}
 template<class Image> class State {
     const std::string root_="../cps1_extractor/exports/sf2hf/stages/07_Dhalsim/";
@@ -103,9 +124,9 @@ public:
     void Paint(std::vector<uint32_t>& dst,int x,int y,unsigned elapsed,bool victory,unsigned victoryElapsed){
         // Both planes track the native ground camera at 100%. No artificial
         // differential parallax; the original overlap supplies depth.
-        const unsigned pose=victory?Pose(WinTicks,victoryElapsed):Pose(FightTicks,elapsed);
         scratch_=art_;
         for(unsigned n=0;n<actors_.size();++n){
+            const unsigned pose=ElephantPose(n,victory?victoryElapsed:elapsed,victory);
             const auto& a=actors_[n];const auto& f=victory?a.win[pose]:a.fight[pose];
             if(n<2)Rear(scratch_[1],a,f);
             else if(pose!=0&&(victory||pose!=4))Front(scratch_[0],a,f);
