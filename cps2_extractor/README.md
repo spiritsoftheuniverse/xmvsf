@@ -23,7 +23,7 @@ Perform one isolated attack or guard. A numbered shot folder is created under ca
 
 ## Captured evidence
 
-- frames.tsv: sample, emulated frame, driver and offset into work_ram.bin.
+- frames.tsv: sample, emulated frame, driver, offset into work_ram.bin and native video bytes per pixel.
 - work_ram.bin: 64 KiB per sample, exact FBNeo working-RAM byte order (not normalized). No inferred effect-object layout.
 - sprites.tsv: actual buffered OAM entry, coordinates, logical tile ID, attributes, priority, palette and block size.
 - tiles.bin: deduplicated original decoded 16x16 4bpp sprite tiles; little-endian uint32 tile ID plus 128 bytes.

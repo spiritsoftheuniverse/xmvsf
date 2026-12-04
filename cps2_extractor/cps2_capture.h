@@ -56,7 +56,7 @@ struct Capture {
         palettes=std::fopen((dir+"/palettes.bin").c_str(),"wb");
         ram=std::fopen((dir+"/work_ram.bin").c_str(),"wb");
         if(!frames||!sprites||!tiles||!palettes||!ram){close("OPEN_FAILED");return false;}
-        std::fprintf(frames,"sample\temulated_frame\tdriver\traw_ram_offset\n");
+        std::fprintf(frames,"sample\temulated_frame\tdriver\traw_ram_offset\tbytes_per_pixel\n");
         std::fprintf(sprites,"sample\tobject_index\tx\ty\ttile\tattributes\tpriority\tpalette\twidth_tiles\theight_tiles\n");
         XM47ResetCapturedTiles();
         active=true;
@@ -84,7 +84,7 @@ static void capture(){
     if(!ok){state.close("WRITE_FAILED");return;}
     XM44WriteBufferedSprites(state.sprites,int(id));
     XM47WriteSpriteTiles(state.tiles);
-    std::fprintf(state.frames,"%u\t%d\t%s\t%u\n",state.sample,frame,driver,state.sample*0x10000u);
+    std::fprintf(state.frames,"%u\t%d\t%s\t%u\t%d\n",state.sample,frame,driver,state.sample*0x10000u,nBurnBpp);
     ++state.sample;
     for(FILE* f:{state.frames,state.sprites,state.tiles,state.palettes,state.ram})
         if(std::fflush(f)!=0||std::ferror(f)){state.close("WRITE_FAILED");return;}
