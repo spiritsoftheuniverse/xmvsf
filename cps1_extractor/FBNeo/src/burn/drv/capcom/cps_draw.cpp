@@ -336,7 +336,7 @@ static void Cps2Layers()
 		if (LayerCont & CpsLayEn[3]) nDrawMask[nSlice] |= 8;
 		nDrawMask[nSlice] &= nBurnLayer;					// User choice of layers to display
 
-		// Determine layerö priority:
+		// Determine layerÃ¶ priority:
 		Draw[nSlice][3] = (LayerCont >> 12) & 3;			// top layer
 		Draw[nSlice][2] = (LayerCont >> 10) & 3;
 		Draw[nSlice][1] = (LayerCont >> 8) & 3;
@@ -696,10 +696,13 @@ static void xm44CaptureAfterDraw() {
     }
 }
 
+#include "../../../../../../cps2_extractor/cps2_capture.h"
+
 INT32 CpsDraw()
 {
 	DoDraw(CpsRecalcPal);
 	xm44CaptureAfterDraw();
+    cps2_extract::capture();
 
 	CpsRecalcPal = 0;
 	return 0;
