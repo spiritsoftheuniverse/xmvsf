@@ -16,11 +16,19 @@ template<class Image> class State {
     Image crowd_,neon_,ground_;
     std::vector<Actor> actors_;
     std::vector<size_t> lamps_,floorInk_,goldInk_;
-    struct Stripe {size_t index;std::array<uint32_t,8> phase;};
-    struct Letter {size_t index;unsigned letter;};
+    struct Stripe {size_t index;unsigned color;};
+    // ABGR8888; exact four-color stripe palette in the authored PNG,
+    // ordered in the same sequence as its original repeating rows.
+    static constexpr std::array<uint32_t,4> stripePalette_={
+        0x00883300u, // #003388
+        0x00ffdd44u, // #44ddff
+        0x00cc8800u, // #0088cc
+        0x00aa5500u  // #0055aa
+    };
+    static constexpr uint32_t letterBlue_=0x00ffee77u,letterYellow_=0x0099ffffu;
     struct Bulb {size_t a,b;unsigned phase;};
     std::vector<Stripe> stripes_[2];
-    std::vector<Letter> letters_;
+    std::vector<size_t> letters_;
     std::vector<Bulb> bulbs_;
     static unsigned R(uint32_t c){return c&255u;}
     static unsigned G(uint32_t c){return (c>>8)&255u;}
@@ -28,11 +36,11 @@ template<class Image> class State {
     static uint32_t RGB(uint32_t a,unsigned r,unsigned g,unsigned b){
         return (a&0xff000000u)|r|(g<<8)|(b<<16);
     }
-    static bool Blue(uint32_t c){
-        return (c>>24)&&B(c)>=R(c)+30u&&G(c)>=R(c)+18u&&B(c)>=65u;
-    }
-    static bool LetterInk(uint32_t c){
-        return (c>>24)&&R(c)>=170u&&G(c)>=155u&&R(c)<=G(c)+100u;
+    static int StripeColor(uint32_t c){
+        if(!(c>>24))return -1;
+        for(unsigned i=0;i<stripePalette_.size();++i)
+            if((c&0xffffffu)==stripePalette_[i])return int(i);
+        return -1;
     }
     static bool BrightBulb(uint32_t c){
         return (c>>24)&&R(c)>=185u&&G(c)>=135u&&R(c)>=B(c)+38u&&G(c)>=B(c)+22u;
@@ -61,47 +69,38 @@ template<class Image> class State {
         const auto at=[&](int x,int y){return a.pixels[size_t(y)*AW+x];};
         // Authored 1024x512 atlas: all effects on scroll2, attached to
         // the ground; scroll1 spectators/cars are never recolored.
-        for(int y=452;y<AH;++y)for(int x=256;x<AW;++x){
-            const auto c=at(x,y);
-            if((c>>24)&&R(c)>=G(c)+8u&&B(c)>=G(c)+8u)
-                floorInk_.push_back(size_t(y)*AW+x);
-        }
+        // Measured from balrogstage_0001_scroll2.png: the complete
+        // floor begins at y=448 (including its four-row top light band).
+        // 16 rows x 768 + 48 rows x 1024 = 61,440 opaque floor pixels.
+        // Every original color in this plane participates, not just a
+        // magenta threshold. Transparent atlas padding stays untouched.
+        for(int y=448;y<AH;++y)for(int x=0;x<AW;++x)
+            if(at(x,y)>>24)floorInk_.push_back(size_t(y)*AW+x);
         for(int y=264;y<353;++y)for(int x=575;x<705;++x){
             const auto c=at(x,y);
             if((c>>24)&&std::max({R(c),G(c),B(c)})>=35u)
                 goldInk_.push_back(size_t(y)*AW+x);
         }
-        // Casino stripe artwork repeats vertically. Resolve an eight-row
-        // cycle per column from only the existing blue ink, preserving
-        // the gold outlines, silhouette and lettering. No pixels outside
-        // the original blue region can be written by the scroll.
+        // Palette cycling only. Geometry never moves, and cyan trim
+        // (#77eeff) is not one of the four stripe colors. The roundel's
+        // full text area is explicitly excluded from the stripe mask.
         constexpr int panelLeft[]={320,849};
-        constexpr int textLeft[]={351,879};
+        constexpr int roundelLeft[]={338,867};
+        constexpr int textLeft[]={348,877};
         for(unsigned p=0;p<2;++p){
             const int x0=panelLeft[p],x1=x0+111;
             for(int y=354;y<450;++y)for(int x=x0;x<x1;++x){
-                const auto c=at(x,y);
-                if(!Blue(c))continue;
-                Stripe strip{size_t(y)*AW+x,{}};
-                for(int phase=0;phase<8;++phase){
-                    const int desired=y+phase;
-                    int best=1000;uint32_t sample=c;
-                    for(int yy=354;yy<450;++yy){
-                        const auto ink=at(x,yy);
-                        if(!Blue(ink)||Wrap(yy-desired,8))continue;
-                        const int dist=std::abs(yy-desired);
-                        if(dist<best){best=dist;sample=ink;}
-                    }
-                    strip.phase[size_t(phase)]=sample;
-                }
-                stripes_[p].push_back(strip);
+                if(y>=386&&y<=413&&x>=roundelLeft[p]&&x<roundelLeft[p]+76)continue;
+                const int idx=StripeColor(at(x,y));
+                if(idx>=0)stripes_[p].push_back({size_t(y)*AW+x,unsigned(idx)});
             }
-            // Six letter bands, restricted to the pale actual letter ink,
-            // excluding the surrounding red/gold bulb frame.
-            const int tx=textLeft[p];
-            for(int y=391;y<411;++y)for(int x=tx;x<tx+50;++x){
-                const auto c=at(x,y);
-                if(LetterInk(c))letters_.push_back({size_t(y)*AW+x,unsigned(std::min(5,(x-tx)*6/50))});
+            // The source already alternates cyan and yellow letters.
+            // Swap only those exact colors in the interior of the
+            // lettering, never the red/orange roundel or cyan border.
+            for(int y=390;y<=409;++y)for(int x=textLeft[p];x<textLeft[p]+53;++x){
+                const auto c=at(x,y),ink=c&0xffffffu;
+                if((c>>24)&&(ink==letterBlue_||ink==letterYellow_))
+                    letters_.push_back(size_t(y)*AW+x);
             }
         }
         // Register existing bright/dim adjacent pixels on the vertical
@@ -137,17 +136,17 @@ template<class Image> class State {
         // One complete spectrum cycle per eight seconds, starting magenta.
         const unsigned hue=(t%480u)*1536u/480u;
         for(size_t k:floorInk_)ground_.pixels[k]=Hue(base[k],hue);
-        const int step=int((t/4u)%8u);
+        const int step=int((t/4u)%stripePalette_.size());
         for(unsigned p=0;p<2;++p){
-            const unsigned phase=unsigned(Wrap(p==0?step:-step,8));
-            for(const auto& s:stripes_[p])ground_.pixels[s.index]=s.phase[phase];
+            const int direction=p==0?1:-1;
+            for(const auto& s:stripes_[p]){
+                const unsigned color=unsigned(Wrap(int(s.color)+direction*step,int(stripePalette_.size())));
+                ground_.pixels[s.index]=(base[s.index]&0xff000000u)|stripePalette_[color];
+            }
         }
-        for(const auto& l:letters_){
-            const auto c=base[l.index];
-            const unsigned v=std::max({R(c),G(c),B(c)});
-            const bool blue=((l.letter+t/12u)&1u)==0;
-            ground_.pixels[l.index]=blue?RGB(c,v*55u/100u,v*90u/100u,v):
-                                          RGB(c,v,v*91u/100u,v*23u/100u);
+        if((t/12u)&1u)for(size_t k:letters_){
+            const auto c=base[k];
+            ground_.pixels[k]=(c&0xff000000u)|((c&0xffffffu)==letterBlue_?letterYellow_:letterBlue_);
         }
         for(const auto& b:bulbs_)if(((t/5u+b.phase)&1u)!=0){
             ground_.pixels[b.a]=base[b.b];ground_.pixels[b.b]=base[b.a];
