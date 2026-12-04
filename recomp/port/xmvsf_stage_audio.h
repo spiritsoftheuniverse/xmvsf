@@ -66,6 +66,7 @@ public:
         case 11:loop="kenstage.ogg";break;
         case 12:loop="chunlistage.ogg";break;
         case 13:loop="zangiefstage.ogg";break;
+        case 14:loop="dhalsimstage.ogg";break;
         default:return false; // Wily retains native donor music.
         }
         loop_=Open(loop);intro_=Open(start);
