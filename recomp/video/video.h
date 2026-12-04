@@ -141,7 +141,7 @@ public:
     bool customCombatHud = false; // keep native HUD hidden when authored art is ready
     bool customHyperHud = false; // only when all five authored gauge PNGs load
     void* customStageUser = nullptr;
-    const uint32_t* (*customStageLine)(void*,int) = nullptr;
+    const uint32_t* (*customStageLine)(void*,int,const uint32_t*,bool) = nullptr;
     const uint32_t* (*customStageForeground)(void*,int) = nullptr;
     int (*customStageObjectY)(void*) = nullptr;
     // Camera snapshot travels with the actual CPS-2 latched object list.

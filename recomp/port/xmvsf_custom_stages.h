@@ -4,6 +4,7 @@
 #include "xmvsf_home.h"
 #include "xmvsf_fd_video.h"
 #include "xmvsf_stage_raster.h"
+#include "xmvsf_stage_flash.h"
 #include "xmvsf_honda_assets.h"
 #include "xmvsf_honda_fx.h"
 #include "xmvsf_blanka_stage.h"
@@ -29,6 +30,15 @@
 namespace port::xmvsf_home {
 class CustomStage {
     static constexpr int W=384,H=224,WorldW=768,WorldH=471;
+    stagefx::Flash flash_;
+    std::array<bool,H> stageVisible_{};
+    std::array<stagefx::Effect,H> stageEffects_{};
+    std::array<uint32_t,W> flashedBackground_{},flashedForeground_{};
+    const uint32_t* ApplyFlash(const uint32_t* source,int line,std::array<uint32_t,W>& buffer){
+        if(!source||stageEffects_[line].Identity())return source;
+        for(int x=0;x<W;++x)buffer[x]=stageEffects_[line].Apply(source[x]);
+        return buffer.data();
+    }
     struct Layer { Image image; std::string role,group; int x=0,y=0; };
     struct Cell { int x=0,y=0,w=16,h=16,state=-1; };
     struct FactoryCell { Cell cell; std::array<int,28> states; };
@@ -805,7 +815,7 @@ public:
         return true;
     }
     double LastPaintMs()const{return lastPaintMs_;}
-    void Clear(){vega_.Clear();balrog_.Clear();sagat_.Clear();bison_.Clear();dhalsim_.Clear();zangief_.Clear();chun_.Clear();ken_.Clear();blanka_.Clear();hondaWater_={};hondaFace_={};hondaSun_.clear();hondaClock_.Reset();hondaTraining_=false;hondaAlign_=false;hondaSelected_=0;hondaBottomPad_=hondaFirstArtRow_=0;hondaCameraMin_=-14;hondaOffsets_.clear();id_=0;layers_.clear();guileActors_.clear();wily_={};skyFill_={};natural_={};chimney_={};vapor_={};factoryCycle_.clear();factoryCells_.clear();wilyActors_.clear();sigmaFrames_.clear();sigmaHot_={};reaper_=Reaper{};boomerOffset_=boomerSpread_=0;boomer_={};fdVideo_.Clear();fdMask_.clear();fdSky_.clear();fdCombatStart_=~uint64_t(0);camera_={};profileCount_=0;profileSum_=profileMax_=lastPaintMs_=0;painted_=entered_=~uint64_t(0);}
+    void Clear(){flash_.Reset();stageVisible_.fill(false);stageEffects_.fill({});vega_.Clear();balrog_.Clear();sagat_.Clear();bison_.Clear();dhalsim_.Clear();zangief_.Clear();chun_.Clear();ken_.Clear();blanka_.Clear();hondaWater_={};hondaFace_={};hondaSun_.clear();hondaClock_.Reset();hondaTraining_=false;hondaAlign_=false;hondaSelected_=0;hondaBottomPad_=hondaFirstArtRow_=0;hondaCameraMin_=-14;hondaOffsets_.clear();id_=0;layers_.clear();guileActors_.clear();wily_={};skyFill_={};natural_={};chimney_={};vapor_={};factoryCycle_.clear();factoryCells_.clear();wilyActors_.clear();sigmaFrames_.clear();sigmaHot_={};reaper_=Reaper{};boomerOffset_=boomerSpread_=0;boomer_={};fdVideo_.Clear();fdMask_.clear();fdSky_.clear();fdCombatStart_=~uint64_t(0);camera_={};profileCount_=0;profileSum_=profileMax_=lastPaintMs_=0;painted_=entered_=~uint64_t(0);}
     bool Select(unsigned id){
         Clear();if(!id)return true;
         try{
@@ -892,9 +902,10 @@ public:
     void SetTraining(bool enabled){hondaTraining_=enabled;}
     void Prepare(const uint8_t* ram,size_t size,uint64_t frame){
         camera_=StageCamera::Read(ram,size);
+        stageVisible_.fill(false);stageEffects_.fill({});
         if(id_==9||id_==10||id_==11||id_==12||id_==13||id_==14||id_==15||id_==17||id_==18)hondaClock_.Observe(ram,size,camera_.active,hondaTraining_,frame);
         frame_=frame;painted_=~uint64_t(0);lastPaintMs_=0;
-        if(!camera_.active){entered_=fdCombatStart_=~uint64_t(0);boomer_.Restart();}
+        if(!camera_.active){flash_.Reset();entered_=fdCombatStart_=~uint64_t(0);boomer_.Restart();}
     }
     static void Latch(void* self,const uint8_t* ram,size_t size,uint64_t frame){
         if(self)static_cast<CustomStage*>(self)->Prepare(ram,size,frame);
@@ -910,14 +921,23 @@ public:
         return s.id_==9?HondaObjectYShift(s.camera_.y,s.hondaCameraMin_):0;
     }
     void PaintTopFog(uint32_t* dst,size_t count,unsigned width,unsigned height){
-        if(id_==12&&camera_.active&&Line(0))chun_.PaintFog(dst,count,width,height);
+        if(id_==12&&camera_.active&&Line(0))chun_.PaintFog(dst,count,width,height,stageVisible_,stageEffects_);
     }
     static const uint32_t* ForegroundScanline(void* self,int line){
         if(!self)return nullptr;
         auto& s=*static_cast<CustomStage*>(self);
         if((s.id_!=11&&s.id_!=13)||!s.Line(line))return nullptr;
-        return s.id_==13?s.zangief_.ForegroundLine(line):s.ken_.ForegroundLine(line);
+        const auto* source=s.id_==13?s.zangief_.ForegroundLine(line):s.ken_.ForegroundLine(line);
+        return s.ApplyFlash(source,line,s.flashedForeground_);
     }
-    static const uint32_t* Scanline(void* self,int line){return self?static_cast<CustomStage*>(self)->Line(line):nullptr;}
+    static const uint32_t* Scanline(void* self,int line,const uint32_t* palette,bool visible){
+        if(!self)return nullptr;
+        auto& s=*static_cast<CustomStage*>(self);
+        const auto* source=s.Line(line);
+        if(!source)return nullptr;
+        s.stageVisible_[line]=visible;
+        s.stageEffects_[line]=s.flash_.Observe(palette,s.frame_,s.camera_.phase);
+        return s.ApplyFlash(source,line,s.flashedBackground_);
+    }
 };
 }

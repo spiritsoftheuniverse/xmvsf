@@ -964,8 +964,9 @@ void Video::RenderLineAs(int line, uint32_t *out) {
         default: return false;
         }
     };
+    const bool stageVisible=enabled(1)||enabled(2)||enabled(3);
     const uint32_t* stage = width==384 && customStageLine && !layerProbe
-        ? customStageLine(customStageUser,line) : nullptr;
+        ? customStageLine(customStageUser,line,m_palette,stageVisible) : nullptr;
     const unsigned order[3] = {l0, l1, l2};
     if (layerProbe) {
         for (int which = 0; which < 3; which++) {
@@ -1012,11 +1013,11 @@ void Video::RenderLineAs(int line, uint32_t *out) {
         DrawObjects<kWide>(rasterLine, pens, priority, masks,
                            marking ? marks : nullptr, hudInk, stage!=nullptr);
     }
-    const uint32_t* foreground=stage && (layerMask & 1) && (control & layerMask & 0x0eu) && customStageForeground
+    const uint32_t* foreground=stage && (layerMask & 1) && stageVisible && customStageForeground
         ? customStageForeground(customStageUser,line):nullptr;
     for (int x = 0; x < width; x++) {
         if (captureObjectPens) captureObjectPens[x] = priority[x] == 31 ? pens[x] : 0xFFFFu;
-        out[x] = stage && (control & layerMask & 0x0eu) && pens[x]==0xbffu
+        out[x] = stage && stageVisible && pens[x]==0xbffu
             ? stage[x]&0xffffffu : m_palette[pens[x]];
         if (hudInk[x]) {
             // FBNeo's shineRGB uses 00RRGGBB; recomp's output is

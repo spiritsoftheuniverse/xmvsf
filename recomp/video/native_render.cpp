@@ -600,8 +600,9 @@ void Raster::Line(int line, const Layers &layers, const uint8_t *videoRam, const
         default: return false;
         }
     };
+    const bool stageVisible=on(1)||on(2)||on(3);
     const uint32_t* stage = width==384 && options.customStageLine
-        ? options.customStageLine(options.customStageUser,line) : nullptr;
+        ? options.customStageLine(options.customStageUser,line,m_colours,stageVisible) : nullptr;
     const unsigned order[3] = {l0, l1, l2};
     for (int n = 0; n < 3; n++) {
         if (!stage && order[n] && on(order[n])) {
@@ -625,10 +626,10 @@ void Raster::Line(int line, const Layers &layers, const uint8_t *videoRam, const
         DrawObjects(rasterLine, layers, options, width, pens, priority, masks,
                     marking ? marks : nullptr, hudInk, stunOcclusion, stage!=nullptr);
     }
-    const uint32_t* foreground=stage && (options.layerMask & 1) && (control & options.layerMask & 0x0eu) && options.customStageForeground
+    const uint32_t* foreground=stage && (options.layerMask & 1) && stageVisible && options.customStageForeground
         ? options.customStageForeground(options.customStageUser,line):nullptr;
     for (int x = 0; x < width; x++) {
-        out[x] = stage && (control & options.layerMask & 0x0eu) && pens[x]==kBackdrop
+        out[x] = stage && stageVisible && pens[x]==kBackdrop
             ? stage[x]&0xffffffu : m_colours[pens[x]];
         if (hudInk[x]) {
             // Original FBNeo white/electric-blue traveling shine, converting

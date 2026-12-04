@@ -1,6 +1,7 @@
 // Shopping District: verified authored CPS1 layers, native actors and post-HUD fog.
 #pragma once
 #include "xmvsf_stage_raster.h"
+#include "xmvsf_stage_flash.h"
 #include <array>
 #include <cmath>
 #include <cstdio>
@@ -331,9 +332,13 @@ public:
         }
         Fog(x,y,t);
     }
-    void PaintFog(uint32_t* dst,size_t count,unsigned width,unsigned height)const{
+    void PaintFog(uint32_t* dst,size_t count,unsigned width,unsigned height,
+                  const std::array<bool,H>& visible,const std::array<stagefx::Effect,H>& effects)const{
         if(!dst||width!=W||height!=H||count<size_t(W)*H||fog_.size()!=size_t(W)*H)return;
-        for(size_t n=0;n<fog_.size();++n)StageBlend(dst[n],fog_[n],255,255);
+        for(unsigned y=0;y<H;++y)if(visible[y])for(unsigned x=0;x<W;++x){
+            const size_t n=size_t(y)*W+x;
+            StageBlend(dst[n],effects[y].Apply(fog_[n]),255,255);
+        }
     }
 };
 }
