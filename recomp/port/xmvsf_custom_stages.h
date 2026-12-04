@@ -9,6 +9,7 @@
 #include "xmvsf_blanka_stage.h"
 #include "xmvsf_ken_stage.h"
 #include "xmvsf_chunli_stage.h"
+#include "xmvsf_zangief_stage.h"
 #include "xmvsf_boomer_sprites.h"
 #include <memory>
 #include <chrono>
@@ -51,6 +52,7 @@ class CustomStage {
     blanka_fx::State<Image> blanka_;
     ken_fx::State<Image> ken_;
     chun_fx::State<Image> chun_;
+    zangief_stage::State<Image> zangief_;
     struct Reaper {
         enum Motion{Idle,Smash,Slash,Ball,Hold};
         Motion motion=Idle;unsigned modeFrame=0,hoverFrame=0,decision=0,slashes=0,last=~0u,rng=1;
@@ -688,6 +690,8 @@ class CustomStage {
                 if(l->role=="skytop"||l->role=="skybottom")Tile(l->image,px+(l->role=="skytop"?-1:1)*int(elapsed/15),top+l->y);
                 else Draw(l->image,px,top+l->y);
             }
+        }else if(id_==13){
+            zangief_.Paint(pixels_,x,y);
         }else if(id_==12){
             chun_.Paint(pixels_,x,HondaDisplayY(y,chun_fx::CameraMin),elapsed,hondaClock_.victory,hondaClock_.Elapsed(frame_,elapsed));
         }else if(id_==11){
@@ -781,7 +785,7 @@ public:
         return true;
     }
     double LastPaintMs()const{return lastPaintMs_;}
-    void Clear(){chun_.Clear();ken_.Clear();blanka_.Clear();hondaWater_={};hondaFace_={};hondaSun_.clear();hondaClock_.Reset();hondaTraining_=false;hondaAlign_=false;hondaSelected_=0;hondaBottomPad_=hondaFirstArtRow_=0;hondaCameraMin_=-14;hondaOffsets_.clear();id_=0;layers_.clear();guileActors_.clear();wily_={};skyFill_={};natural_={};chimney_={};vapor_={};factoryCycle_.clear();factoryCells_.clear();wilyActors_.clear();sigmaFrames_.clear();sigmaHot_={};reaper_=Reaper{};boomerOffset_=boomerSpread_=0;boomer_={};fdVideo_.Clear();fdMask_.clear();fdSky_.clear();fdCombatStart_=~uint64_t(0);camera_={};profileCount_=0;profileSum_=profileMax_=lastPaintMs_=0;painted_=entered_=~uint64_t(0);}
+    void Clear(){zangief_.Clear();chun_.Clear();ken_.Clear();blanka_.Clear();hondaWater_={};hondaFace_={};hondaSun_.clear();hondaClock_.Reset();hondaTraining_=false;hondaAlign_=false;hondaSelected_=0;hondaBottomPad_=hondaFirstArtRow_=0;hondaCameraMin_=-14;hondaOffsets_.clear();id_=0;layers_.clear();guileActors_.clear();wily_={};skyFill_={};natural_={};chimney_={};vapor_={};factoryCycle_.clear();factoryCells_.clear();wilyActors_.clear();sigmaFrames_.clear();sigmaHot_={};reaper_=Reaper{};boomerOffset_=boomerSpread_=0;boomer_={};fdVideo_.Clear();fdMask_.clear();fdSky_.clear();fdCombatStart_=~uint64_t(0);camera_={};profileCount_=0;profileSum_=profileMax_=lastPaintMs_=0;painted_=entered_=~uint64_t(0);}
     bool Select(unsigned id){
         Clear();if(!id)return true;
         try{
@@ -828,6 +832,7 @@ public:
             case 10:blanka_.Load([](const std::string& path){return Png(path);});break;
             case 11:ken_.Load([](const std::string& path){return Png(path);});break;
             case 12:chun_.Load([](const std::string& path){return Png(path);});break;
+            case 13:zangief_.Load([](const std::string& path){return Png(path);});break;
             case 8:
                 for(const char* name:{"0000_groundA","0001_middleB","0002_middleA",
                                       "0003_bgB","0004_bgA"}){
@@ -885,8 +890,8 @@ public:
     static const uint32_t* ForegroundScanline(void* self,int line){
         if(!self)return nullptr;
         auto& s=*static_cast<CustomStage*>(self);
-        if(s.id_!=11||!s.Line(line))return nullptr;
-        return s.ken_.ForegroundLine(line);
+        if((s.id_!=11&&s.id_!=13)||!s.Line(line))return nullptr;
+        return s.id_==13?s.zangief_.ForegroundLine(line):s.ken_.ForegroundLine(line);
     }
     static const uint32_t* Scanline(void* self,int line){return self?static_cast<CustomStage*>(self)->Line(line):nullptr;}
 };
