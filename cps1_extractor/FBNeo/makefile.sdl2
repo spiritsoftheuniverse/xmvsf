@@ -6,6 +6,10 @@
 
 unexport
 
+# Explicit build phase; direct invocation starts at MAKELEVEL=0.
+SDL_BUILD_PHASE ?= prepare
+.DEFAULT_GOAL := all
+
 UNAME_S := $(shell uname -s)
 ifeq ($(UNAME_S),Darwin)
 DARWIN=1
@@ -94,6 +98,9 @@ endif
 incdir	= $(foreach dir,$(alldir),-I$(srcdir)$(dir)) -I$(objdir)dep/generated \
 		  -I/local/include -I$(srcdir)dep/sdl/include \
 		  -I$(srcdir)intf/input/sdl `sdl2-config --cflags`
+
+# Reuse tracked custom frontend headers rather than duplicate them.
+incdir += -iquote ../../dev/stable/buildtree/src/burner/sdl
 
 ifdef WINDOWS
 lib	= -lstdc++ `sdl2-config --libs` -lopengl32 -lSDL2_image -lm
@@ -339,16 +346,16 @@ vpath %.d 	$(foreach dir,$(alldir),$(objdir)$(dir)/ )
 
 .PHONY:	all init cleandep touch clean
 
-ifeq ($(MAKELEVEL),1)
+ifeq ($(SDL_BUILD_PHASE),prepare)
 ifdef DEPEND
 
 all:	init $(drvdep) $(autdep) $(autobj) $(autdrv)
-	@$(MAKE) -f makefile.sdl2 -s
+	@$(MAKE) -f makefile.sdl2 -s SDL_BUILD_PHASE=link all
 
 else
 
 all:	init $(autobj) $(autdrv)
-	@$(MAKE) -f makefile.sdl2 -s
+	@$(MAKE) -f makefile.sdl2 -s SDL_BUILD_PHASE=link all
 
 endif
 else
@@ -363,7 +370,7 @@ endif
 #
 #
 
-ifeq ($(MAKELEVEL),2)
+ifeq ($(SDL_BUILD_PHASE),link)
 
 $(objdir)drivers.o:		$(autdrv)
 	@echo Linking drivers...
@@ -396,7 +403,7 @@ endif
 endif
 endif
 
-ifeq ($(MAKELEVEL),1)
+ifeq ($(SDL_BUILD_PHASE),prepare)
 ifdef FORCE_UPDATE
 $(build_details.h): FORCE
 endif
@@ -414,7 +421,7 @@ ifdef	PERL
 		$(filter %.cpp,$(foreach file,$(drvsrc:.o=.cpp),$(foreach dir,$(alldir), \
 		$(firstword $(wildcard $(srcdir)$(dir)/$(file))))))
 else
-ifeq ($(MAKELEVEL),2)
+ifeq ($(SDL_BUILD_PHASE),link)
 	@echo
 	@echo Warning: Perl is not available on this system.
 	@echo $@ cannot be updated or created!
@@ -426,7 +433,7 @@ endif
 # Verify if driverlist.h needs to be updated
 #
 
-#ifeq ($(MAKELEVEL),1)
+#ifeq ($(SDL_BUILD_PHASE),prepare)
 #ifdef FORCE_UPDATE
 #$(driverlist.h): FORCE
 #endif
@@ -538,7 +545,7 @@ $(pgm_sprite.h):	pgm_sprite_create.cpp
 	@$(subst $(srcdir),$(objdir),$(<D))/$(<F:.cpp=.exe) >$@
 
 
-ifeq ($(MAKELEVEL),2)
+ifeq ($(SDL_BUILD_PHASE),link)
 ifdef DEPEND
 
 include	$(alldep)
@@ -554,7 +561,7 @@ endif
 # to avoid parallization issues on fresh builds.
 #
 
-ifeq ($(MAKELEVEL),1)
+ifeq ($(SDL_BUILD_PHASE),prepare)
 
 %.o:	%.cpp
 	@echo Compiling $<...
@@ -579,6 +586,7 @@ else
 	@$(AS) $(ASFLAGS) $< -o $@
 
 %.o:
+	$(if $(strip $<),,$(error No source prerequisite for $@))
 	@echo Compiling $<...
 	@$(CC) $(CXXFLAGS) -c $< -o $@
 
