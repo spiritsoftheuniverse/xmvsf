@@ -427,6 +427,8 @@ INT32 Cps1Frame()
 	return 0;
 }
 
+#include "../../../../../../cps2_extractor/cps2_practice.h"
+
 INT32 Cps2Frame()
 {
 	INT32 nDisplayEnd, nNext;									// variables to keep track of executed 68K cyles
@@ -449,6 +451,7 @@ INT32 Cps2Frame()
 	nCpsCycles = (INT32)(((INT64)nCPS68KClockspeed * nBurnCPUSpeedAdjust) / 0x0100);
 	SekOpen(0);
 	SekSetCyclesScanline(nCpsCycles / nCpsNumScanlines);
+    cps2_extract::practiceBeforeFrame(); // refill before native hits, never suppress hit processing
 
 	CpsRwGetInp();											// Update the input port values
 

@@ -11,6 +11,10 @@ Use matching FBNeo parent ROM in cps2_extractor/rom/mshvsf.zip or rom/mshvsf.zip
 
 Enter combat and press F9 to start. Play naturally, then press F9 again to stop. Each session gets a numbered shot folder under captures/<driver>. No fixed duration, no PNGs, screenshots, layer redraws, or terminal triggers. F9 remains QuickState outside explicitly enabled donor runs. Normal driver exit closes the session. Capture ignores speculative run-ahead frames and includes real skipped-video frames. STATUS.txt and console report recording/completion. Stop before copying the files.
 
+## Practice aids
+
+Both teams refill health before each real combat frame; native damage, hit reactions and hit effects still occur. The round clock is held by default for uninterrupted versus capture. This only applies to the explicitly launched CPS2 extractor and supported parent drivers; menus and other FBNeo sessions are unaffected. Extremely large single-frame lethal hits may still KO; no native damage code is patched. To disable either aid, set `$env:CPS2_INFINITE_HEALTH = "0"` or `$env:CPS2_INFINITE_TIME = "0"` before RUN. Captures from this setup are for effect discovery, not unmodified damage/timer measurements.
+
 ## Evidence format
 
 - frames.tsv: sample ID, emulated frame, driver, whether drawn, bytes per pixel, active object bank.

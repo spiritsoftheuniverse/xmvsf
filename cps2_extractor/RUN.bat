@@ -27,6 +27,9 @@ set "CPS2_CAPTURE_DIR=%~dp0captures\%GAME%"
 if not exist "%CPS2_CAPTURE_DIR%" mkdir "%CPS2_CAPTURE_DIR%"
 set "CPS1_CAPTURE_DIR="
 set "XM44_CAPTURE="
+if not defined CPS2_INFINITE_HEALTH set "CPS2_INFINITE_HEALTH=1"
+if not defined CPS2_INFINITE_TIME set "CPS2_INFINITE_TIME=1"
+echo Practice aids: health=%CPS2_INFINITE_HEALTH% time=%CPS2_INFINITE_TIME%
 echo F9 starts and stops continuous native data capture. No screenshots.
 pushd "%~dp0runtime" || exit /b 1
 fbneo.exe %GAME% -joy
