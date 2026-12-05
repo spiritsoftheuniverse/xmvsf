@@ -282,11 +282,13 @@ void RegisterGame() {
         akumaMechanics.before(machine.ram.data(),machine.cpu.rom,machine.cpu.romSize,
             static_cast<unsigned>(machine.frame+1),AkumaV4Live());
         bisonAirDash.before(machine.ram.data(),machine.cpu.rom,machine.cpu.romSize,
+            machine.players[0],machine.players[1],AkumaV4Live(),
+            bisonNormals.chainReady(machine.ram.data(),0),bisonNormals.chainReady(machine.ram.data(),1));
+        bisonNormals.before(machine.ram.data(),machine.cpu.rom,machine.cpu.romSize,
             machine.players[0],machine.players[1],AkumaV4Live());
         xmvsf_fx::Begin(machine); // presentation observer, no guest writes
         XmvsfWhiffMeterBefore(AkumaV4Live());
         StormGrabBefore(machine,AkumaV4Live());
-        bisonNormals.before(machine.ram.data(),AkumaV4Live());
         xmvsf_f10::Capture::Get().BeforeCpu(machine);
     };
     // (the training aids see what the frame did before the cheats put things back)
@@ -299,7 +301,7 @@ void RegisterGame() {
             Ram8(xmvsf::kChoosing + xmvsf::kChoosingSize),
             Ram8(xmvsf::kFight), static_cast<unsigned>(machine.frame),
             Ram8(xmvsf::kPlaying) != 0 && machine.video.hudShock);
-        bisonNormals.after(machine.ram.data()); // native hitstop reaction / temporary SJ selector
+        bisonNormals.after(machine.ram.data()); // native hitstop reaction / SJ contact ledger
         bisonAirDash.after(machine.ram.data()); // preserve native dash-only floor hold
         StormGrabAfter(machine); // before the native dizzy/replay observers
         xmvsf_fx::End(machine); // committed events before any gauge refund/refill
@@ -363,6 +365,10 @@ void RegisterGame() {
                 ar.Pod(old);
             }
         }
+        constexpr uint32_t bisonNormalsMark=0x424e5231u;
+        if(ar.Saving()||ar.NextMark(bisonNormalsMark)){
+            ar.Mark(bisonNormalsMark);ar.Pod(bisonNormals);
+        }else bisonNormals={};
         XmvsfWhiffMeterState(ar); // preserve deferred contact awards through rollback
         constexpr uint32_t lightningMark=0x4c495434u;
         if(ar.Saving()||ar.NextMark(lightningMark)){

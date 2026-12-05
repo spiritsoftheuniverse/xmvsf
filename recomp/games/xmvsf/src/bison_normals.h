@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <type_traits>
 
 namespace cps2recomp::xmvsf_bison_normals {
 inline unsigned w(const uint8_t* r,unsigned p){return unsigned(r[p])*256+r[p+1];}
@@ -23,8 +24,10 @@ inline bool secondHK(const uint8_t* r,unsigned p){
         w(r,p+0x70)==0x18&&l(r,p+0x34)==0x0e55ec&&
         (r[p+0x64]&0x80)&&w(r,p+0x10)>=w(r,p+0x254);
 }
-inline bool verticalReaction(uint8_t* r,unsigned p,unsigned v,unsigned oldHp){
-    if(!secondHK(r,p)||w(r,v+0x210)>=oldHp||w(r,v+0x210)==0||
+inline bool verticalReaction(uint8_t* r,unsigned p,unsigned v,unsigned oldStop){
+    // Training HP can be pinned at one forever. Fresh native hitstop
+    // plus reaction source/substate proves contact even at the HP floor.
+    if(!secondHK(r,p)||r[v+0x85]<=oldStop||w(r,v+0x210)==0||
        w(r,v+6)!=0x0c||w(r,v+8)!=0||r[v+0x85]==0||
        (l(r,v+0x88)&0xffffff)!=(0xff0000|p)||
        w(r,v+0x60)!=0x1c04||w(r,v+0xe0)!=0x0030||
@@ -35,53 +38,140 @@ inline bool verticalReaction(uint8_t* r,unsigned p,unsigned v,unsigned oldHp){
     sw(r,v+0xe0,0x0230);
     sw(r,v+0xa4,0x0400);
     sw(r,v+0xac,0x1e00);
-    sw(r,v+0xec,0xfff8);
-    sw(r,v+0x126,0x000b);
+    sw(r,v+0xec,0xfff4); // -12 native initial Y, between donor -8 and Bison HP -16
+    sw(r,v+0x126,0x000e);
     sw(r,v+0x128,0);
     sl(r,v+0x12a,0xfffed000);
     sl(r,v+0x14,0);sl(r,v+0x18,0);sl(r,v+0x1c,0);sl(r,v+0x20,0x6000);
     return true;
 }
-// Candidate character-specific magic-series selector. Observed 04
-// for Bison and 05 for Magneto across all captured movement states.
-// Restrict the experimental substitution to superjump locomotion,
-// superjump normal attacks and a dash with superjump origin.
-inline bool sjSelector(const uint8_t* r,unsigned p){
-    if(w(r,p+0x52)!=Bison||w(r,p+6)||!w(r,p)||
-       r[p+0xab]!=4||!r[p+0xaa])return false;
-    const unsigned mode=w(r,p+0xa0),action=w(r,p+0x60);
-    if(r[p+0xa0]==0x1a||r[p+0xa0]==0x1c)return true;
-    if(mode==0x3c1c)return true;
-    if(r[p+0xa0]==0x28&&(mode&255)==0x1c&&
-       ((action&0xff00)==0x1800||(action&0xff00)==0x1a00))return true;
-    return false;
+
+inline int normalIndex(unsigned action){
+    const unsigned group=action&0xff00,off=action&255;
+    if((group!=0x1800&&group!=0x1a00)||off>4||(off&1))return -1;
+    return int(off/2+(group==0x1a00?3:0));
 }
+inline bool liveAir(const uint8_t* r,unsigned p){
+    return w(r,p+0x52)==Bison&&w(r,p)&&r[p+3]&&w(r,p+6)==0&&
+           w(r,p+0x10)<w(r,p+0x254);
+}
+inline bool sjNormal(const uint8_t* r,unsigned p){
+    return liveAir(r,p)&&r[p+0xa0]==0x28&&r[p+0xaa]!=0&&normalIndex(w(r,p+0x60))>=0;
+}
+inline bool dashActive(const uint8_t* r,unsigned p){
+    return liveAir(r,p)&&r[p+0xa0]==0x3c&&(w(r,p+0x60)&0xff00)==0x3600&&
+           w(r,p+0x4e)<=24;
+}
+inline unsigned bitFor(int i){return i>=0&&i<6?1u<<unsigned(i):0;}
+inline int choose(unsigned mask){
+    // Strongest new normal wins, like the native simultaneous-input priority.
+    for(int i=5;i>=0;--i)if(mask&bitFor(i))return i;
+    return -1;
+}
+inline bool span(unsigned n,unsigned p,unsigned bytes){return p<=n&&bytes<=n-p;}
+// Start the original Bison normal from its native action table. This
+// explicitly opens the normal cancel rather than guessing a style byte.
+// Exact observed first-frame layout from 3097/3116/3463/3490/3732;
+// actual hit resolution, animation stepping, motion and recovery stay native.
+inline bool startNormal(uint8_t* r,unsigned p,const uint8_t* rom,unsigned n,int i,bool fromDash){
+    if(!rom||!liveAir(r,p)||r[p+0x85]||i<0||i>=6||
+       !(fromDash?dashActive(r,p):sjNormal(r,p)))return false;
+    const unsigned group=i<3?0x18:0x1a,selector=unsigned(i%3)*2;
+    if(!span(n,0x08a918+Bison*2,4))return false;
+    const unsigned table=l(rom,0x08a918+Bison*2);
+    if(!table||!span(n,table,group+2))return false;
+    const unsigned off=w(rom,table+group);
+    if(!off||!span(n,table+off,selector+2))return false;
+    const unsigned section=table+off,entry=w(rom,section+selector);
+    if(!entry||!span(n,section+entry,32))return false;
+    const unsigned frame=section+entry;
+    constexpr unsigned observed[]={0xe5908,0xe595c,0xe59c0,0xe5a14,0xe5a78,0};
+    if((observed[i]&&frame!=observed[i])||w(rom,frame+4)!=0x28)return false;
+    const unsigned boxBase=l(r,p+0x68),boxIndex=w(rom,frame+14);
+    if(!span(n,boxBase,16)||boxIndex>(n-boxBase-16)/16)return false;
+    const unsigned box=boxBase+boxIndex*16;
+    // Preserve +14..+20 (including downward velocity), position and
+    // superjump/air-dash use flags. No synthetic hit or opponent mutation.
+    sl(r,p+0x34,frame);sl(r,p+0x38,frame+16);
+    sw(r,p+0x3c,w(rom,frame));sw(r,p+0x3e,w(rom,frame+2));
+    sl(r,p+0x40,l(rom,frame+4));sl(r,p+0x62,l(rom,frame+8));
+    sw(r,p+0x66,w(rom,frame+12));
+    for(unsigned j=0;j<16;j+=4)sl(r,p+0x70+j,l(rom,box+j));
+    sw(r,p+0x60,(group<<8)|selector);sw(r,p+8,0);
+    sw(r,p+0x80,(0x0c+unsigned(i))<<8);
+    sw(r,p+0xa0,fromDash?0x283c:0x2828);
+    const unsigned kind=i<3?0x0400:0x0402;
+    sw(r,p+0xa4,kind);sw(r,p+0xa6,0x0401+unsigned(i%3));
+    sw(r,p+0xa8,0x0600);sw(r,p+0xd2,0x0090);
+    return true;
+}
+struct Lane {
+    unsigned lastAction=0,lastMode=0,previous=0,blocked=0,spent=0,pending=0;
+    bool connected=false;
+    void observe(const uint8_t* r,unsigned p){
+        if(!liveAir(r,p)){*this=Lane{};return;}
+        const unsigned a=w(r,p+0x60),mode=r[p+0xa0];
+        if(mode==0x3c&&lastMode!=0x3c){spent=0;pending=0;connected=false;}
+        if(a!=lastAction||mode!=lastMode){
+            connected=false;pending=0;
+            if(sjNormal(r,p))spent|=bitFor(normalIndex(a));
+        }
+        lastAction=a;lastMode=mode;
+    }
+};
 struct Frame {
-    unsigned ids[2]{},hp[2]{};
-    bool borrowed[2]{},live=false;
-    void before(uint8_t* r,bool enabled){
-        *this=Frame{};
-        if(!enabled||!r)return;
+    Lane lanes[2]{};
+    unsigned ids[2]{},stop[2]{};
+    bool live=false;
+    bool chainReady(const uint8_t* r,unsigned side) const{
+        return sjNormal(r,actor(side))&&lanes[side].connected&&
+               lanes[side].lastAction==w(r,actor(side)+0x60);
+    }
+    void before(uint8_t* r,const uint8_t* rom,unsigned n,uint16_t& p1,uint16_t& p2,bool enabled){
+        if(!enabled||!r){*this=Frame{};return;}
         live=true;
+        uint16_t* inputs[]={&p1,&p2};
         for(unsigned s=0;s<2;++s){
             const unsigned p=actor(s);
-            ids[s]=w(r,p+0x52);hp[s]=w(r,p+0x210);
-            if(sjSelector(r,p)){r[p+0xab]=5;borrowed[s]=true;}
+            ids[s]=w(r,p+0x52);stop[s]=r[p+0x85];
+            auto& a=lanes[s];a.observe(r,p);
+            if(!liveAir(r,p))continue;
+            const unsigned raw=*inputs[s],fresh=((raw&~a.previous)>>4)&63;
+            a.previous=raw;a.blocked&=raw;
+            *inputs[s]=uint16_t(raw&~a.blocked);
+            const bool fromDash=dashActive(r,p);
+            const bool chain=sjNormal(r,p)&&a.connected;
+            // PPP is owned exclusively by the dash recognizer.
+            if((raw&0x70)==0x70)continue;
+            if(!fromDash&&!chain)continue;
+            const unsigned candidates=fresh&~a.spent;
+            if(candidates)a.pending=bitFor(choose(candidates));
+            if(!a.pending||r[p+0x85])continue;
+            const int i=choose(a.pending&~a.spent);
+            if(i>=0&&startNormal(r,p,rom,n,i,fromDash)){
+                a.spent|=bitFor(i);a.blocked|=raw&(bitFor(i)<<4);
+                *inputs[s]=uint16_t(raw&~a.blocked);
+                a.connected=false;a.pending=0;
+                a.lastMode=r[p+0xa0];a.lastAction=w(r,p+0x60);
+                if(std::getenv("XMVSF_BISON_DASH_TRACE"))
+                    std::fprintf(stderr,"XMVSF BISON %s side=%u action=%04X\n",
+                        fromDash?"DASH_NORMAL_CANCEL":"SJ_CHAIN",s+1,a.lastAction);
+            }
         }
     }
     void after(uint8_t* r){
         if(!live||!r)return;
         for(unsigned s=0;s<2;++s){
-            const unsigned p=actor(s);
-            if(borrowed[s]&&w(r,p+0x52)==Bison&&r[p+0xab]==5)r[p+0xab]=4;
-        }
-        for(unsigned s=0;s<2;++s){
             const unsigned p=actor(s),v=actor(s^1);
+            auto& a=lanes[s];a.observe(r,p);
             if(ids[s]!=Bison||w(r,v+0x52)!=ids[s^1])continue;
-            if(verticalReaction(r,p,v,hp[s^1])&&std::getenv("XMVSF_BISON_DASH_TRACE"))
-                std::fprintf(stderr,"XMVSF BISON STANDING HK SECOND POP side=%u profile=0230\n",s+1);
+            if(verticalReaction(r,p,v,stop[s^1])&&std::getenv("XMVSF_BISON_DASH_TRACE"))
+                std::fprintf(stderr,"XMVSF BISON STANDING HK SECOND POP side=%u profile=0230 vy=-12\n",s+1);
+            if(sjNormal(r,p)&&r[v+0x85]>stop[s^1]&&w(r,v+6)==0x0c&&
+               (l(r,v+0x88)&0xffffff)==(0xff0000|p))a.connected=true;
         }
         live=false;
     }
 };
+static_assert(std::is_trivially_copyable_v<Frame>);
 } // namespace cps2recomp::xmvsf_bison_normals

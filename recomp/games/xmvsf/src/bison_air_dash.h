@@ -64,24 +64,25 @@ inline bool resolve(const uint8_t* rom,unsigned n,Pose p,unsigned& frame){
     frame=section+entry;
     return frame==p.observedFrameRecord;
 }
-inline bool eligible(const uint8_t* r,unsigned p){
-    const unsigned mode=r[p+0xa0];
-    if(w(r,p+0x52)!=kBison||w(r,p+6)||r[p+0x85]||w(r,p+8)!=2||
-       (mode!=6&&mode!=0x1c)||w(r,p+0x10)>=0x1d8||r[p+0x131])return false;
-    const unsigned action=w(r,p+0x60);
-    // Ordinary and superjump locomotion only, never flight, attack or hitstun.
-    if(!(action==0x0200||action==0x0202||action==0x0204||
-         action==0x020c||action==0x020e||action==0x0210||
-         action==0x0214||action==0x0216))return false;
-    return true;
+inline bool eligible(const uint8_t* r,unsigned p,bool confirmedNormal=false){
+    const unsigned mode=r[p+0xa0],action=w(r,p+0x60);
+    if(w(r,p+0x52)!=kBison||w(r,p+6)||r[p+0x85]||
+       w(r,p+0x10)>=0x1d8||r[p+0x131])return false;
+    if(confirmedNormal&&mode==0x28&&r[p+0xaa]&&
+       ((action&0xff00)==0x1800||(action&0xff00)==0x1a00)&&
+       (action&255)<=4&&!(action&1))return true;
+    if(w(r,p+8)!=2||(mode!=6&&mode!=0x1c))return false;
+    return action==0x0200||action==0x0202||action==0x0204||
+           action==0x020c||action==0x020e||action==0x0210||
+           action==0x0212||action==0x0214||action==0x0216;
 }
 inline unsigned dashDirection(unsigned input,bool facingRight){
     const unsigned dir=input&15;
     return dir?dir:(facingRight?kRight:kLeft);
 }
-inline bool begin(uint8_t* r,unsigned p,const uint8_t* rom,unsigned n,unsigned input){
-    if(!eligible(r,p))return false;
-    const unsigned mode=r[p+0xa0];
+inline bool begin(uint8_t* r,unsigned p,const uint8_t* rom,unsigned n,unsigned input,bool confirmedNormal=false){
+    if(!eligible(r,p,confirmedNormal))return false;
+    const unsigned mode=r[p+0xa0]==0x28?0x1c:r[p+0xa0];
     const bool right=(r[p+0x4b]&1)!=0;
     const unsigned dir=dashDirection(input,right);
     const Pose selected=pose(dir,right);
@@ -105,8 +106,11 @@ inline bool begin(uint8_t* r,unsigned p,const uint8_t* rom,unsigned n,unsigned i
     r[p+0x4c]=uint8_t(directionCode(dir,right));
     sw(r,p+0x4e,24); // donor 22 after its first two native movement ticks
     sw(r,p+0xa0,0x3c00|mode);
-    sw(r,p+0xa2,1); // observed native dash substate, not the facing byte
+    sw(r,p+0xa2,(w(r,p+0xa2)&0xff00)|(right?1:0));
+    sw(r,p+8,2);sw(r,p+0x62,(dir&12)?0x9000:0x8000);
+    sw(r,p+0x64,0);sw(r,p+0xa8,0);sw(r,p+0xd2,0x0088);
     r[p+0x131]=1; // native airborne dash-used byte, observed 0 -> 1
+    r[p+0x132]=1; // donor dash entry marker
     return true;
 }
 // Input arbitration is scoped to an eligible Bison jump. A staggered
@@ -122,7 +126,7 @@ struct Controller {
     InputLane lanes[2]{};
     uint16_t original[2]{};
     bool filtered=false;
-    unsigned route(uint8_t* r,const uint8_t* rom,unsigned n,unsigned side,unsigned raw){
+    unsigned route(uint8_t* r,const uint8_t* rom,unsigned n,unsigned side,unsigned raw,bool confirmedNormal=false){
         const unsigned p=0x4000+side*0x400,id=w(r,p+0x52);
         auto& a=lanes[side];
         if(id!=a.lastId){a=InputLane{};a.lastId=id;}
@@ -134,10 +138,10 @@ struct Controller {
         a.blocked&=raw; // only release the original consumed buttons individually
         const unsigned input=raw&~a.blocked;
         if(w(r,p+0x10)>=0x1d8)a.used=false;
-        const bool ready=!a.used&&eligible(r,p);
+        const bool ready=!a.used&&eligible(r,p,confirmedNormal);
         const bool chord=(input&kPunch)==kPunch;
         const bool edge=(prior&kPunch)!=kPunch;
-        if(ready&&chord&&edge&&begin(r,p,rom,n,input)){
+        if(ready&&chord&&edge&&begin(r,p,rom,n,input,confirmedNormal)){
             a.pending=0;a.used=true;a.blocked|=raw&kAttack;
             if(std::getenv("XMVSF_BISON_DASH_TRACE"))
                 std::fprintf(stderr,"XMVSF BISON DASH side=%u action=%04X dir=%X vx=%08X vy=%08X timer=%u\n",
@@ -156,10 +160,10 @@ struct Controller {
         }
         return input;
     }
-    void before(uint8_t* r,const uint8_t* rom,unsigned n,uint16_t& p1,uint16_t& p2,bool enabled){
+    void before(uint8_t* r,const uint8_t* rom,unsigned n,uint16_t& p1,uint16_t& p2,bool enabled,bool chain1=false,bool chain2=false){
         if(!enabled||!r){*this=Controller{};return;}
         original[0]=p1;original[1]=p2;filtered=true;
-        p1=uint16_t(route(r,rom,n,0,p1));p2=uint16_t(route(r,rom,n,1,p2));
+        p1=uint16_t(route(r,rom,n,0,p1,chain1));p2=uint16_t(route(r,rom,n,1,p2,chain2));
     }
     // Native mode 3C has its own near-floor hold (Magneto Y=456.x).
     // Bound only a still-live downward dash if Bison's native movement
