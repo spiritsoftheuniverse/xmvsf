@@ -175,5 +175,86 @@ int main(){
         d=a.evaluate(r,0x4000,0x4400,true,true,0);
         assert(!d.velocityWritten&&rawFixed(r,0x401c)==0xffee3600);
     }
+    // F9 20261205-172604: Gambit stays above native floor 472 for
+    // all 591 frames 10247..10837. First flight is 1C18/0230;
+    // eight regular-jump HPs subsequently settle to 1C16/0220,
+    // VY=FFF90800 (last FFF9B800). Native LP relaunch must not
+    // erase airborne FS eligibility or grant it to grounded heavies.
+    {
+        init();Actor a;auto* r=ram.data();
+        setWord(r,0x4452,2);setWord(r,0x4440,0x21);
+        setWord(r,0x4410,242);setWord(r,0x44aa,0x0204);
+        setWord(r,0x4460,0x1804);
+        setWord(r,0x4010,178);setWord(r,0x40aa,4);
+        setWord(r,0x4008,0);
+        a.evaluate(r,0x4000,0x4400,true,true,0);
+        setWord(r,0x4008,2);
+        a.evaluate(r,0x4000,0x4400,true,true,0);
+        assert(a.postFlightNeedsNativeLanding&&a.airFlightHistoryUntilLanding);
+        for(unsigned i=0;i<8;++i){
+            // Fresh jumping LP (capture 10269/10279 and later loops).
+            setWord(r,0x4410,436);setWord(r,0x44aa,4);
+            setWord(r,0x4460,0x1800);setWord(r,0x4010,420);
+            a.evaluate(r,0x4000,0x4400,true,true,1);
+            setWord(r,0x4008,0);
+            setWord(r,0x4060,0x1c14);setWord(r,0x40e0,0x210);
+            auto d=a.evaluate(r,0x4000,0x4400,true,true,0);
+            assert(d.hitConfirmed&&!a.fsConditionalPending);
+            setWord(r,0x4008,2);setFixed(r,0x4014,0);
+            setFixed(r,0x401c,0xfffbc700);
+            d=a.evaluate(r,0x4000,0x4400,true,true,0);
+            assert(!d.velocityWritten&&!a.postFlightNeedsNativeLanding);
+            assert(a.airFlightHistoryUntilLanding);
+            // Attacker landing does not erase the still-airborne victim's
+            // history. A grounded HP after the relaunch remains native.
+            setWord(r,0x4410,472);setWord(r,0x4460,0);
+            a.evaluate(r,0x4000,0x4400,true,true,0);
+            if(i==0){
+                setWord(r,0x4460,0x1004);
+                a.evaluate(r,0x4000,0x4400,true,true,4);
+                setWord(r,0x4008,0);setWord(r,0x4060,0x1c16);
+                setWord(r,0x40e0,0x220);
+                d=a.evaluate(r,0x4000,0x4400,true,true,0);
+                assert(d.hitConfirmed&&!a.fsConditionalPending&&!a.pendingSevere);
+                setWord(r,0x4008,2);
+                setFixed(r,0x4014,0x00066200);setFixed(r,0x401c,0xffee3600);
+                d=a.evaluate(r,0x4000,0x4400,true,true,0);
+                assert(!d.velocityWritten&&rawFixed(r,0x401c)==0xffee3600);
+                setWord(r,0x4460,0);
+                a.evaluate(r,0x4000,0x4400,true,true,0);
+            }
+            // MP is native and cannot consume historical FS authorization.
+            setWord(r,0x4410,395);setWord(r,0x4460,0x1802);
+            a.evaluate(r,0x4000,0x4400,true,true,2);
+            setWord(r,0x4010,387);setWord(r,0x4008,0);
+            setWord(r,0x4060,0x1c16);setWord(r,0x40e0,0x220);
+            d=a.evaluate(r,0x4000,0x4400,true,true,0);
+            assert(d.hitConfirmed&&!a.fsConditionalPending);
+            setWord(r,0x4008,2);setFixed(r,0x4014,0);
+            setFixed(r,0x401c,0xfff97d00);
+            d=a.evaluate(r,0x4000,0x4400,true,true,0);
+            assert(!d.velocityWritten&&a.airFlightHistoryUntilLanding);
+            // Actual regular-jump HP at 10327 -> 10337 (and repeats).
+            setWord(r,0x4410,377);setWord(r,0x4460,0x1804);
+            a.evaluate(r,0x4000,0x4400,true,true,4);
+            setWord(r,0x4010,362);setWord(r,0x4008,0);
+            d=a.evaluate(r,0x4000,0x4400,true,true,0);
+            assert(d.hitConfirmed&&a.fsConditionalPending&&!a.fsPendingOriginGrounded);
+            setWord(r,0x4008,2);setWord(r,0x4010,355);
+            setFixed(r,0x4014,0x000f6600);setFixed(r,0x401c,0xfff90800);
+            d=a.evaluate(r,0x4000,0x4400,true,true,0);
+            assert(d.velocityWritten&&rawFixed(r,0x401c)==reference::flightVY());
+            assert(a.postFlightNeedsNativeLanding&&a.airFlightHistoryUntilLanding);
+        }
+        // Actual victim landing clears BOTH authorities and every pending
+        // conversion. Neither a later standing heavy nor a first unrelated
+        // jump heavy can reuse the preceding combo's FS authorization.
+        setWord(r,0x4010,472);setWord(r,0x40aa,4);
+        setWord(r,0x4006,0);setWord(r,0x4008,0);
+        setWord(r,0x4410,472);setWord(r,0x4460,0);
+        a.evaluate(r,0x4000,0x4400,true,true,0);
+        assert(!a.airFlightHistoryUntilLanding&&!a.postFlightNeedsNativeLanding);
+        assert(!a.fsConditionalPending&&!a.pendingSevere);
+    }
     // Source parity and actual match sequences need local replay testing.
 }
