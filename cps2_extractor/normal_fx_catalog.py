@@ -1,4 +1,4 @@
-"""Three source-verified normal hit sequences from capture 20261205-031941.
+"""Curated wide hit-spark sequences from capture 20261205-031941.
 No page filtering: preserve the complete recorded OAM spans, including shared fill.
 """
 import argparse, base64, hashlib, json, struct, webbrowser, zipfile
@@ -10,6 +10,12 @@ SEQUENCES = {
     "spark_A": [(491,194,205),(492,194,213),(493,194,213),(494,194,199),(495,194,201),(496,194,194)],
     "spark_B": [(201,187,214),(202,187,196),(203,187,196),(204,187,193),(205,187,192),(206,187,190)],
     "spark_C": [(272,186,213),(273,186,233),(274,186,192),(275,186,200),(276,186,191),(277,186,187)],
+    # Complete six-stage matches of the accepted tile-layout families,
+    # using actual captured palette 6 or 8, not synthesized recolors.
+    "spark_A_palette6": [(12032,244,255),(12033,241,260),(12034,246,265),(12035,246,251),(12036,245,252),(12037,232,232)],
+    "spark_B_palette6": [(13890,217,244),(13891,217,226),(13892,217,226),(13893,217,223),(13894,217,222),(13895,210,213)],
+    "spark_C_palette6": [(5679,217,244),(5680,217,264),(5681,218,224),(5682,218,232),(5683,217,222),(5684,217,218)],
+    "spark_C_blue": [(19069,204,231),(19070,204,251),(19071,208,214),(19072,203,217),(19073,201,206),(19074,199,200)],
 }
 EXPECTED = {
     "frames.tsv":"65e69adc68703ca7e5983e7651c2039eb157f31fac04b7551906386bf4423797",
@@ -97,7 +103,7 @@ def catalog(source,out):
         manifest={"source":"analysis-20261205-031941.zip","dataset":"normal-hits-complete-v1","categories":CATEGORIES,"items":items}
         (out.parent/"normal_fx.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
         out.write_text((ROOT/"fx_review.html").read_text(encoding="utf-8").replace("__CATALOG__",json.dumps(manifest,separators=(",",":"))),encoding="utf-8")
-        print("Three complete native sequences, 18 PNGs, zero missing tiles:",out,flush=True)
+        print(f"{len(items)} complete native sequences, {sum(len(i['frames']) for i in items)} PNGs, zero missing tiles: {out}",flush=True)
     finally:
         if archive: archive.close()
 
