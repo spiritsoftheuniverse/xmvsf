@@ -4,6 +4,7 @@
 #endif
 // Run module
 #include "burner.h"
+extern bool CPS2ExtractToggle();
 #include "xmvsf_stage87_164_host_replay.h" // must precede native reload and Training menu handlers
 #include "xmvsf_stage87_55_rule_mode.h" // restore recorded Tournament/Classic host selection
 #include <cstdio>
@@ -901,6 +902,11 @@ int RunMessageLoop()
             // can consume its SDL event. Shift+F9 is the legacy quick-save.
             // Keep event.repeat suppressed to prevent repeated toggles.
             if(event.type==SDL_KEYDOWN && event.key.keysym.sym==SDLK_F9){
+                const char* driver=bDrvOkay?BurnDrvGetTextA(DRV_NAME):nullptr;
+                if(driver && std::strcmp(driver,"mshvsf")==0 && std::getenv("CPS2_CAPTURE_DIR")) {
+                    if(!event.key.repeat) CPS2ExtractToggle();
+                    continue;
+                }
                 if(event.key.repeat==0){
                     if(event.key.keysym.mod & KMOD_SHIFT)
                         QuickState(0);

@@ -999,3 +999,9 @@ INT32 CpsRedraw()
 	return 0;
 }
 
+
+// MSHVSF raw capture: inert unless explicitly enabled and F9 starts recording.
+#include "mshvsf_capture.h"
+bool CPS2ExtractToggle() { return cps2_extract::toggle(); }
+void CPS2ExtractStop() { cps2_extract::stop(); }
+void CPS2ExtractFrame(bool drawn) { cps2_extract::capture(drawn); }

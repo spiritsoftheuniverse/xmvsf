@@ -1,5 +1,8 @@
 // CPS - Run
 #include "cps.h"
+#include "mshvsf_practice.h"
+extern void CPS2ExtractStop();
+extern void CPS2ExtractFrame(bool);
 #include "xmvsf_stage87_262_game_version.h"
 #include "../../../burner/sdl/xmvsf_stage87_98_latency_trace.h" // XM87.98 native state probe
 #include "xmvsf_stage87_79_flight_trace.h" // XM87.79 read-only combat RAM capture
@@ -263,6 +266,7 @@ INT32 CpsRunInit()
 
 INT32 CpsRunExit()
 {
+    CPS2ExtractStop();
 	if (Cps == 2 || PangEEP || Cps1Qs == 1 || CpsBootlegEEPROM) EEPROMExit();
 
 	// Sound exit
@@ -511,6 +515,7 @@ INT32 Cps2Frame()
     xm8634Mark("BEFORE CPU OPEN");
 	SekOpen(0);
 	SekSetCyclesScanline(nCpsCycles / nCpsNumScanlines);
+    cps2_extract::practiceBeforeFrame();
     xm8634Mark("AFTER CPU OPEN");
 
     xm8634Mark("BEFORE CPS INPUT READ");
@@ -1379,6 +1384,7 @@ INT32 Cps2Frame()
         XM8798Latency::state().afterDraw();
 	}
     xm8634Mark("AFTER CPS DRAW");
+    CPS2ExtractFrame(pBurnDraw != NULL);
 
 	LatchCpsFrg();										// Latch the f-regs
 
