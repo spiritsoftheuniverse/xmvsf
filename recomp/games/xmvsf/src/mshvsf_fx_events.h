@@ -108,9 +108,13 @@ inline bool ReadBox(M68K& c,uint32_t p,unsigned index,bool attack,Box& out){
     const uint32_t table=Ram32(p+xmvsf::kBoxTable)&0xffffffu;
     const uint32_t addr=table+(id&0x1fff)*8u;
     if(!table||addr+7>=c.romSize)return false;
-    const int w=c.Read(addr+2,1),h=c.Read(addr+6,1);
+    // Direct data ROM bytes, as frame_data_capture.h: c.Read charges
+    // emulated bus waits. Presentation must never use a timed guest read.
+    if(!c.rom)return false;
+    const auto word=[&](uint32_t at){return unsigned(c.rom[at])*256u+c.rom[at+1];};
+    const int w=word(addr+2),h=word(addr+6);
     if(w<=0||h<=0||w>512||h>512)return false;
-    const int dx=static_cast<int16_t>(c.Read(addr,1)),dy=static_cast<int16_t>(c.Read(addr+4,1));
+    const int dx=static_cast<int16_t>(word(addr)),dy=static_cast<int16_t>(word(addr+4));
     const unsigned flip=Ram8(p+xmvsf::kFlip);
     const int x=static_cast<int16_t>(Ram16(p+xmvsf::kX))+((flip&1)?-dx:dx);
     const int y=static_cast<int16_t>(Ram16(p+xmvsf::kY))+((flip&2)?-dy:dy);
@@ -168,13 +172,9 @@ inline void End(Machine& m){
     armed=false;
     if(!Combat()){Reset();return;}
     for(unsigned s=0;s<2;++s){
-        const auto a=Sample(s,before[s]);const auto p=xmvsf::Player(s);
-        // Observe real gauge spend before the host training refill.
-        // An already-running super's internal steps do not restart it.
-        if(a.family==0x2e&&a.stock<before[s].stock){
-            pending.push_back({Kind::Charge,static_cast<int16_t>(Ram16(p+xmvsf::kX)),
-                static_cast<int16_t>(Ram16(p+xmvsf::kY))-56,0,(Ram8(p+xmvsf::kFlip)&1)==0});
-        }
+        const auto a=Sample(s,before[s]);
+        // Charge activation and placement are observed from the native
+        // displayed OAM in the SDL layer, not inferred from stock or fighter Y.
         previous[s]=a;
     }
     ObserveProjectiles(previous);

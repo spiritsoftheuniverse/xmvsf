@@ -1547,7 +1547,7 @@ int RunWindowed(Port &port) {
         }
 
         homeAudio.Step(home.Visible() || options.Active()); // XMVSF_RECOMP_OPTIONS_87_442
-        if (home.Visible()) { cps2recomp::xmvsf_fx::Reset(); versusAudio.Stop(); stageAudio.Clear(); stunBar.Reset(); combatHud.Reset(); CancelLocalVersusBoot(); }
+        if (home.Visible()) { hitFx.Reset(); cps2recomp::xmvsf_fx::Reset(); versusAudio.Stop(); stageAudio.Clear(); stunBar.Reset(); combatHud.Reset(); CancelLocalVersusBoot(); }
         if(options.Active()||port.menu.IsOpen())stageAudio.Hold();
         if (options.Active()) { // XMVSF_RECOMP_OPTIONS_87_442: three native tabs
             if (presenter.Renderer()) {
@@ -1669,6 +1669,7 @@ int RunWindowed(Port &port) {
         const bool stageTiming=profileStage&&customStage.Id()!=0;
         const uint64_t stageTickBegin=stageTiming?SDL_GetTicksNS():0;
         const bool ran = port.Tick();
+        if(hitFx.Ready()&&port.machine)hitFx.Observe(*port.machine);
         const uint64_t stageTickEnd=stageTiming?SDL_GetTicksNS():0;
         if(!nativeSelectDiagnostic&&autoSelectStarted&&xmvsf_replay::Current().Active()&&port.machine->ram[0x5000]==8){
             if(++autoCombatFrames>=120){

@@ -35,6 +35,11 @@ def prepare(source=SOURCE, dest=DEST):
         # Charge and Shin bubble use their canvas center for initial calibration.
         fill = [r for r in item["evidence"][0]["objects"] if r[3]==0x1b3c8]
         ax,ay = w//2,h//2
+        # Blue opening flash: measured bright-core centroid (226.34,95.85)
+        # in source frame 1085. Oval: opposing original tiles share
+        # center (-3,81) relative to original canvas bounds (-211,-79).
+        if ident == "hc_charge_blue": ax,ay = 226,96
+        elif ident == "hc_charge_oval": ax,ay = 208,160
         if fill and category not in ("hc_charge","shin_like"):
             l=min(r[1] for r in fill); r=max(r[1]+16*r[7] for r in fill)
             t=min(r[2] for r in fill); b=max(r[2]+16*r[8] for r in fill)

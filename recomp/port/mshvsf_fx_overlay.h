@@ -19,6 +19,11 @@ class Layer {
     std::array<Clip,9> clips_{};
     SDL_Renderer* renderer_=nullptr;
     bool ready_=false;
+    struct Charge {uint64_t birth=0;int x=0,y=0;bool active=false;};
+    Charge charge_{};
+    uint64_t observedFrame_=~uint64_t(0);
+    bool streakVisible_=false,opening_=false;
+    void ResetCharge(){charge_={};observedFrame_=~uint64_t(0);streakVisible_=opening_=false;}
     static int Slot(const std::string& id){
         const char* ids[]={"spark_A","spark_B","spark_C","spark_C_blue","ken_tatsu_blue",
             "hc_hit_blue","hc_charge_blue","hc_charge_oval","shin_bubble"};
@@ -42,7 +47,34 @@ class Layer {
     }
 public:
     bool Ready()const{return ready_;}
+    void Reset(){ResetCharge();}
+    void Observe(const cps2recomp::Machine& m){
+        if(!ready_||m.ram.size()<65536||m.ram[0x5000]!=8||
+           m.ram[0x5100]==0||m.ram[0x5104]!=0||m.ram[0x5105]!=8){
+            ResetCharge();return;
+        }
+        if(observedFrame_!=~uint64_t(0)&&m.frame<observedFrame_)ResetCharge();
+        if(observedFrame_==m.frame)return;
+        observedFrame_=m.frame;
+        int x=0,y=0;bool opening=false;unsigned votes=0;
+        const bool found=m.video.NativeChargeCenter(x,y,opening,votes);
+        // The first frame the native streaks are actually in the displayed
+        // list defines both start time and center. A fresh opening phase
+        // may also restart a directly chained super.
+        if(found&&(!streakVisible_||(opening&&!opening_))){
+            if(!charge_.active||opening||m.frame-charge_.birth>=36){
+                charge_={m.frame,x,y,true};
+                if(cps2recomp::xmvsf_fx::Trace())
+                    std::fprintf(stderr,"MSHVSF FX CHARGE anchor frame=%llu screen=%d,%d votes=%u\n",
+                        static_cast<unsigned long long>(m.frame),x,y,votes);
+            }
+        }
+        if(found&&charge_.active){charge_.x=x;charge_.y=y;}
+        streakVisible_=found;opening_=found&&opening;
+        if(charge_.active&&m.frame-charge_.birth>=36)charge_.active=false;
+    }
     void Release(){
+        ResetCharge();
         cps2recomp::xmvsf_fx::Enable(false);
         for(auto& c:clips_){for(auto* t:c.frames)SDL_DestroyTexture(t);c={};}
         renderer_=nullptr;ready_=false;
@@ -91,11 +123,16 @@ public:
             if(m.frame<e.birth)continue;
             unsigned age=unsigned(m.frame-e.birth);
             float x=float(e.x-cx),y=float(e.y-cy+objectY);
-            if(e.kind==Kind::Charge){
-                DrawClip(6,age,x,y,e.flip,where,view);
-                // Original captures: blue layer 1085, oval starts 1102.
-                if(age>=17)DrawClip(7,age-17,x,y,e.flip,where,view);
-            }else DrawClip(Slot(e.kind),age,x,y,e.flip,where,view);
+            DrawClip(Slot(e.kind),age,x,y,e.flip,where,view);
+        }
+        if(charge_.active&&m.frame>=charge_.birth){
+            const unsigned age=unsigned(m.frame-charge_.birth);
+            const float x=float(charge_.x),y=float(charge_.y+objectY);
+            // Both layers converge at the same native screen-space point.
+            // Do not mirror the asymmetric blue source around a guessed
+            // caster location; its calibrated first-burst origin is fixed.
+            DrawClip(6,age,x,y,false,where,view);
+            if(age>=17)DrawClip(7,age-17,x,y,false,where,view);
         }
         SDL_SetRenderClipRect(renderer_,clipped?&prior:nullptr);
     }

@@ -106,6 +106,8 @@ public:
         unsigned objectBank = 0;
     };
     GraphicsInspection InspectGraphics() const;
+    // Native charge streak symmetry center from the displayed latched OAM.
+    bool NativeChargeCenter(int& x,int& y,bool& opening,unsigned& votes) const;
     // Called by the frontend when F9 is toggled, and once by the
     // emulation frame before any scanline draws. This is diagnostics-
     // only and is never serialized or used to suppress graphics.

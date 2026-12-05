@@ -1,3 +1,4 @@
+#include "xmvsf_charge_anchor.h"
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tommy McLeroy. Part of cps2recomp.
 
@@ -81,6 +82,13 @@ void Video::RecordInk(unsigned slot, int x, int y) {
 // 87.489 F9: decode genuine native object and scroll map records into
 // labelled presentation candidates. NO screen pixel heuristics, filtering,
 // writes to RAM, changes to OAM, or shader interception.
+bool Video::NativeChargeCenter(int& x,int& y,bool& opening,unsigned& votes) const {
+    if(!m_src.objectRegs)return false;
+    xmvsf_charge::Center p;
+    if(!xmvsf_charge::Find(m_objects,m_lastObject,m_src.objectRegs[kObjXOffset],m_src.objectRegs[kObjYOffset],p))return false;
+    x=p.x;y=p.y;opening=p.opening;votes=p.votes;return true;
+}
+
 Video::GraphicsInspection Video::InspectGraphics() const {
     GraphicsInspection found;
     if (m_inkReady && m_ink.Valid()) found.ownerInk = &m_ink;
