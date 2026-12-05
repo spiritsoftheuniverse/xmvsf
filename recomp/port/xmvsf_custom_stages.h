@@ -742,7 +742,14 @@ class CustomStage {
             Draw(ground,-x,H-ground.height+256-y); // full native floor camera
         }else if(id_==7){
             const auto& a=layers_[0].image;const auto& b=layers_[1].image;const auto& c=layers_[2].image;
-            Tile(c,(WorldW-c.width)/2-x*30/100,top+WorldH-c.height+int(elapsed/5),true);
+            // A/B use authored pixels at their natural size. Only C is
+            // pulled back, with minimal overhang for gentle camera motion.
+            // Keep the vertically joined C source and its aspect ratio.
+            constexpr int cw=W+24;
+            const int ch=std::max(1,int((int64_t(c.height)*cw+c.width/2)/c.width));
+            const int cx=(W-cw)/2-(x-(WorldW-W)/2)*6/100;
+            const int cy=H-ch+(256-y)/5+int((elapsed/10)%unsigned(ch));
+            Tile(c,cx,cy,true,cw,ch);
             boomer_.Update(elapsed,x,y);
             boomer_.DrawRotors(pixels_,elapsed,x,y);
             DrawBoomerWalls(b,x,top,elapsed);
@@ -849,7 +856,10 @@ public:
                 break;
             case 6:Manifest("ryustage/extracted/",false);Add("ryustage/ryustage.png","ground");break;
             case 7:
-                for(const char* name:{"a.png","b.png","c.png"})Add(std::string("boomerkuwanger/")+name,"layer");
+                // Preserve both the fitted and authored PNGs on disk.
+                Add("boomerkuwanger/hires/a.png","layer");
+                Add("boomerkuwanger/hires/b.png","layer");
+                Add("boomerkuwanger/c.png","layer");
                 LoadBoomerSprites();
                 if(char* pref=SDL_GetPrefPath("XMVSF","Stages")){
                     std::ifstream in(std::string(pref)+"boomer_placement.txt");SDL_free(pref);
