@@ -111,6 +111,20 @@ class CustomStage {
         }
     } reaper_;
     int boomerOffset_=0,boomerSpread_=0;
+    // World registration is independent of the authored texture density.
+    static constexpr int kBoomerFloorW=768,kBoomerFloorH=89;
+    static constexpr int kBoomerWallW=768,kBoomerWallH=714;
+    StageRect boomerFloorCrop_{};
+    static StageRect BoomerFloorCrop(const Image& a){
+        // The authored floor contains transparent canvas padding; fit only
+        // the artwork, as with the original registered 768x89 floor.
+        int l=a.width,t=a.height,r=-1,b=-1;
+        for(int y=0;y<a.height;++y)for(int x=0;x<a.width;++x){
+            if(!(a.pixels[size_t(y)*a.width+x]>>24))continue;
+            l=std::min(l,x);t=std::min(t,y);r=std::max(r,x);b=std::max(b,y);
+        }
+        return r<l||b<t?StageRect{0,0,a.width,a.height}:StageRect{l,t,r-l+1,b-t+1};
+    }
     boomer::State<Image> boomer_;
     FdVideo fdVideo_;
     uint64_t fdCombatStart_=~uint64_t(0);
@@ -554,18 +568,21 @@ class CustomStage {
     }
     void DrawBoomerWalls(const Image& b,int x,int top,unsigned elapsed){
         if(!b.Valid()||b.width<2)return;
-        const int mid=b.width/2,base=(WorldW-b.width)/2-x;
-        const int yy=Mod(top+WorldH-b.height+int(elapsed/2),b.height)-b.height;
+        const int srcMid=b.width/2,mid=kBoomerWallW/2;
+        const int base=(WorldW-kBoomerWallW)/2-x;
+        const int yy=Mod(top+WorldH-kBoomerWallH+int(elapsed/2),kBoomerWallH)-kBoomerWallH;
         for(int side=0;side<2;++side){
-            const int sx=side?mid:0,w=side?b.width-mid:mid;
+            const int sx=side?srcMid:0,sw=side?b.width-srcMid:srcMid;
+            const int w=side?kBoomerWallW-mid:mid;
             const int edge=base+(side?mid+boomerSpread_:-boomerSpread_);
-            for(int y=yy;y<H;y+=b.height){
+            const StageRect crop{sx,0,sw,b.height};
+            for(int y=yy;y<H;y+=kBoomerWallH){
                 if(side){
                     for(int px=edge;px<W;px+=w)if(px+w>0)
-                        StageBlit(pixels_,W,H,b,{sx,0,w,b.height},{px,y,w,b.height});
+                        StageBlit(pixels_,W,H,b,crop,{px,y,w,kBoomerWallH});
                 }else{
                     for(int px=edge;px+w>0;px-=w)if(px<W)
-                        StageBlit(pixels_,W,H,b,{sx,0,w,b.height},{px,y,w,b.height});
+                        StageBlit(pixels_,W,H,b,crop,{px,y,w,kBoomerWallH});
                 }
             }
         }
@@ -742,9 +759,9 @@ class CustomStage {
             Draw(ground,-x,H-ground.height+256-y); // full native floor camera
         }else if(id_==7){
             const auto& a=layers_[0].image;const auto& b=layers_[1].image;const auto& c=layers_[2].image;
-            // A/B use authored pixels at their natural size. Only C is
-            // pulled back, with minimal overhang for gentle camera motion.
-            // Keep the vertically joined C source and its aspect ratio.
+            // Sample authored A/B at their original texture density, but
+            // retain the proven world rectangles. C uses minimal overhang
+            // and gentle camera motion, independent of the wall elevator.
             constexpr int cw=W+24;
             const int ch=std::max(1,int((int64_t(c.height)*cw+c.width/2)/c.width));
             const int cx=(W-cw)/2-(x-(WorldW-W)/2)*6/100;
@@ -754,7 +771,9 @@ class CustomStage {
             boomer_.DrawRotors(pixels_,elapsed,x,y);
             DrawBoomerWalls(b,x,top,elapsed);
             boomer_.DrawGuns(pixels_,elapsed,x,y);
-            Draw(a,(WorldW-a.width)/2-x,top+WorldH-a.height+boomerOffset_);
+            StageBlit(pixels_,W,H,a,boomerFloorCrop_,
+                {(WorldW-kBoomerFloorW)/2-x,top+WorldH-kBoomerFloorH+boomerOffset_,
+                 kBoomerFloorW,kBoomerFloorH});
         }
     }
     const uint32_t* Line(int line){
@@ -858,6 +877,7 @@ public:
             case 7:
                 // Preserve both the fitted and authored PNGs on disk.
                 Add("boomerkuwanger/hires/a.png","layer");
+                boomerFloorCrop_=BoomerFloorCrop(layers_.back().image);
                 Add("boomerkuwanger/hires/b.png","layer");
                 Add("boomerkuwanger/c.png","layer");
                 LoadBoomerSprites();
