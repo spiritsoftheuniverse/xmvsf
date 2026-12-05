@@ -17,6 +17,7 @@
 #include "dizzy_native.h"
 #include "cyclops_release.h"
 #include "dash_startup.h"
+#include "bison_air_dash.h"
 #include "akuma_native.h"
 #include "frame_data_capture.h"
 #include "../../../runtime/state.h"
@@ -33,6 +34,7 @@ static xmvsf_voice::Filter stormVoice;
 static xmvsf_lightning::Rules stormLightning;
 static xmvsf_cyclops::Tracker cyclopsRelease;
 static xmvsf_dash::Controller dashStartup;
+static xmvsf_bison_air_dash::Controller bisonAirDash;
 static xmvsf_akuma::Mechanics akumaMechanics;
 
 // The local two-player boot owns only the board's startup controls. It
@@ -277,6 +279,8 @@ void RegisterGame() {
         xmvsf_frames::Before(machine);
         akumaMechanics.before(machine.ram.data(),machine.cpu.rom,machine.cpu.romSize,
             static_cast<unsigned>(machine.frame+1),AkumaV4Live());
+        bisonAirDash.before(machine.ram.data(),machine.cpu.rom,machine.cpu.romSize,
+            machine.players[0],machine.players[1],AkumaV4Live());
         xmvsf_fx::Begin(machine); // presentation observer, no guest writes
         XmvsfWhiffMeterBefore(AkumaV4Live());
         StormGrabBefore(machine,AkumaV4Live());
@@ -342,6 +346,10 @@ void RegisterGame() {
         CustomTrainingState(ar);
         ar.Pod(dashStartup); // rollback-safe native dash-entry tracking
         akumaMechanics.serialize(ar); // rollback-safe Akuma move/projectile history
+        constexpr uint32_t bisonDashMark=0x42414431u;
+        if(ar.Saving()||ar.NextMark(bisonDashMark)){
+            ar.Mark(bisonDashMark);ar.Pod(bisonAirDash);
+        }else bisonAirDash={};
         XmvsfWhiffMeterState(ar); // preserve deferred contact awards through rollback
         constexpr uint32_t lightningMark=0x4c495434u;
         if(ar.Saving()||ar.NextMark(lightningMark)){

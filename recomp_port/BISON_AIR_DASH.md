@@ -26,14 +26,40 @@ startup controller already identifies air dash as mode 3C.
 Flight movement is not equivalent to dash velocity: sustained flight
 moves X/Y while those generic velocity fields can remain zero.
 
-Implementation boundary: bison_air_dash.h exposes the verified mapping
-and observed animation records; it is deliberately not wired to
-gameplay yet. Do not force mode 38, assign a raw frame pointer as an
-action entry, or assume the observed flight velocity is the donor
-dash velocity. Next identify the actual Magneto (ID 0E) command,
-dispatch and exit from an archived capture and native ROM, extend
-eligibility to Bison only in V4, preserve native directional dash
-movement/cancel/landing/hit/tag behavior and select Bison's native
-pose family without entering flight. Native flight and V3 must remain
-unchanged. The mapping unit test covers every low-nibble value on
-both facings; it was compiled and run independently, not in-game.
+## Magneto donor (2026-12-05 18:01:15)
+
+Decoded 1,170 CRC-valid native states, frames 1377–2546. All eight
+directions were captured in both regular jumps and superjumps. The
+native dash action IDs are identical to Bison's flight poses.
+Routed input 0x70 (all three punches) plus directional low nibble.
+This recording does not establish two-punch or neutral-command behavior.
+
+| Direction | Normal entry | SJ entry | Post-entry vx / vy (hex 16.16) | ax / ay |
+| --- | ---: | ---: | --- | --- |
+| forward | 1999 | 1879 | 000C2000 / 0 | FFFFD000 / 0 |
+| back | 1943 | 1819 | FFF3E000 / 0* | 00003000 / 0 |
+| up | 2322 | 1743 | 0 / FFF45800 | 0 / 00002C00 |
+| down | 2205 | 1429 | 0 / 000BA800 | 0 / FFFFD400 |
+| up-forward | 2397 | 1668 | 00094800 / FFF73000 | FFFFE400 / 00001800 |
+| up-back | 2254 | 1594 | FFF6B800 / FFF73000 | 00001C00 / 00001800 |
+| down-forward | 2155 | 1539 | 00094800 / 0008D000 | FFFFE400 / FFFFE800 |
+| down-back | 2054 | 1489 | FFF6B800 / 0008D000 | 00001C00 / FFFFE800 |
+
+*Regular back entry had an additional movement tick (FFF41000).
+Native mode 3C06 regular, 3C1C SJ; fall 063C/1C3C action 0214.
++4E countdown is 22 on typical first captured dash frame, 0 on
+last, FFFF on natural exit. +4C relative direction, +A2 0001
+facing right, +131 becomes 1. +18 is horizontal acceleration.
+Uncancelled host-frame duration typically 19–20, because some frames
+advance two native movement ticks. Two captured early HP cancels.
+
+First gameplay attempt: V4-only directional PPP edge, both point
+actors, native free jump only, once per airborne sequence, guarded
+ROM action-table lookup and native Bison animation/box data. Start
+native mode 3C with inferred pre-movement speeds 12.5 horizontal,
+12 vertical, 9.5/9 diagonal and native initial countdown 24.
+Do not write position or replace native flight. Native controller
+owns subsequent movement, cancellation, fall and landing. Host
+edge/used history is rollback-serialized. This is an experimental
+entry transplant, not a verified rewrite of the ROM recognizer.
+Local Windows build/playback remains required; no CI.
