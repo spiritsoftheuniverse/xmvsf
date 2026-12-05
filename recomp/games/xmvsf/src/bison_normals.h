@@ -58,6 +58,55 @@ inline bool liveAir(const uint8_t* r,unsigned p){
 inline bool sjNormal(const uint8_t* r,unsigned p){
     return liveAir(r,p)&&r[p+0xa0]==0x28&&r[p+0xaa]!=0&&normalIndex(w(r,p+0x60))>=0;
 }
+// latest(10).xmr: native pending hit velocities, NOT the old
+// in-flight velocity frozen during hitstop. +E8/+EC are 16.16
+// initial X/Y; the victim initializer consumes them after hitstop.
+// Keep damage, reaction class, animation, hitstop and gravity native.
+struct AirImpulse {
+    uint32_t x=0,y=0;
+    unsigned flags=0;
+    bool valid=false;
+};
+inline AirImpulse romImpulse(unsigned action,bool descending,bool facingRight){
+    constexpr uint32_t up=0xfff8cd00u,down=0x0002ae00u;
+    switch(action){
+        case 0x1a00: // LK: donor normal rising, directional LK descending
+            if(descending)return {facingRight?0x0007b200u:0xfff84e00u,down,0x021a,true};
+            return {0,up,0x0200,true};
+        case 0x1a02: // MK: measured donor remains upward even descending
+            return {0,up,0x0200,true};
+        case 0x1802: // MP: no donor MP contact in capture. Use the measured
+                     // downward LK Y only when descending, preserve zero X.
+            return {0,descending?down:up,0x0200,true};
+        default:return {}; // LP/HP/HK unmeasured; preserve native
+    }
+}
+inline bool airReaction(uint8_t* r,unsigned p,unsigned v,unsigned oldStop){
+    if(w(r,p+0x52)!=Bison||!w(r,p)||w(r,p+6)||r[p+0xa0]!=0x28||
+       !w(r,p+0x254)||!w(r,v+0x254)||
+       w(r,p+0x10)>=w(r,p+0x254)||w(r,v+0x10)>=w(r,v+0x254)||
+       r[v+0x85]<=oldStop||w(r,v+6)!=0x0c||w(r,v+8)!=0||
+       !w(r,v+0x210)||(l(r,v+0x88)&0xffffff)!=(0xff0000|p))return false;
+    const unsigned action=w(r,p+0x60),reaction=w(r,v+0x60),profile=w(r,v+0xe0);
+    // Exact ordinary airborne hit families only; never alter a dizzy,
+    // flying-screen heavy, grounded target, throw, block or whiff.
+    if(action==0x1a00){
+        if(reaction!=0x1c14||profile!=0x0210)return false;
+    }else if(action==0x1a02||action==0x1802){
+        if(reaction!=0x1c16||(profile!=0x0220&&profile!=0x0226))return false;
+    }else return false;
+    const bool descending=int32_t(l(r,p+0x1c))>0;
+    const auto impulse=romImpulse(action,descending,(r[p+0x4b]&1)!=0);
+    if(!impulse.valid)return false;
+    // No continuously applied force; only this confirmed native contact.
+    sw(r,v+0xe2,impulse.flags);
+    sl(r,v+0xe8,impulse.x);
+    sl(r,v+0xec,impulse.y);
+    if(std::getenv("XMVSF_BISON_DASH_TRACE"))
+        std::fprintf(stderr,"XMVSF BISON ROM HIT action=%04X descending=%u attackerVY=%08X pendingVX=%08X pendingVY=%08X\n",
+                     action,unsigned(descending),unsigned(l(r,p+0x1c)),unsigned(impulse.x),unsigned(impulse.y));
+    return true;
+}
 inline bool dashActive(const uint8_t* r,unsigned p){
     return liveAir(r,p)&&r[p+0xa0]==0x3c&&(w(r,p+0x60)&0xff00)==0x3600&&
            w(r,p+0x4e)<=24;
@@ -230,6 +279,7 @@ struct Frame {
                 if(std::getenv("XMVSF_BISON_DASH_TRACE"))
                     std::fprintf(stderr,"XMVSF BISON STANDING HK SECOND POP side=%u profile=0230 vy=-12\n",s+1);
             }
+            airReaction(r,p,v,stop[s^1]);
             if(sjNormal(r,p)&&r[v+0x85]>stop[s^1]&&w(r,v+6)==0x0c&&
                (l(r,v+0x88)&0xffffff)==(0xff0000|p))a.connected=true;
         }

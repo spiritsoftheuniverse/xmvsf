@@ -24,6 +24,40 @@ int main(){
   auto first=mem;assert(!verticalReaction(r,p,v,0)&&mem==first);
   mem=hit;sw(r,v+0xe0,0x630);auto dizzy=mem;assert(!verticalReaction(r,p,v,0)&&mem==dizzy);
   mem=hit;sw(r,v+6,0);auto blocked=mem;assert(!verticalReaction(r,p,v,0)&&mem==blocked);
+  // Pending hit velocity changes must be narrowly scoped and survive
+  // HP=1 training. Real movement only occurs through the native reaction.
+  mem=hit;sw(r,p+0x10,340);sw(r,v+0x10,360);
+  sw(r,p+0x60,0x1a00);sw(r,p+0xa0,0x283c);
+  sw(r,v+0x60,0x1c14);sw(r,v+0xe0,0x0210);
+  sl(r,p+0x1c,0x00097000);sl(r,v+0xec,0xfffa6700);
+  sl(r,v+0x1c,0x00035700);sl(r,v+0x20,0x6000);
+  for(bool right:{false,true}){
+   r[p+0x4b]=right?1:0;
+   auto expected=mem;
+   sw(expected.data(),v+0xe2,0x021a);
+   sl(expected.data(),v+0xe8,right?0x0007b200:0xfff84e00);
+   sl(expected.data(),v+0xec,0x0002ae00);
+   assert(airReaction(r,p,v,0)&&mem==expected);
+  }
+  assert(l(r,v+0x1c)==0x00035700&&l(r,v+0x20)==0x6000);
+  auto frozen=mem;assert(!airReaction(r,p,v,10)&&mem==frozen);
+  sl(r,p+0x1c,0xfff10000);
+  assert(airReaction(r,p,v,0)&&l(r,v+0xe8)==0&&l(r,v+0xec)==0xfff8cd00);
+  sw(r,p+0x60,0x1a02);sw(r,v+0x60,0x1c16);sw(r,v+0xe0,0x0220);
+  sl(r,p+0x1c,0x000a0000);
+  assert(airReaction(r,p,v,0)&&l(r,v+0xec)==0xfff8cd00);
+  sw(r,p+0x60,0x1802);sw(r,v+0xe0,0x0226);
+  assert(airReaction(r,p,v,0)&&l(r,v+0xe8)==0&&l(r,v+0xec)==0x0002ae00);
+  sl(r,p+0x1c,0xfff10000);
+  assert(airReaction(r,p,v,0)&&l(r,v+0xec)==0xfff8cd00);
+  sw(r,p+0x60,0x1804);auto heavy=mem;
+  assert(!airReaction(r,p,v,0)&&mem==heavy);
+  sw(r,p+0x60,0x1802);sw(r,v+0xe0,0x0630);auto stun=mem;
+  assert(!airReaction(r,p,v,0)&&mem==stun);
+  sw(r,v+0xe0,0x0226);sw(r,v+0x10,472);auto grounded=mem;
+  assert(!airReaction(r,p,v,0)&&mem==grounded);
+  sw(r,v+0x10,360);sl(r,v+0x88,0xff4800);auto other=mem;
+  assert(!airReaction(r,p,v,0)&&mem==other);
   // Synthetic ROM layout using the exact observed action roots.
   std::vector<uint8_t> rom(0x100000);auto* d=rom.data();
   constexpr unsigned tab=0xe5000,punch=0xe5800,kick=0xe5808,box=0x9e9a4;

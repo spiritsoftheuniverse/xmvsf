@@ -77,3 +77,39 @@ No automatic jump without Up. Arm expires on leaving the exact
 second-HK active record or loss of player control. Native
 superjump startup/airborne stepping remains in charge.
 No Windows build/playtest performed.
+
+## latest(10).xmr — donor air reaction tuning
+
+1,168 CRC-valid states, 1497–2664; 480 Magneto / 688 Bison.
+At contact, victim +E8/+EC are native pending initial velocity
+(16.16); +14/+1C still contain the previous impulse until
+hitstop ends. Relevant captured contacts and values:
+
+| Fighter | Action | Frames | Attacker VY | Pending VX / VY |
+| --- | --- | --- | --- | --- |
+| Magneto | rising LK 1A00 | 1742,1817,1894 | -14.9 to -15.25 | 0 / FFF8CD00 |
+| Magneto | MK 1A02 | 1718,1753,1793,1828,1869,1905,1943 | rising or descending | 0 / FFF8CD00 |
+| Magneto | descending directional LK 1A06 | 1775,1851,1928 | about +9 | FFF84E00 / 0002AE00 |
+| Bison | rising MK 1A02 | 2133,2293,2484 | -12.66 | 0 / FFFA6700 |
+| Bison | descending LK 1A00 | 2153,2316,2505 | +9.44 to +10.69 | 0 / FFFA6700 |
+| Bison | descending MP 1802 | 2519 | +11.84 | 0 / FFF8CD00 |
+
+Donor initial Y = -7.1992 or +2.6797; descending LK
+horizontal magnitude 7.6953, mirrored with attacker facing.
+Native first movement tick adds +0.6875 gravity, e.g.
+Magneto 1784 has VY +3.3672 and 1751 VY -6.5117.
+Bison 2162 instead goes upward -4.9102 despite descending.
+
+V4 Bison only: on confirmed native airborne-vs-airborne
+contact, LK chooses the rising or descending donor vector from
+the sign of attacker's actual VY at contact (not stick).
+MK uses measured donor upward vector independent of descent.
+Descending MP uses the donor descending LK Y as an explicit
+tuning assumption, with no horizontal shove; rising MP retains
+the measured -7.1992. No Magneto MP hit in this replay. LP/HP/HK
+not compared and intentionally unchanged. Do not alter victim
+actual velocity during hitstop, hitstop duration, reaction class,
+gravity, position, damage, stun, or tournament heavy rules.
+Only pending +E2/+E8/+EC are touched; native initializer owns
+trajectory. No further per-frame writes or forced collisions.
+Windows runtime verification pending.
