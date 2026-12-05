@@ -112,8 +112,10 @@ class CustomStage {
     } reaper_;
     int boomerOffset_=0,boomerSpread_=0;
     // World registration is independent of the authored texture density.
-    static constexpr int kBoomerFloorW=WorldW+4,kBoomerFloorH=89;
-    static constexpr int kBoomerFloorDrop=4;
+    // Rear corners reach the middle of the approximately 130px side walls.
+    static constexpr int kBoomerFloorW=832,kBoomerFloorH=96;
+    // The front fascia occupies roughly 40% of the cropped elevator.
+    static constexpr int kBoomerFloorDrop=40;
     static constexpr int kBoomerWallW=768,kBoomerWallH=714;
     StageRect boomerFloorCrop_{};
     static StageRect BoomerFloorCrop(const Image& a){
@@ -772,8 +774,12 @@ class CustomStage {
             boomer_.DrawRotors(pixels_,elapsed,x,y);
             DrawBoomerWalls(b,x,top,elapsed);
             boomer_.DrawGuns(pixels_,elapsed,x,y);
+            // Keep the front lip and fascia below the viewport at the lowest
+            // camera position, even with a saved upward placement adjustment.
+            const int floorBottom=std::max(H+kBoomerFloorDrop,
+                top+WorldH+boomerOffset_+kBoomerFloorDrop);
             StageBlit(pixels_,W,H,a,boomerFloorCrop_,
-                {(WorldW-kBoomerFloorW)/2-x,top+WorldH-kBoomerFloorH+boomerOffset_+kBoomerFloorDrop,
+                {(WorldW-kBoomerFloorW)/2-x,floorBottom-kBoomerFloorH,
                  kBoomerFloorW,kBoomerFloorH});
         }
     }
