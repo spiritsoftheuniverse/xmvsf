@@ -64,21 +64,28 @@ inline bool sjNormal(const uint8_t* r,unsigned p){
 // Keep damage, reaction class, animation, hitstop and gravity native.
 struct AirImpulse {
     uint32_t x=0,y=0;
-    unsigned flags=0;
+    unsigned flags=0,profile=0,reactionTime=0,descriptor=0,extension=0;
     bool valid=false;
 };
+// Measured Magneto ROM loop, latest(20261205-235007).xmr:
+// 2875/2946/3020 MK, 2935/3009 rising LK, 2896/2967/3040
+// directional LK, 2913/2986/3058 descending MP.
+// The pending reaction descriptor and extension are native victim
+// parameters, not guessed velocity adjustments. Preserve the
+// original Bison move/hitbox, hitstop, damage and stun accounting.
 inline AirImpulse romImpulse(unsigned action,bool descending,bool facingRight){
     constexpr uint32_t up=0xfff8cd00u,down=0x0002ae00u;
     switch(action){
-        case 0x1a00: // LK: donor normal rising, directional LK descending
-            if(descending)return {facingRight?0x0007b200u:0xfff84e00u,down,0x021a,true};
-            return {0,up,0x0200,true};
-        case 0x1a02: // MK: measured donor remains upward even descending
-            return {0,up,0x0200,true};
-        case 0x1802: // MP: no donor MP contact in capture. Use the measured
-                     // downward LK Y only when descending, preserve zero X.
-            return {0,descending?down:up,0x0200,true};
-        default:return {}; // LP/HP/HK unmeasured; preserve native
+        case 0x1a00:
+            if(descending)return {facingRight?0x0007b200u:0xfff84e00u,
+                down,0x021a,0x0210,0x0e00,0x020e,0,true};
+            return {0,up,0x0200,0x0210,0x0e00,0x020e,0,true};
+        case 0x1a02:
+            return {0,up,0x0200,0x0220,0x1400,0x0514,0,true};
+        case 0x1802:
+            // Actual descending Magneto MP is a pop-up, not a slam.
+            return {0,up,0x0200,0x02a0,0x1400,0x0514,0x0600,true};
+        default:return {}; // no matching donor LP/HP/HK contacts
     }
 }
 inline bool airReaction(uint8_t* r,unsigned p,unsigned v,unsigned oldStop){
@@ -99,6 +106,12 @@ inline bool airReaction(uint8_t* r,unsigned p,unsigned v,unsigned oldStop){
     const auto impulse=romImpulse(action,descending,(r[p+0x4b]&1)!=0);
     if(!impulse.valid)return false;
     // No continuously applied force; only this confirmed native contact.
+    if(action!=0x1a00||descending){
+        sw(r,v+0xac,impulse.reactionTime);
+        sw(r,v+0xe0,impulse.profile);
+        sw(r,v+0xe4,impulse.descriptor);
+        sw(r,v+0xe6,impulse.extension);
+    }
     sw(r,v+0xe2,impulse.flags);
     sl(r,v+0xe8,impulse.x);
     sl(r,v+0xec,impulse.y);

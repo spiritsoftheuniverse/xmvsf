@@ -113,3 +113,38 @@ gravity, position, damage, stun, or tournament heavy rules.
 Only pending +E2/+E8/+EC are touched; native initializer owns
 trajectory. No further per-frame writes or forced collisions.
 Windows runtime verification pending.
+
+## latest(20261205-235007).xmr — measured ROM-loop correction
+
+1,143 CRC-valid states, 2670–3812; 390 Magneto / 753 Bison.
+Actual donor air MP contact 2986 (1802, with 1808 directional
+variant at 2913/3058): VX=0, VY=FFF8CD00, even while attacker
+VY=+12.53125. Native first victim movement at 2995:
+VX=0, VY=-6.51171875, gravity +0.6875.
+The prior descending MP estimate +2.6797 was wrong; remove it.
+
+Donor pending victim fields:
+
+| ROM-loop attack | +AC | +E0 | +E2 | +E4 | +E6 | VX | VY |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| descending LK | 0E00 | 0210 | 021A | 020E | 0000 | +/-7.6953125 | +2.6796875 |
+| MK | 1400 | 0220 | 0200 | 0514 | 0000 | 0 | -7.19921875 |
+| MP | 1400 | 02A0 | 0200 | 0514 | 0600 | 0 | -7.19921875 |
+
+Match these observed reaction parameters and the pending velocities
+on real Bison airborne contacts. Rising LK already matches donor
+velocity and retains its existing non-velocity parameters until
+separately compared. MP uses the measured donor 02A0 reaction
+family for both directions of vertical travel; descending contact
+is verified, rising profile is an extrapolation. The preceding
+descending LK generates horizontal separation before MK arrives:
+3434–3454 Bison/victim horizontal gap grows 68 to 127 native px;
+3454 MK itself has zero pending VX and at 3463 victim VX=0.
+Do not invent a smaller MK VX or a pull-in force. The donor's
+reaction timing now replaces Bison's differing descriptors;
+spacing and hitbox reach still differ between characters.
+Do not copy +126/+128/+12A position/facing-dependent fields,
+current velocity, damage, stun, hitstop, or opponent coordinates.
+No LP/HP/HK donor contacts; leave those unchanged.
+Local build/playtest pending. Tests updated for donor profile,
+descriptor, extension, both facing directions and HP-floor gates.

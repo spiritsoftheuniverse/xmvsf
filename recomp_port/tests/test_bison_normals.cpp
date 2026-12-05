@@ -34,7 +34,11 @@ int main(){
   for(bool right:{false,true}){
    r[p+0x4b]=right?1:0;
    auto expected=mem;
+   sw(expected.data(),v+0xac,0x0e00);
+   sw(expected.data(),v+0xe0,0x0210);
    sw(expected.data(),v+0xe2,0x021a);
+   sw(expected.data(),v+0xe4,0x020e);
+   sw(expected.data(),v+0xe6,0);
    sl(expected.data(),v+0xe8,right?0x0007b200:0xfff84e00);
    sl(expected.data(),v+0xec,0x0002ae00);
    assert(airReaction(r,p,v,0)&&mem==expected);
@@ -45,10 +49,12 @@ int main(){
   assert(airReaction(r,p,v,0)&&l(r,v+0xe8)==0&&l(r,v+0xec)==0xfff8cd00);
   sw(r,p+0x60,0x1a02);sw(r,v+0x60,0x1c16);sw(r,v+0xe0,0x0220);
   sl(r,p+0x1c,0x000a0000);
-  assert(airReaction(r,p,v,0)&&l(r,v+0xec)==0xfff8cd00);
+  assert(airReaction(r,p,v,0)&&l(r,v+0xe8)==0&&l(r,v+0xec)==0xfff8cd00);
+  assert(w(r,v+0xe0)==0x0220&&w(r,v+0xac)==0x1400&&w(r,v+0xe4)==0x0514&&w(r,v+0xe6)==0);
   sw(r,p+0x60,0x1802);sw(r,v+0xe0,0x0226);
-  assert(airReaction(r,p,v,0)&&l(r,v+0xe8)==0&&l(r,v+0xec)==0x0002ae00);
-  sl(r,p+0x1c,0xfff10000);
+  assert(airReaction(r,p,v,0)&&l(r,v+0xe8)==0&&l(r,v+0xec)==0xfff8cd00);
+  assert(w(r,v+0xe0)==0x02a0&&w(r,v+0xac)==0x1400&&w(r,v+0xe4)==0x0514&&w(r,v+0xe6)==0x0600);
+  sl(r,p+0x1c,0xfff10000);sw(r,v+0xe0,0x0226);
   assert(airReaction(r,p,v,0)&&l(r,v+0xec)==0xfff8cd00);
   sw(r,p+0x60,0x1804);auto heavy=mem;
   assert(!airReaction(r,p,v,0)&&mem==heavy);
