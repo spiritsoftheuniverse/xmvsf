@@ -71,19 +71,35 @@ EXPECTED = {
     "tiles.bin":"a3a1f5e269fda7485402d081f9154e5166b8b9005ccbc56d233b33485a8e4684",
     "palettes.bin":"9e380464adb085ee0bf758bce0881aea4040ba3af8f8bca0b66744b7bb4caab4",
 }
+# Second recording: exact OAM spans, including disjoint effect pieces.
+TARGET_SEQUENCES = {
+    "hc_hit_blue": [(3120,221,248),(3121,224,271),(3122,223,262),(3123,223,237),(3124,218,223),(3125,216,218)],
+    "ken_tatsu_blue": [(3324,197,224),(3325,197,206),(3326,197,206),(3327,204,213),(3328,204,213),(3329,203,209),(3330,203,208)],
+    "shin_bubble": [(4946,202,208),(4947,202,208,214,221),(4948,208,211,216,231),(4949,208,211,216,227),(4950,206,255),(4951,206,249),(4952,204,297),(4953,204,291),(4954,205,362),(4955,204,395),(4956,204,395),(4957,204,433),(4958,204,239),(4959,208,241),(4960,205,250),(4961,205,240),(4962,204,247),(4963,204,243),(4964,206,239),(4965,206,247)],
+}
+TARGET_EXPECTED = {
+    "frames.tsv":"4305d4502219747a6b451187d0881c0ed69f4b82cd260a03bc0b600a7993224a",
+    "sprites.tsv":"18b725bfff9d5c20a27e183f00e7d6887c918d8ce9fc8f1f659eabe6fee32a85",
+    "tiles.bin":"aa66f72e2fffe1dd6312451f20c69cc90a96d1280289bdfff5df43cbe883e960",
+    "palettes.bin":"4f545042303f51a7d3b778a766bc318d3ae88142d936e37c8311e8a775ec826c",
+}
+def frame_ranges(spec):
+    return list(zip(spec[1::2], spec[2::2]))
+
 def digest(f):
     h=hashlib.sha256()
     while block:=f.read(1024*1024): h.update(block)
     return h.hexdigest()
 
-def choose():
+def choose(expected, filename, required=True):
     for p in sorted((ROOT/"captures"/"mshvsf").glob("shot_*"),reverse=True):
         if (p/"frames.tsv").is_file():
             with (p/"frames.tsv").open("rb") as f:
-                if digest(f)==EXPECTED["frames.tsv"]: return p
-    raise SystemExit("Original capture not found. Pass analysis-20261205-031941.zip or its extracted folder to REVIEW_FX.bat.")
+                if digest(f)==expected["frames.tsv"]: return p
+    if required: raise SystemExit("Capture not found: "+filename+". Pass its ZIP or extracted folder to REVIEW_FX.bat.")
+    return None
 
-def catalog(source,out):
+def catalog(source,out,sequences,checks,filename):
     archive=zipfile.ZipFile(source) if source.is_file() else None
     try:
         if archive:
@@ -93,14 +109,14 @@ def catalog(source,out):
                 if len(hits)!=1: raise ValueError("Expected exactly one "+n+" in ZIP")
                 members[n]=hits[0]
         def op(n): return archive.open(members[n]) if archive else (source/n).open("rb")
-        print("Verifying the original capture...",flush=True)
-        for n,expected in EXPECTED.items():
+        print("Verifying "+filename+"...",flush=True)
+        for n,expected in checks.items():
             with op(n) as f:
-                if digest(f)!=expected: raise ValueError("Wrong capture or modified "+n+"; use analysis-20261205-031941.zip")
+                if digest(f)!=expected: raise ValueError("Wrong capture or modified "+n+"; use "+filename)
         spans={}
-        for seq in SEQUENCES.values():
-            for s,a,b in seq:
-                spans.setdefault(s,[]).append((a,b))
+        for seq in sequences.values():
+            for spec in seq:
+                spans.setdefault(spec[0],[]).extend(frame_ranges(spec))
         rows={s:[] for s in spans}
         with op("frames.tsv") as f:
             next(f); frame_info={}
@@ -134,14 +150,15 @@ def catalog(source,out):
         with op("palettes.bin") as f: palettes=f.read()
         items=[]
         out.parent.mkdir(parents=True,exist_ok=True)
-        for name,seq in SEQUENCES.items():
-            allrows=[r for s,a,z in seq for r in rows[s] if a<=r[0]<=z]
+        for name,seq in sequences.items():
+            allrows=[r for spec in seq for r in rows[spec[0]] if any(a<=r[0]<=z for a,z in frame_ranges(spec))]
             b=(min(r[1] for r in allrows),min(r[2] for r in allrows),
                max(r[1]+16*r[7] for r in allrows),max(r[2]+16*r[8] for r in allrows))
             frames=[]; evidence=[]; pages=set(); pals=set()
             folder=out.parent/name; folder.mkdir(exist_ok=True)
-            for i,(s,a,z) in enumerate(seq):
-                selected_rows=[r for r in rows[s] if a<=r[0]<=z]
+            for i,spec in enumerate(seq):
+                s=spec[0]
+                selected_rows=[r for r in rows[s] if any(a<=r[0]<=z for a,z in frame_ranges(spec))]
                 if struct.unpack_from("<I",palettes,s*2052)[0]!=s: raise ValueError("Palette sample mismatch")
                 data,missing=render_frame(selected_rows,b,tiles,palettes[s*2052+4:(s+1)*2052])
                 if missing: raise ValueError("Missing tiles "+str(missing))
@@ -149,23 +166,33 @@ def catalog(source,out):
                 frames.append("data:image/png;base64,"+base64.b64encode(data).decode("ascii"))
                 evidence.append({"sample":s,"emulated_frame":frame_info[s],"objects":selected_rows})
                 pages.update(r[3]>>8 for r in selected_rows); pals.update(r[6] for r in selected_rows)
-            items.append({"id":name,"start":seq[0][0],"end":seq[-1][0],"size":[b[2]-b[0],b[3]-b[1]],
+            items.append({"id":name,"capture":filename,"start":seq[0][0],"end":seq[-1][0],"size":[b[2]-b[0],b[3]-b[1]],
                 "bounds":b,"pages":[hex(p) for p in sorted(pages)],"palettes":sorted(pals),
                 "occurrences":15 if name=="hc_charge_blue" else 1,"frames":frames,"missing_tiles":[],"evidence":evidence})
-        manifest={"source":"analysis-20261205-031941.zip","dataset":"normal-hits-complete-v1","categories":CATEGORIES,"items":items}
-        (out.parent/"normal_fx.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
-        out.write_text((ROOT/"fx_review.html").read_text(encoding="utf-8").replace("__CATALOG__",json.dumps(manifest,separators=(",",":"))),encoding="utf-8")
-        print(f"{len(items)} complete native sequences, {sum(len(i['frames']) for i in items)} PNGs, zero missing tiles: {out}",flush=True)
+        return items
     finally:
         if archive: archive.close()
 
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("capture",nargs="?",type=Path)
+    p.add_argument("--target-capture",type=Path,help="Second capture ZIP or folder (050515)")
     p.add_argument("--no-open",action="store_true")
     a=p.parse_args()
     dest=ROOT/"runtime"/"normal_fx_review"/"index.html"
-    catalog((a.capture or choose()).resolve(),dest)
+    first="analysis-20261205-031941.zip"
+    second="analysis-20261205-050515.zip"
+    original=(a.capture or choose(EXPECTED,first)).resolve()
+    target=a.target_capture or choose(TARGET_EXPECTED,second,required=False)
+    items=catalog(original,dest,SEQUENCES,EXPECTED,first)
+    if target:
+        items.extend(catalog(target.resolve(),dest,TARGET_SEQUENCES,TARGET_EXPECTED,second))
+    else:
+        print("Second capture not found; showing original catalog only. Supply --target-capture path to "+second,flush=True)
+    manifest={"source":first+" + "+second if target else first,"dataset":"normal-hits-complete-v1","categories":CATEGORIES,"items":items}
+    (dest.parent/"normal_fx.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
+    dest.write_text((ROOT/"fx_review.html").read_text(encoding="utf-8").replace("__CATALOG__",json.dumps(manifest,separators=(",",":"))),encoding="utf-8")
+    print(f"{len(items)} complete native sequences, {sum(len(i['frames']) for i in items)} PNGs, zero missing tiles: {dest}",flush=True)
     if not a.no_open: webbrowser.open(dest.resolve().as_uri())
 
 if __name__=="__main__": main()

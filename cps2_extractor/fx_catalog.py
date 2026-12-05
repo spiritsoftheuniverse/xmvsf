@@ -8,7 +8,8 @@ NAMES = ("frames.tsv", "sprites.tsv", "tiles.bin", "palettes.bin")
 CATEGORIES = [
     ("uncategorized", "Uncategorized / unkept"), ("light", "Light"),
     ("medium", "Medium"), ("heavy", "Heavy"), ("guard", "Guard"),
-    ("special_melee", "Special melee"), ("hyper_melee", "Hyper melee"),
+    ("special_punch", "Special melee — punch"), ("special_kick", "Special melee — kick"),
+    ("special_melee", "Special melee (legacy — reclassify)"), ("hyper_melee", "Hyper melee"),
     ("hc_charge", "HC charge"), ("shin_like", "Shin-Shoryuken / unique"),
     ("other_keep", "Other keep")
 ]
