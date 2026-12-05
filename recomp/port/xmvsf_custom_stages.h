@@ -112,19 +112,28 @@ class CustomStage {
     } reaper_;
     int boomerOffset_=0,boomerSpread_=0;
     // World registration is independent of the authored texture density.
-    // Rear corners reach the middle of the approximately 130px side walls.
-    static constexpr int kBoomerFloorW=832,kBoomerFloorH=96;
-    // The front fascia occupies roughly 40% of the cropped elevator.
-    static constexpr int kBoomerFloorDrop=40;
+    // Widen the trapezoid, not just its visible front lip.
+    static constexpr int kBoomerFloorW=928,kBoomerFloorH=120;
+    // Register the rear deck edge 52 native pixels above the grounded viewport bottom.
+    static constexpr int kBoomerFloorRearRise=52;
     static constexpr int kBoomerWallW=768,kBoomerWallH=714;
     StageRect boomerFloorCrop_{};
     static StageRect BoomerFloorCrop(const Image& a){
         // The authored floor contains transparent canvas padding; fit only
         // the artwork, as with the original registered 768x89 floor.
+        // Ignore isolated alpha specks in the large transparent canvas.
         int l=a.width,t=a.height,r=-1,b=-1;
-        for(int y=0;y<a.height;++y)for(int x=0;x<a.width;++x){
-            if(!(a.pixels[size_t(y)*a.width+x]>>24))continue;
-            l=std::min(l,x);t=std::min(t,y);r=std::max(r,x);b=std::max(b,y);
+        for(int y=0;y<a.height;++y){
+            int solid=0;
+            for(int x=0;x<a.width;++x)
+                if((a.pixels[size_t(y)*a.width+x]>>24)>=128)++solid;
+            if(solid>=std::max(1,a.width/20)){t=std::min(t,y);b=y;}
+        }
+        for(int x=0;x<a.width;++x){
+            int solid=0;
+            for(int y=t;y<=b;++y)
+                if((a.pixels[size_t(y)*a.width+x]>>24)>=128)++solid;
+            if(solid>=std::max(1,(b-t+1)/50)){l=std::min(l,x);r=x;}
         }
         return r<l||b<t?StageRect{0,0,a.width,a.height}:StageRect{l,t,r-l+1,b-t+1};
     }
@@ -774,12 +783,12 @@ class CustomStage {
             boomer_.DrawRotors(pixels_,elapsed,x,y);
             DrawBoomerWalls(b,x,top,elapsed);
             boomer_.DrawGuns(pixels_,elapsed,x,y);
-            // Keep the front lip and fascia below the viewport at the lowest
-            // camera position, even with a saved upward placement adjustment.
-            const int floorBottom=std::max(H+kBoomerFloorDrop,
-                top+WorldH+boomerOffset_+kBoomerFloorDrop);
+            // Anchor the visible rear deck directly to native ground camera.
+            // Do not stack a legacy placement-file Y offset on this new geometry.
+            // The extended deck continues below the viewport without exposing the fascia.
+            const int floorRear=top+WorldH-kBoomerFloorRearRise;
             StageBlit(pixels_,W,H,a,boomerFloorCrop_,
-                {(WorldW-kBoomerFloorW)/2-x,floorBottom-kBoomerFloorH,
+                {(WorldW-kBoomerFloorW)/2-x,floorRear,
                  kBoomerFloorW,kBoomerFloorH});
         }
     }
