@@ -41,6 +41,28 @@ SEQUENCES = {
         (1104,83,85),
         (1105,75,76),
         (1106,85,86),
+    ],
+    # Second simultaneous HC layer: ice-like shards and alternating oval flash.
+    "hc_charge_oval": [
+        (1102,39,72),
+        (1103,39,78),
+        (1104,39,82),
+        (1105,39,74),
+        (1106,39,84),
+        (1107,39,74),
+        (1108,39,74),
+        (1109,39,268),
+        (1110,39,230),
+        (1111,39,230),
+        (1112,39,196),
+        (1113,39,210),
+        (1114,39,132),
+        (1115,39,82),
+        (1116,39,88),
+        (1117,39,50),
+        (1118,39,54),
+        (1119,39,44),
+        (1120,39,42),
     ]
 }
 EXPECTED = {
@@ -75,7 +97,10 @@ def catalog(source,out):
         for n,expected in EXPECTED.items():
             with op(n) as f:
                 if digest(f)!=expected: raise ValueError("Wrong capture or modified "+n+"; use analysis-20261205-031941.zip")
-        spans={s:(a,b) for seq in SEQUENCES.values() for s,a,b in seq}
+        spans={}
+        for seq in SEQUENCES.values():
+            for s,a,b in seq:
+                spans.setdefault(s,[]).append((a,b))
         rows={s:[] for s in spans}
         with op("frames.tsv") as f:
             next(f); frame_info={}
@@ -91,11 +116,11 @@ def catalog(source,out):
                 if s>max(spans): break
                 if s not in spans: continue
                 r=tuple(map(int,rest.split(b"\t")))
-                a,b=spans[s]
-                if a<=r[0]<=b: rows[s].append(r)
+                if any(a<=r[0]<=b for a,b in spans[s]): rows[s].append(r)
         needed=set()
-        for s,(a,b) in spans.items():
-            if sorted(r[0] for r in rows[s])!=list(range(a,b+1)): raise ValueError("Incomplete OAM sample "+str(s))
+        for s,ranges in spans.items():
+            expected=sorted({i for a,b in ranges for i in range(a,b+1)})
+            if sorted(r[0] for r in rows[s])!=expected: raise ValueError("Incomplete OAM sample "+str(s))
             for _,x,y,tile,attr,pri,pal,w,h in rows[s]:
                 needed.update(tile_id(tile,dx,dy) for dy in range(h) for dx in range(w))
         tiles={}
@@ -110,19 +135,20 @@ def catalog(source,out):
         items=[]
         out.parent.mkdir(parents=True,exist_ok=True)
         for name,seq in SEQUENCES.items():
-            allrows=[r for s,_,_ in seq for r in rows[s]]
+            allrows=[r for s,a,z in seq for r in rows[s] if a<=r[0]<=z]
             b=(min(r[1] for r in allrows),min(r[2] for r in allrows),
                max(r[1]+16*r[7] for r in allrows),max(r[2]+16*r[8] for r in allrows))
             frames=[]; evidence=[]; pages=set(); pals=set()
             folder=out.parent/name; folder.mkdir(exist_ok=True)
-            for i,(s,_,_) in enumerate(seq):
+            for i,(s,a,z) in enumerate(seq):
+                selected_rows=[r for r in rows[s] if a<=r[0]<=z]
                 if struct.unpack_from("<I",palettes,s*2052)[0]!=s: raise ValueError("Palette sample mismatch")
-                data,missing=render_frame(rows[s],b,tiles,palettes[s*2052+4:(s+1)*2052])
+                data,missing=render_frame(selected_rows,b,tiles,palettes[s*2052+4:(s+1)*2052])
                 if missing: raise ValueError("Missing tiles "+str(missing))
                 (folder/("%02d.png"%i)).write_bytes(data)
                 frames.append("data:image/png;base64,"+base64.b64encode(data).decode("ascii"))
-                evidence.append({"sample":s,"emulated_frame":frame_info[s],"objects":rows[s]})
-                pages.update(r[3]>>8 for r in rows[s]); pals.update(r[6] for r in rows[s])
+                evidence.append({"sample":s,"emulated_frame":frame_info[s],"objects":selected_rows})
+                pages.update(r[3]>>8 for r in selected_rows); pals.update(r[6] for r in selected_rows)
             items.append({"id":name,"start":seq[0][0],"end":seq[-1][0],"size":[b[2]-b[0],b[3]-b[1]],
                 "bounds":b,"pages":[hex(p) for p in sorted(pages)],"palettes":sorted(pals),
                 "occurrences":15 if name=="hc_charge_blue" else 1,"frames":frames,"missing_tiles":[],"evidence":evidence})

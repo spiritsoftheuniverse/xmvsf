@@ -9,3 +9,7 @@ Wide-spark expansion: A/B/C palette 6 and C palette 8 (blue/violet/cyan) were ma
 ## Hyper Combo charge
 
 Added one native blue/white charge animation, 320 × 304 pixels, 22 consecutive samples 1085–1106 (stock consumed at 1081). Cross-checked 15 one-stock deductions in combat; all show the same shared graphics family and bounds, including mirrored occurrences. The selected complete OAM spans include cross-page pieces; no character, projectile, or background objects are included. The white hold and repeated native frames are preserved, and all tiles in the selected sequence were found in the capture. Existing seven IDs and dataset key remain unchanged so existing categories survive. The charge starts uncategorized. No synthetic palette variants or duplicate activations are added.
+
+## Hyper Combo oval burst layer
+
+Added `hc_charge_oval`: 19 consecutive samples 1102–1120, 416 × 320 native canvas, all original tile IDs present. Includes outward-flying ice-like particles, alternating white/violet oval, large cyan chunks and the shrinking tail. The exact priority-7/palette-8 OAM spans were inspected from the original capture, retaining the cross-page solid-fill objects. Samples 1102–1106 overlap the previously cataloged electrical layer; the extractor now supports separate OAM spans in the same sample without merging the layers or modifying earlier catalog IDs. Existing browser assignments remain intact; the new item starts uncategorized.
