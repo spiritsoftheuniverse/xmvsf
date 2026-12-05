@@ -1,6 +1,6 @@
 # CPS2 hit-effect extractor
 
-One shared FBNeo source/build in ../cps1_extractor/FBNeo; separate ignored CPS2 runtime. No duplicate emulator source. Build locally on Windows.
+One shared FBNeo source/object cache in ../cps1_extractor/FBNeo; separate ignored CPS2 runtime. BUILD.bat is strictly cache-only: compile the three changed CPS2 hook translation units (cps_draw.cpp, cps_run.cpp, SDL run.cpp) into runtime/patchobj and relink against the existing CPS1 objects. It does not invoke the CPS1 full build, regenerate its dependency files, or modify its executable or object cache. Subsequent runs only rebuild changed hook units. A missing donor object stops the build with a diagnostic; no automatic full rebuild. The existing objects must be from a compatible SDL2/UCRT64 build with the same compile flags and driver set.
 
 ```powershell
 .\cps2_extractor\BUILD.bat

@@ -652,3 +652,42 @@ endif
 #
 
 FORCE:
+
+# CPS2 extractor: strictly cache-only integration. This target never invokes
+# the full prepare/link phases and never rebuilds an existing donor object.
+ifeq ($(SDL_BUILD_PHASE),cps2-cache)
+cps2_runtime := ../../cps2_extractor/runtime
+cps2_patchdir := $(cps2_runtime)/patchobj
+cps2_units := burn/drv/capcom/cps_draw burn/drv/capcom/cps_run burner/sdl/run
+cps2_replaced := $(addprefix $(objdir),$(addsuffix .o,$(cps2_units)))
+cps2_patchobjs := $(addprefix $(cps2_patchdir)/,$(addsuffix .o,$(cps2_units)))
+# Prefer the donor's already linked driver aggregate; otherwise link its
+# individual cached objects directly. Neither path compiles any drivers.
+cps2_driver_cache := $(if $(wildcard $(objdir)drivers.o),$(objdir)drivers.o,$(autdrv))
+cps2_cache := $(sort $(filter-out $(cps2_replaced),$(allobj)) $(cps2_driver_cache))
+cps2_missing := $(filter-out $(wildcard $(cps2_cache)),$(cps2_cache))
+cps2_response := $(cps2_runtime)/link-objects.rsp
+
+.PHONY: cps2_cached cps2_cache_check
+cps2_cache_check:
+	$(if $(strip $(cps2_missing)),$(error Existing CPS1 cache is incomplete: $(words $(cps2_missing)) missing object(s); first missing: $(wordlist 1,8,$(cps2_missing)). No full rebuild started),)
+	@echo Reusing $(words $(cps2_cache)) existing CPS1 object files.
+	@mkdir -p $(cps2_runtime) $(cps2_patchdir)/burn/drv/capcom $(cps2_patchdir)/burner/sdl
+
+$(cps2_patchdir)/%.o: $(srcdir)%.cpp | cps2_cache_check
+	@echo Compiling CPS2 hook $<...
+	@$(CC) $(CXXFLAGS) -MMD -MP -MF $(@:.o=.d) -MT $@ -c $< -o $@
+
+$(cps2_patchdir)/burn/drv/capcom/cps_draw.o: ../../cps2_extractor/cps2_capture.h
+$(cps2_patchdir)/burn/drv/capcom/cps_run.o: ../../cps2_extractor/cps2_practice.h
+
+# Read dependency information for the three replacement units only.
+-include $(cps2_patchobjs:.o=.d)
+
+cps2_cached: cps2_cache_check $(cps2_patchobjs)
+	$(file >$(cps2_response))
+	$(foreach object,$(cps2_patchobjs) $(cps2_cache),$(file >>$(cps2_response),$(object)))
+	@echo Linking CPS2 extractor from cached donor objects...
+	@$(LD) -Wl,--image-base -Wl,0x10000000 -mconsole $(CFLAGS) $(LDFLAGS) -o $(cps2_runtime)/fbneo.next.exe @$(cps2_response) $(lib)
+	@mv -f $(cps2_runtime)/fbneo.next.exe $(cps2_runtime)/fbneo.exe
+endif
