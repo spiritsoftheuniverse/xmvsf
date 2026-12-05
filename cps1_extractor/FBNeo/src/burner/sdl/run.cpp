@@ -10,6 +10,11 @@ extern bool CPS2ExtractToggle();
 #include "xmvsf_native_host.h" /* XMVSF_STAGE21_BOUNDARY */
 #include "xmvsf_stage22_select_audio.h" /* XMVSF_STAGE22_SELECTION_SFX */
 #include "xmvsf_stage23_engine.h" /* XMVSF_STAGE23_TRAINING_MENU */
+// The shared transition header now references these two native contexts.
+// Include their definitions before the engine transitively includes it.
+#include "xmvsf_stage87_164_host_replay.h"
+#include "xmvsf_stage87_262_game_version.h"
+#include "xmvsf_stage87_392_hud_shock.h"
 #include "xmvsf_stage24_engine.h" /* XMVSF_STAGE24_VERSUS */
 #include "xmvsf_stage29_display.h" /* XMVSF_STAGE29_SCALABLE_DISPLAY */
 #include "xmvsf_stage24_3_menu_poll.h" /* XMVSF_STAGE24_3_LIVE_RESULTS */

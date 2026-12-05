@@ -29,5 +29,8 @@ if marker not in text:
     target.write_bytes(text.encode("utf-8", errors="surrogateescape"))
 elif call not in text:
     raise SystemExit("Incomplete existing hook; inspect donor.")
-shutil.copyfile(header, target.with_name(header.name))
+installed = target.with_name(header.name)
+# Preserve incremental compilation when the installed header is unchanged.
+if not installed.is_file() or installed.read_bytes() != header.read_bytes():
+    shutil.copyfile(header, installed)
 print("CPS1 capture installed in isolated donor.")

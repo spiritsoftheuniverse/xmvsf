@@ -9,6 +9,9 @@ set "CPS2_DONOR=%CPS2_DONOR:\=/%"
 echo CPS2: validating cached donor "%CPS2_DONOR%"...
 python "%~dp0check_donor.py" "%CPS2_DONOR%" "%~dp0runtime"
 if errorlevel 1 exit /b 1
+rem Refresh the existing isolated CPS1 capture header without building CPS1.
+python "%~dp0..\cps1_extractor\install_capture.py"
+if errorlevel 1 exit /b 1
 pushd "%~dp0..\cps1_extractor\FBNeo" || exit /b 1
 echo CPS2: relinking external cache; no full build will run.
 make -f makefile.sdl2 SDL_BUILD_PHASE=cps2-cache "CPS2_DONOR=%CPS2_DONOR%" LSB_FIRST=1 INCLUDE_7Z_SUPPORT=1 -j3 cps2_cached

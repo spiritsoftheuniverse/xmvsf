@@ -109,7 +109,7 @@ static void capture(){
             (reg(8)<<8)&0xfff800u,(reg(0)<<8)&0xfff800u);
         for(unsigned i=0;i<3;++i)
             std::fprintf(meta,"%s{\"layer\":%u,\"base\":%u,\"x\":%u,\"y\":%u}",i?",":"",i+1,
-                (reg(2+i*2)<<8)&0xffc000u,reg(0xc+i*4),reg(0xe+i*4));
+                (reg(2+i*2)<<8)&0xffc000u,reg(0xc + i*4),reg(0xe + i*4));
         std::fprintf(meta,"]\n}\n");
         ok=std::fclose(meta)==0&&ok;
     }
