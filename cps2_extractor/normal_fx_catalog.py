@@ -16,6 +16,32 @@ SEQUENCES = {
     "spark_B_palette6": [(13890,217,244),(13891,217,226),(13892,217,226),(13893,217,223),(13894,217,222),(13895,210,213)],
     "spark_C_palette6": [(5679,217,244),(5680,217,264),(5681,218,224),(5682,218,232),(5683,217,222),(5684,217,218)],
     "spark_C_blue": [(19069,204,231),(19070,204,251),(19071,208,214),(19072,203,217),(19073,201,206),(19074,199,200)],
+    # Stock deduction at sample 1081. Shared charge effect begins at 1085.
+    # Keep exact OAM spans, including cross-page interior tiles and palette holds.
+    "hc_charge_blue": [
+        (1085,39,44),
+        (1086,39,44),
+        (1087,39,48),
+        (1088,39,48),
+        (1089,39,50),
+        (1090,39,58),
+        (1091,39,58),
+        (1092,39,61),
+        (1093,39,61),
+        (1094,39,61),
+        (1095,39,61),
+        (1096,39,59),
+        (1097,39,59),
+        (1098,39,59),
+        (1099,39,59),
+        (1100,39,54),
+        (1101,39,54),
+        (1102,73,81),
+        (1103,79,81),
+        (1104,83,85),
+        (1105,75,76),
+        (1106,85,86),
+    ]
 }
 EXPECTED = {
     "frames.tsv":"65e69adc68703ca7e5983e7651c2039eb157f31fac04b7551906386bf4423797",
@@ -99,7 +125,7 @@ def catalog(source,out):
                 pages.update(r[3]>>8 for r in rows[s]); pals.update(r[6] for r in rows[s])
             items.append({"id":name,"start":seq[0][0],"end":seq[-1][0],"size":[b[2]-b[0],b[3]-b[1]],
                 "bounds":b,"pages":[hex(p) for p in sorted(pages)],"palettes":sorted(pals),
-                "occurrences":1,"frames":frames,"missing_tiles":[],"evidence":evidence})
+                "occurrences":15 if name=="hc_charge_blue" else 1,"frames":frames,"missing_tiles":[],"evidence":evidence})
         manifest={"source":"analysis-20261205-031941.zip","dataset":"normal-hits-complete-v1","categories":CATEGORIES,"items":items}
         (out.parent/"normal_fx.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
         out.write_text((ROOT/"fx_review.html").read_text(encoding="utf-8").replace("__CATALOG__",json.dumps(manifest,separators=(",",":"))),encoding="utf-8")
