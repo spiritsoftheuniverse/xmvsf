@@ -113,8 +113,10 @@ class CustomStage {
     int boomerOffset_=0,boomerSpread_=0;
     // World registration is independent of the authored texture density.
     // Widen the trapezoid, not just its visible front lip.
-    static constexpr int kBoomerFloorW=928,kBoomerFloorH=120;
-    // The cropped elevator's final row meets the grounded viewport bottom.
+    static constexpr int kBoomerFloorW=928,kBoomerFloorH=72;
+    // At 60% vertical scale the fascia is approximately 23px tall.
+    // Hide its lower half below the grounded viewport.
+    static constexpr int kBoomerFloorDrop=12;
     static constexpr int kBoomerWallW=768,kBoomerWallH=714;
     StageRect boomerFloorCrop_{};
     static StageRect BoomerFloorCrop(const Image& a){
@@ -782,9 +784,9 @@ class CustomStage {
             boomer_.DrawRotors(pixels_,elapsed,x,y);
             DrawBoomerWalls(b,x,top,elapsed);
             boomer_.DrawGuns(pixels_,elapsed,x,y);
-            // Bottom-align the cropped elevator at the grounded camera position.
+            // Keep half of the compressed warning fascia below the screen.
             // Preserve normal vertical world scrolling during jumps.
-            const int floorRear=top+WorldH-kBoomerFloorH;
+            const int floorRear=top+WorldH-kBoomerFloorH+kBoomerFloorDrop;
             StageBlit(pixels_,W,H,a,boomerFloorCrop_,
                 {(WorldW-kBoomerFloorW)/2-x,floorRear,
                  kBoomerFloorW,kBoomerFloorH});
