@@ -1,3 +1,5 @@
 # Three complete normal hit effects
 
 REVIEW_FX.bat now opens only the three verified OAM sequences A/B/C from analysis-20261205-031941.zip. It automatically finds the matching local capture, or accepts a ZIP/folder argument. No rebuild or dependencies. The earlier page-only scan is not used: it omitted shared fill tile 0x1B3C8 (all 256 pixels are pen 8) and other valid cross-page pieces. Every recorded object in the curated spans is rendered with its original palette, whole-block flips and native tile IDs. Missing tiles are fatal rather than rendered as holes. The three effect-to-strength assignments remain for visual review; nothing is preclassified. Native PNG frames and evidence are in runtime/normal_fx_review, with kept-only export from the browser. The raw capture and generated art remain local.
+
+Preview scale defaults to 1× native (one CSS pixel per source pixel at browser zoom 100%). Each preview outline has its own actual native bounds, with no fit-to-card scaling. Optional 2× and 3× apply uniformly to every effect. Native dimensions remain labeled.
