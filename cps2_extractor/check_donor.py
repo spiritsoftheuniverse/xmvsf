@@ -36,7 +36,13 @@ def prepare_donor_frontend(donor, runtime):
                 if (CPS2ExtractToggle()) continue;
             }
 """
-    text = "extern bool CPS2ExtractToggle();\n" + re.sub(
+    # The old XMVSF donor calls game-specific RAM/audio hooks on every
+    # game. Disable that post-frame block in both CPS2 extractor games.
+    guard = r"if\s*\(\s*!bPause\s*\)\s*\{(?=\s*xm14ApplyTrainingCheats\s*\()"
+    if len(re.findall(guard, text)) != 1:
+        raise ValueError("Cannot uniquely isolate donor XMVSF post-frame hooks")
+    text = re.sub(guard, "if (!bPause && !std::getenv(\"CPS2_CAPTURE_DIR\")) {", text, count=1)
+    text = "#include <cstdlib>\nextern bool CPS2ExtractToggle();\n" + re.sub(
         pattern, lambda m: m.group(0) + hook, text, count=1)
     write_if_changed(runtime / "donor_run.cpp",
                      text.encode("utf-8", errors="surrogateescape"))

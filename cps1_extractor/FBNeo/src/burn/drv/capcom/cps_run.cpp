@@ -428,6 +428,36 @@ INT32 Cps1Frame()
 }
 
 #include "../../../../../../cps2_extractor/cps2_practice.h"
+#include <cstdio>
+
+// Bounded, read-only startup telemetry. Report native CPU state rather than
+// relying on the SDL host's frame counter or XMVSF-specific RAM observers.
+static void CPS2StartupTrace() {
+    if (!std::getenv("CPS2_CAPTURE_DIR") || bBurnRunAheadFrame) return;
+    static unsigned frames = 0;
+    const unsigned f = ++frames;
+    if (f > 1800 || (f > 5 && f % 60 != 0)) return;
+    FILE* out = std::fopen("cps2_startup.log", f == 1 ? "w" : "a");
+    if (!out) return;
+    unsigned activePixels = 0, samples = 0;
+    if (pBurnDraw && nBurnBpp >= 2 && nBurnBpp <= 4 &&
+        nBurnPitch >= nCpsScreenWidth * nBurnBpp) {
+        for (int y = 0; y < nCpsScreenHeight; y += 8)
+            for (int x = 0; x < nCpsScreenWidth; x += 8) {
+                const UINT8* px = pBurnDraw + y * nBurnPitch + x * nBurnBpp;
+                const unsigned color = px[0] | px[1] | (nBurnBpp >= 3 ? px[2] : 0);
+                activePixels += color != 0;
+                ++samples;
+            }
+    }
+    std::fprintf(out,
+        "frame=%u driver=%s pc=%06X cycles=%d reset=%u draw=%d pixels=%u/%u layer=%02X qsound_disabled=%d state=%02X\n",
+        f, BurnDrvGetTextA(DRV_NAME), (unsigned)SekGetPC(-1),
+        (int)SekTotalCycles(), (unsigned)CpsReset, pBurnDraw != NULL,
+        activePixels, samples, (unsigned)nBurnLayer, (int)Cps2DisableQSnd,
+        (unsigned)SekReadByte(0xff4800));
+    std::fclose(out);
+}
 
 INT32 Cps2Frame()
 {
@@ -550,6 +580,7 @@ INT32 Cps2Frame()
 	nCpsCyclesExtra = SekTotalCycles() - nCpsCycles;
 
 	if (!Cps2DisableQSnd) QsndEndFrame();
+    CPS2StartupTrace();
 
 	SekClose();
 
