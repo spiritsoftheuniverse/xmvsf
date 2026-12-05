@@ -112,7 +112,8 @@ class CustomStage {
     } reaper_;
     int boomerOffset_=0,boomerSpread_=0;
     // World registration is independent of the authored texture density.
-    static constexpr int kBoomerFloorW=768,kBoomerFloorH=89;
+    static constexpr int kBoomerFloorW=WorldW+4,kBoomerFloorH=89;
+    static constexpr int kBoomerFloorDrop=4;
     static constexpr int kBoomerWallW=768,kBoomerWallH=714;
     StageRect boomerFloorCrop_{};
     static StageRect BoomerFloorCrop(const Image& a){
@@ -772,7 +773,7 @@ class CustomStage {
             DrawBoomerWalls(b,x,top,elapsed);
             boomer_.DrawGuns(pixels_,elapsed,x,y);
             StageBlit(pixels_,W,H,a,boomerFloorCrop_,
-                {(WorldW-kBoomerFloorW)/2-x,top+WorldH-kBoomerFloorH+boomerOffset_,
+                {(WorldW-kBoomerFloorW)/2-x,top+WorldH-kBoomerFloorH+boomerOffset_+kBoomerFloorDrop,
                  kBoomerFloorW,kBoomerFloorH});
         }
     }
