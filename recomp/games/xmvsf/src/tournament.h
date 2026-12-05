@@ -276,12 +276,18 @@ struct Actor {
         const unsigned attackerFloor=wordAt(r,attacker+0x254u);
         const unsigned groundY=attackerFloor>0u && attackerFloor<2048u?
             attackerFloor:472u;
-        const bool attackerAir=attackerY>0u &&
-            (wordAt(r,attacker+0xaau)>>8u)!=0u;
+        // Regular jumps use 00AA=0004 (the high byte is zero); super jumps
+        // use 0104/0204. A native air-normal family above the actual floor
+        // is also proof of airborne posture. Never classify standing or
+        // crouching normals as air attacks, even with a stale jump flag.
+        const unsigned attackerAirFlag=wordAt(r,attacker+0xaau)>>8u;
+        const bool airMove=normalAirAttack(d.attackerAction)||isDrillCandidate(d.attackerAction);
+        const bool attackerAir=wordAt(r,attacker)!=0u && attackerY>0u &&
+            attackerY<groundY && !groundedNormalAttack(d.attackerAction) &&
+            (attackerAirFlag!=0u || airMove);
         const bool attackerGrounded=(attackerY>=groundY ||
             attackerY==0u) && !attackerAir &&
-            wordAt(r,attacker)!=0u &&
-            (wordAt(r,attacker+0xaau)>>8u)==0u;
+            wordAt(r,attacker)!=0u && attackerAirFlag==0u;
         const bool groundAttackNow=attackerGrounded &&
             groundedNormalAttack(d.attackerAction);
         const bool groundHeavyNow=groundAttackNow &&
@@ -311,10 +317,16 @@ struct Actor {
         if(combat && d.reaction==0x000Cu && d.y<472u &&
            nativeLaunchReaction(d.victimActionBefore,d.victimProfileBefore))nativeLaunched=true;
         d.nativeLaunched=nativeLaunched;
+        // Ground hits may update the previous-hit ledger for existing FS,
+        // but may never seed the connected-air-hit prerequisite.
+        if(!attackerAir){connectedAirHits=0u;connectedStormHeavyHits=0u;}
         if(!attackNow){moveButtonValid=false;moveButton=0u;moveButtonAge=1000u;}
         const bool newMove=attackNow && (!prevAttackNow ||
             d.attackerAction!=prevAttackerAction || d.attackerBank!=prevAttackerBank);
-        d.airAttackStart=attackNow && (newMove || d.buttonEdge);
+        // A buffered input during hitstop is not a new native move. Keep
+        // the original serial and immutable confirmed button until the
+        // native action/bank changes or a new impact cancels the writer.
+        d.airAttackStart=newMove;
         if(d.airAttackStart){
             ++attackSerial;attackAge=0;
             // Freeze the physical button at actual native move entry.
@@ -475,7 +487,7 @@ struct Actor {
                 !isDrillCandidate(d.attackerAction) && !d.characterHPExcluded;
             if(stormConfirmedHeavy)++connectedStormHeavyHits;
             d.candidate=d.heavyFollowup;
-            ++connectedAirHits;
+            if(attackerAir)++connectedAirHits;
             lastConfirmedSerial=attackSerial;
             d.connectedAfter=connectedAirHits;
             if(fsConditionalPending){
@@ -639,7 +651,7 @@ struct Actor {
                 heavyAirAttack(pendingAction);
             const bool stale=stormFlightUsedUntilLanding ||
               (postFlightNeedsNativeLanding && !alreadyNativeSteep) ||
-              !pendingHeavy || pendingAge>24u || !enabled || !combat || !attackerAir ||
+              !pendingHeavy || pendingAge>24u || !enabled || !combat || !attackerAir || nativeLanded ||
               d.airAttackStart || attackSerial!=pendingSerial || d.victimId!=pendingVictimId ||
               d.reaction!=0x000Cu || d.y>=472u ||
               d.attackerAction!=pendingAction || d.attackerBank!=pendingBank ||
