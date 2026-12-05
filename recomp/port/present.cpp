@@ -700,6 +700,7 @@ void Presenter::Show(const uint32_t *pixels, int width, int height, const SDL_FR
             // Native game pixels, existing game aspect and zoom handling.
             draw(m_texture, 1.0f);
         }
+        if(m_combatFx)m_combatFx(m_renderer);
         overlay();
         if(m_sidePane)m_sidePane(m_renderer);
         DrawF10Status();
@@ -730,6 +731,7 @@ void Presenter::Show(const uint32_t *pixels, int width, int height, const SDL_FR
             // Native game pixels, existing game aspect and zoom handling.
             draw(m_texture, 1.0f);
         }
+        if(m_combatFx)m_combatFx(m_renderer);
         overlay();
         if(m_sidePane)m_sidePane(m_renderer);
         DrawF10Status();
@@ -760,6 +762,7 @@ void Presenter::Show(const uint32_t *pixels, int width, int height, const SDL_FR
             // Native game pixels, existing game aspect and zoom handling.
             draw(m_texture, 1.0f);
         }
+        if(m_combatFx)m_combatFx(m_renderer);
         overlay();
         SDL_RenderPresent(m_renderer);
         return;
@@ -770,6 +773,7 @@ void Presenter::Show(const uint32_t *pixels, int width, int height, const SDL_FR
         SDL_SetRenderDrawColor(m_renderer, 0, 0, 0, 255);
         SDL_RenderClear(m_renderer);
         draw(m_texture, 1);
+        if(m_combatFx)m_combatFx(m_renderer);
         overlay();
         if(m_sidePane)m_sidePane(m_renderer);
         DrawF10Status();
@@ -799,6 +803,7 @@ void Presenter::Show(const uint32_t *pixels, int width, int height, const SDL_FR
     SDL_SetRenderDrawColor(m_renderer, 0, 0, 0, 255);
     SDL_RenderClear(m_renderer);
     draw(m_enlarged ? m_enlarged : m_texture, m_enlarged ? static_cast<float>(by) : 1.0f);
+    if(m_combatFx)m_combatFx(m_renderer);
     overlay();
     if(m_sidePane)m_sidePane(m_renderer);
     DrawF10Status();

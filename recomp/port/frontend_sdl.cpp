@@ -14,6 +14,7 @@
 #include "xmvsf_menu_audio.h" // XMVSF_RECOMP_HOME_87_437
 #include "xmvsf_versus_audio.h" // 87.482: FBNeo native VS timing and one-shot song
 #include "xmvsf_combat_hud.h"
+#include "mshvsf_fx_overlay.h"
 #include "xmvsf_stun_bar.h" // 87.526: verified native resistance, original stun artwork
 #include "../model/model.h"
 #include "xmvsf_window.h"
@@ -489,6 +490,10 @@ int RunWindowed(Port &port) {
         std::fprintf(stderr,"XMVSF SELECT_PALETTES %s\n",ok?"READY":"catalog missing or invalid; run Palette Studio Save All");
     }
     if(homeEnabled)combatHud.LoadPortraits(port.roms.graphics,port.roms.program);
+    mshvsf_fx::Layer hitFx;
+    if(homeEnabled&&(!std::getenv("XMVSF_MSHVSF_FX")||std::strcmp(std::getenv("XMVSF_MSHVSF_FX"),"0")!=0)){
+        std::fprintf(stderr,"MSHVSF FX SDL3 overlay %s\n",hitFx.Load(presenter.Renderer())?"READY":"unavailable; native effects retained");
+    }
     xmvsf_home::Menu home(homeEnabled);
     xmvsf_home::TrainingMenu trainingMenu;
     bool trainingCoinHeld=false;
@@ -2119,7 +2124,14 @@ int RunWindowed(Port &port) {
             if (zoomed.columns) {
                 presenter.Show(shown.data(), zoomed.width, zoomed.height, where, nullptr); // (framed: Port::Framed)
             } else {
+                if(hitFx.Ready()&&!trainingMenu.Active()&&!port.menu.IsOpen()&&port.ShownWidth()==384){
+                    presenter.SetCombatFx([&](SDL_Renderer*){
+                        int dy=port.machine->video.customStageObjectY?port.machine->video.customStageObjectY(port.machine->video.customStageUser):0;
+                        hitFx.Paint(*port.machine,where,isZoomed?&zoomed:nullptr,port.ShownWidth(),Video::kHeight,dy);
+                    });
+                }
                 presenter.Show(shown.data(), port.ShownWidth(), Video::kHeight, where, isZoomed ? &zoomed : nullptr);
+                presenter.SetCombatFx({});
             }
         }
 
@@ -2200,6 +2212,7 @@ int RunWindowed(Port &port) {
     xmvsf_f10::Capture::Get().Stop("frontend shutdown");
     CancelLocalVersusBoot();
     selectReveal.Cancel();
+    hitFx.Release(); // SDL textures before renderer destruction
     stagePicker.Release(); // before SDL3 renderer shutdown
     homeTextures.Release();
     homeAudio.Close();

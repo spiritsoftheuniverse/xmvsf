@@ -10,6 +10,7 @@
 #include "session.h"
 #include "tag.h"
 #include "xmvsf.h"
+#include "mshvsf_fx_events.h"
 #include "tournament.h"
 #include "storm_voice.h"
 #include "storm_lightning.h"
@@ -276,6 +277,7 @@ void RegisterGame() {
         xmvsf_frames::Before(machine);
         akumaMechanics.before(machine.ram.data(),machine.cpu.rom,machine.cpu.romSize,
             static_cast<unsigned>(machine.frame+1),AkumaV4Live());
+        xmvsf_fx::Begin(machine); // presentation observer, no guest writes
         XmvsfWhiffMeterBefore(AkumaV4Live());
         StormGrabBefore(machine,AkumaV4Live());
         xmvsf_f10::Capture::Get().BeforeCpu(machine);
@@ -291,6 +293,7 @@ void RegisterGame() {
             Ram8(xmvsf::kFight), static_cast<unsigned>(machine.frame),
             Ram8(xmvsf::kPlaying) != 0 && machine.video.hudShock);
         StormGrabAfter(machine); // before the native dizzy/replay observers
+        xmvsf_fx::End(machine); // committed events before any gauge refund/refill
         XmvsfWhiffMeterAfter(); // before replay, HUD and training refill
         stormLightning.Frame(machine.ram.data(),AkumaV4Live());
         xmvsf_frames::After(machine); // sample native results before training and V4 host writes

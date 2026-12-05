@@ -24,6 +24,9 @@ pushd "%PROJECT%\recomp"
 if errorlevel 1 goto :fail
 "C:\msys64\usr\bin\bash.exe" -c "python3 ../recomp_port/tests/verify_replay_binary.py"
 if errorlevel 1 (popd& goto :fail)
+REM Prepare kept visual effects; never block the native game if assets are absent.
+"C:\msys64\usr\bin\bash.exe" -c "python3 ../recomp_port/prepare_mshvsf_fx.py"
+if errorlevel 1 echo MSHVSF overlay assets unavailable; native effects remain active.
 REM Explicit file sink for the Windows GUI executable, independent of shell pipelines.
 if not defined XMVSF_RUNTIME_LOG (
   set "XMVSF_RUNTIME_LOG=%PROJECT%\recomp-runtime.log"
