@@ -180,6 +180,11 @@ struct Actor {
     // button press, decides whether an HK during live FS becomes severe.
     // Grounded normal HP/HK during FS is a second independent rule.
     bool postFlightNeedsNativeLanding=false;
+    // A native light/medium relaunch can replace the current trajectory
+    // without ending the victim's continuous airborne FS sequence.
+    // This history authorizes ONLY a new confirmed air-heavy hit; never
+    // a standing/crouching heavy after a native vertical relaunch.
+    bool airFlightHistoryUntilLanding=false;
     bool fsConditionalPending=false,fsPendingGround=false,fsPendingSevere=false;
     bool fsPendingOriginGrounded=false;
     unsigned fsPendingAge=1000u,fsPendingAction=0u,fsPendingSerial=0u;
@@ -211,7 +216,7 @@ struct Actor {
         // previous combo. Keep it through ordinary pre-impact frames.
         // This air-sequence gate deliberately survives ordinary combo
         // gaps. Only tag-out, a confirmed landing, or match exit clears
-        // postFlightNeedsNativeLanding.
+        // postFlightNeedsNativeLanding or airFlightHistoryUntilLanding.
     }
     // Bit order is LP MP HP LK MK HK. These are driver-level button states,
     // sampled after CpsRwGetInp, not guessed from a ROM action code.
@@ -238,6 +243,7 @@ struct Actor {
         if(observed && d.victimId!=lastVictimId){
             stormFlightUsedUntilLanding=false; // a tagged-in victim is new
             postFlightNeedsNativeLanding=false;
+            airFlightHistoryUntilLanding=false;
         }
         if(observed && (d.attackerId!=lastAttackerId ||
                         d.victimId!=lastVictimId)){
@@ -259,6 +265,7 @@ struct Actor {
         if(!combat || nativeLanded){
             stormFlightUsedUntilLanding=false;
             postFlightNeedsNativeLanding=false;
+            airFlightHistoryUntilLanding=false;
             fsConditionalPending=false;
             fsPendingSevere=false;
             fsPendingAge=1000u;fsPendingButton=0u;
@@ -348,14 +355,18 @@ struct Actor {
         // No plain 1C18/0230 knockdown is enough on its own.
         if(observed && combat && !nativeLanded && d.y<472u &&
            settledNativeFlight(d.victimActionBefore,d.victimProfileBefore,
-               d.reaction,d.substate,prevSubstate,prevReaction,d.beforeX,d.beforeY))
+               d.reaction,d.substate,prevSubstate,prevReaction,d.beforeX,d.beforeY)){
             postFlightNeedsNativeLanding=true;
+            airFlightHistoryUntilLanding=true;
+        }
         const bool verticalRelaunch=observed && combat && nativeVerticalRelaunch(
             d.victimActionBefore,d.victimProfileBefore,d.reaction,d.substate,
             prevSubstate,d.beforeX,d.beforeY);
         if(verticalRelaunch){
             // Native relaunch replaces the old FS trajectory. Cancel both
-            // conversions, but keep the one-boost-per-landing history.
+            // current-hit conversions and grounded FS authority, but keep
+            // airborne flight history until the victim actually lands.
+            // Otherwise jump LP -> MP -> HP can evade every later finisher.
             postFlightNeedsNativeLanding=false;
             fsConditionalPending=false;fsPendingSevere=false;
             fsPendingAge=1000u;fsPendingButton=0u;
@@ -395,7 +406,8 @@ struct Actor {
                 lastConnectedAttacker==d.attackerId &&
                 lastConnectedVictim==d.victimId;
             const bool flightAlready=postFlightNeedsNativeLanding;
-            const bool hpThenHK=flightAlready && previousWasHP &&
+            const bool airFlightAlready=attackerAir && airFlightHistoryUntilLanding;
+            const bool hpThenHK=(flightAlready || airFlightAlready) && previousWasHP &&
                 d.buttonEvidence && d.taggedButton==(1u<<5u) &&
                 attackerAir && heavyAirAttack(d.attackerAction) &&
                 !isDrillCandidate(d.attackerAction);
@@ -431,8 +443,11 @@ struct Actor {
             const bool confirmedHeavy=confirmedHeavyNormal(
                 d.attackerAction,d.taggedButton,d.buttonEvidence,
                 attackerAir,attackerGrounded);
-            const bool fsStormBaseline=flightAlready && !protectedFSNative &&
-                confirmedHeavy;
+            // Grounded heavies require CURRENT FS, not historical FS.
+            // Fresh confirmed airborne HP/HK may finish a relaunched victim
+            // even after the attacker has landed and jumped again.
+            const bool fsStormBaseline=(flightAlready || airFlightAlready) &&
+                !protectedFSNative && confirmedHeavy;
             if(enabled && fsStormBaseline){
                 fsConditionalPending=true;
                 // All fighters use the same two severe-finisher rules.
@@ -575,9 +590,11 @@ struct Actor {
             // write even if a future change accidentally re-arms FS.
             const bool originalHeavy=confirmedHeavyNormal(fsPendingAction,
                 fsPendingButton,true,!fsPendingOriginGrounded,fsPendingOriginGrounded);
+            const bool flightAuthority=postFlightNeedsNativeLanding ||
+                (!fsPendingOriginGrounded && airFlightHistoryUntilLanding);
             const bool expired=fsPendingAge>24u || !enabled || !combat ||
                 !originalHeavy || !sameHit || nativeLanded ||
-                !postFlightNeedsNativeLanding ||
+                !flightAuthority ||
                 d.reaction!=0x000cu || d.y>=472u;
             if(expired){
                 fsConditionalPending=false;
@@ -631,6 +648,7 @@ struct Actor {
                         d.victimProfileBefore!=SEVERE_PROFILE;
                     stormFlightUsedUntilLanding=true;
                     postFlightNeedsNativeLanding=true;
+                    airFlightHistoryUntilLanding=true;
                 }
                 fsConditionalPending=false;
                 fsPendingSevere=false;
@@ -689,6 +707,7 @@ struct Actor {
                     stormFlightUsedUntilLanding=true;
                     // A fresh conversion must wait for actual native landing.
                     postFlightNeedsNativeLanding=true;
+                    airFlightHistoryUntilLanding=true;
                     d.velocityWritten=true;
                     const unsigned fsAction=reference::flightAction();
                     const unsigned fsIndex=reference::flightIndex();
