@@ -54,3 +54,26 @@ normal root is table-resolved with bank check, not replay-verified.
 Air-dash eligibility now includes 0212 and uses native +D2
 locomotion/phase and +132 marker. This is a first direct normal
 entry experiment; Windows tests required for all six buttons.
+
+## latest(9).xmr — fresh attack entry and immediate launcher SJ
+
+562 CRC-valid native states, 6396–6957. Bison second HK pop now
+works at 6462/6622/6784. At 6507 and 6664, dash-cancel LK enters
+283C and hitbox 001F becomes active, but +84 remains 8000 from
+the preceding MK contact. Native fresh LK at 6830 has +84=0000;
+Magneto donor 1438/1496 also has 0000 at new normal entry.
+Explicit normal initialization now clears +84 and sets +F8 to
+the new normal's button mask (native LK 0100, MK 0200, LP 0010).
+Do not clear victim state or fabricate collision. Spacing and
+air recovery can also cause misses; the replay alone cannot
+prove the stale latch is the only cause.
+
+Second HK confirmed pop arms a single SJ cancel. Up during
+hitstop is buffered, including a tap; after hitstop, launch
+immediately using Bison's ROM-validated native 020C / 1A28
+entry (E5174, animation 1276, initial VY -16, gravity 5F00).
+No need for a down-up sequence or remaining HK animation timer.
+No automatic jump without Up. Arm expires on leaving the exact
+second-HK active record or loss of player control. Native
+superjump startup/airborne stepping remains in charge.
+No Windows build/playtest performed.

@@ -99,12 +99,53 @@ inline bool startNormal(uint8_t* r,unsigned p,const uint8_t* rom,unsigned n,int 
     for(unsigned j=0;j<16;j+=4)sl(r,p+0x70+j,l(rom,box+j));
     sw(r,p+0x60,(group<<8)|selector);sw(r,p+8,0);
     sw(r,p+0x80,(0x0c+unsigned(i))<<8);
+    // Fresh native normal entry clears the prior move's contact latch.
+    // 6507/6664 retained 8000, while native 3097/3116/6830 and
+    // Magneto 1438/1496 enter with 0000. Do not touch victim flags.
+    sw(r,p+0x84,0);
+    sw(r,p+0xf8,bitFor(i)<<4);
     sw(r,p+0xa0,fromDash?0x283c:0x2828);
     const unsigned kind=i<3?0x0400:0x0402;
     sw(r,p+0xa4,kind);sw(r,p+0xa6,0x0401+unsigned(i%3));
     sw(r,p+0xa8,0x0600);sw(r,p+0xd2,0x0090);
     return true;
 }
+// Native Bison launcher superjump entry observed at 6476/6632/6795.
+// Only call after a confirmed second-HK pop, on the first unpaused
+// tick with Up buffered. No forced opponent motion or position writes.
+inline bool startLauncherSJ(uint8_t* r,unsigned p,const uint8_t* rom,unsigned n){
+    if(!rom||!secondHK(r,p)||r[p+0x85]||!r[p+3]||
+       w(r,p+0x10)!=w(r,p+0x254))return false;
+    if(!span(n,0x08a918+Bison*2,4))return false;
+    const unsigned table=l(rom,0x08a918+Bison*2);
+    if(!table||!span(n,table,4))return false;
+    const unsigned off=w(rom,table+2);
+    if(!off||!span(n,table+off,0x0e))return false;
+    const unsigned section=table+off,entry=w(rom,section+0x0c);
+    if(!entry||!span(n,section+entry,32))return false;
+    const unsigned frame=section+entry;
+    if(frame!=0x0e5174||w(rom,frame+4)!=0x28||w(rom,frame+6)!=0x1276)return false;
+    const unsigned boxBase=l(r,p+0x68),boxIndex=w(rom,frame+14);
+    if(!span(n,boxBase,16)||boxIndex>(n-boxBase-16)/16)return false;
+    const unsigned box=boxBase+boxIndex*16;
+    sl(r,p+0x34,frame);sl(r,p+0x38,frame+16);
+    sw(r,p+0x3c,w(rom,frame));sw(r,p+0x3e,w(rom,frame+2));
+    sl(r,p+0x40,l(rom,frame+4));sl(r,p+0x62,l(rom,frame+8));
+    sw(r,p+0x66,w(rom,frame+12));
+    for(unsigned j=0;j<16;j+=4)sl(r,p+0x70+j,l(rom,box+j));
+    sw(r,p+0x60,0x020c);sw(r,p+8,0);
+    sl(r,p+0x14,0);sl(r,p+0x18,0);
+    sl(r,p+0x1c,0xfff00000);sl(r,p+0x20,0x00005f00);
+    sw(r,p+0xa0,0x1a28);
+    sw(r,p+0xa2,0xff00|(r[p+0x4b]&1));
+    sw(r,p+0xa8,0);r[p+0xaa]=1;
+    sw(r,p+0xd2,0x0080);sw(r,p+0xf8,0);
+    sw(r,p+0x100,0);sw(r,p+0x130,0);
+    return true;
+}
+struct LauncherCancel {
+    bool armed=false,up=false;
+};
 struct Lane {
     unsigned lastAction=0,lastMode=0,previous=0,blocked=0,spent=0,pending=0;
     bool connected=false;
@@ -119,10 +160,16 @@ struct Lane {
         lastAction=a;lastMode=mode;
     }
 };
+struct LegacyFrame {
+    Lane lanes[2]{};
+    unsigned ids[2]{},stop[2]{};
+    bool live=false;
+};
 struct Frame {
     Lane lanes[2]{};
     unsigned ids[2]{},stop[2]{};
     bool live=false;
+    LauncherCancel launcher[2]{};
     bool chainReady(const uint8_t* r,unsigned side) const{
         return sjNormal(r,actor(side))&&lanes[side].connected&&
                lanes[side].lastAction==w(r,actor(side)+0x60);
@@ -135,6 +182,19 @@ struct Frame {
             const unsigned p=actor(s);
             ids[s]=w(r,p+0x52);stop[s]=r[p+0x85];
             auto& a=lanes[s];a.observe(r,p);
+            auto& j=launcher[s];
+            if(j.armed){
+                if(!secondHK(r,p)||!r[p+3])j={};
+                else {
+                    if(*inputs[s]&8)j.up=true;
+                    if(j.up&&!r[p+0x85]&&startLauncherSJ(r,p,rom,n)){
+                        j={};
+                        if(std::getenv("XMVSF_BISON_DASH_TRACE"))
+                            std::fprintf(stderr,"XMVSF BISON HK IMMEDIATE SJ side=%u\n",s+1);
+                        continue;
+                    }
+                }
+            }
             if(!liveAir(r,p))continue;
             const unsigned raw=*inputs[s],fresh=((raw&~a.previous)>>4)&63;
             a.previous=raw;a.blocked&=raw;
@@ -165,8 +225,11 @@ struct Frame {
             const unsigned p=actor(s),v=actor(s^1);
             auto& a=lanes[s];a.observe(r,p);
             if(ids[s]!=Bison||w(r,v+0x52)!=ids[s^1])continue;
-            if(verticalReaction(r,p,v,stop[s^1])&&std::getenv("XMVSF_BISON_DASH_TRACE"))
-                std::fprintf(stderr,"XMVSF BISON STANDING HK SECOND POP side=%u profile=0230 vy=-12\n",s+1);
+            if(verticalReaction(r,p,v,stop[s^1])){
+                launcher[s]={true,false};
+                if(std::getenv("XMVSF_BISON_DASH_TRACE"))
+                    std::fprintf(stderr,"XMVSF BISON STANDING HK SECOND POP side=%u profile=0230 vy=-12\n",s+1);
+            }
             if(sjNormal(r,p)&&r[v+0x85]>stop[s^1]&&w(r,v+6)==0x0c&&
                (l(r,v+0x88)&0xffffff)==(0xff0000|p))a.connected=true;
         }

@@ -33,10 +33,29 @@ int main(){
    unsigned sec=i<3?punch:kick,at=roots[i];
    sw(d,sec+2*(i%3),at-sec);sw(d,at+2,3);sw(d,at+4,0x28);sw(d,at+8,0x8000);sw(d,at+10,0x8000);
   }
+  constexpr unsigned sj=0xe5174;
+  // The native table offset is unsigned, so use a group before its frame.
+  constexpr unsigned jumpSec=0xe5100;
+  sw(d,tab+2,jumpSec-tab);sw(d,jumpSec+0xc,sj-jumpSec);
+  sw(d,sj,0x0100);sw(d,sj+2,4);sw(d,sj+4,0x28);sw(d,sj+6,0x1276);
+  sw(d,sj+8,0x8000);
+  mem=hit;sl(r,p+0x68,box);
+  Frame jumpFrame;jumpFrame.launcher[side]={true,false};
+  uint16_t j1=side?0:8,j2=side?8:0;
+  r[p+0x85]=4;
+  jumpFrame.before(r,d,rom.size(),j1,j2,true);
+  assert(w(r,p+0x60)==0x1204&&jumpFrame.launcher[side].up);
+  r[p+0x85]=0;j1=j2=0;
+  jumpFrame.before(r,d,rom.size(),j1,j2,true);
+  assert(w(r,p+0x60)==0x020c&&w(r,p+0xa0)==0x1a28);
+  assert(l(r,p+0x1c)==0xfff00000&&w(r,p+0x10)==472);
+  assert(!jumpFrame.launcher[side].armed);
   sw(r,p+0x10,400);sw(r,p+0xaa,0x0104);sl(r,p+0x68,box);
   sw(r,p+0xa0,0x3c1c);sw(r,p+0x60,0x360c);sw(r,p+0x4e,12);
   sl(r,p+0x1c,0x00098000);sl(r,p+0x14,0x00050000);
+  sw(r,p+0x84,0x8000);sw(r,p+0xf8,0x0200);
   assert(startNormal(r,p,d,rom.size(),3,true));
+  assert(w(r,p+0x84)==0&&w(r,p+0xf8)==0x0100);
   assert(w(r,p+0xa0)==0x283c&&w(r,p+0x60)==0x1a00);
   assert(l(r,p+0x1c)==0x00098000&&l(r,p+0x14)==0x00050000);
   sw(r,p+0xa0,0x281c);sw(r,p+0x60,0x1800);
