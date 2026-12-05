@@ -120,5 +120,60 @@ int main(){
         const auto d=a.evaluate(r,0x4000,0x4400,true,true,0);
         assert(!d.velocityWritten&&rawFixed(r,0x401c)==0xb000);
     }
+    // F9 20261205-165856, frames 17044..17080: Cyclops regular jump
+    // has 00AA=0004, not the super-jump high-byte flag. LP -> MP -> HP
+    // connects with a native launch and resolves HP to a soft 1C16/0220.
+    // A fresh HP press during the original hitstop must not cancel it.
+    {
+        init();Actor a;auto* r=ram.data();
+        setWord(r,0x4452,2);setWord(r,0x4440,0x21);
+        setWord(r,0x4410,375);setWord(r,0x44aa,0x0004);
+        setWord(r,0x4006,0);setWord(r,0x4008,4);
+        setWord(r,0x4060,0x1c3c);setWord(r,0x40e0,0x220);
+        a.evaluate(r,0x4000,0x4400,true,true,0);
+        setWord(r,0x4460,0x1800);
+        a.evaluate(r,0x4000,0x4400,true,true,1);
+        setWord(r,0x4006,12);setWord(r,0x4008,0);
+        setWord(r,0x4060,0x1c14);setWord(r,0x40e0,0x210);
+        auto d=a.evaluate(r,0x4000,0x4400,true,true,0);
+        assert(d.hitConfirmed&&d.nativeLaunched&&a.connectedAirHits==1);
+        setWord(r,0x4008,2);setFixed(r,0x4014,0);setFixed(r,0x401c,0xfffb1700);
+        a.evaluate(r,0x4000,0x4400,true,true,0);
+        setWord(r,0x4460,0x1802);
+        a.evaluate(r,0x4000,0x4400,true,true,2);
+        setWord(r,0x4008,0);setWord(r,0x4060,0x1c16);setWord(r,0x40e0,0x220);
+        d=a.evaluate(r,0x4000,0x4400,true,true,0);
+        assert(d.hitConfirmed&&a.connectedAirHits==2&&!d.velocityWritten);
+        setWord(r,0x4008,2);
+        a.evaluate(r,0x4000,0x4400,true,true,0);
+        setWord(r,0x4460,0x1804);
+        a.evaluate(r,0x4000,0x4400,true,true,4);
+        setWord(r,0x4008,0);
+        d=a.evaluate(r,0x4000,0x4400,true,true,0);
+        assert(d.hitConfirmed&&a.pendingSevere&&d.taggedButton==4);
+        const auto serial=a.attackSerial;
+        d=a.evaluate(r,0x4000,0x4400,true,true,4);
+        assert(a.pendingSevere&&a.attackSerial==serial&&!d.velocityWritten);
+        setWord(r,0x4008,2);setFixed(r,0x4014,0x000f6600);setFixed(r,0x401c,0xfff90800);
+        d=a.evaluate(r,0x4000,0x4400,true,true,0);
+        assert(d.velocityWritten&&rawFixed(r,0x401c)==reference::flightVY());
+        assert(wordAt(r,0x4060)==SEVERE_ACTION&&!a.pendingSevere);
+        // Native landing expires FS. A standing HP afterwards has no
+        // authorization even if the previous HP generated a knockdown.
+        setWord(r,0x4010,472);setWord(r,0x40aa,4);
+        setWord(r,0x4410,472);setWord(r,0x4460,0);
+        setWord(r,0x4006,0);setWord(r,0x4008,0);
+        a.evaluate(r,0x4000,0x4400,true,true,0);
+        assert(!a.postFlightNeedsNativeLanding&&!a.pendingSevere);
+        setWord(r,0x4460,0x1004);
+        a.evaluate(r,0x4000,0x4400,true,true,4);
+        setWord(r,0x4006,12);setWord(r,0x4008,0);setWord(r,0x4010,400);
+        setWord(r,0x4060,0x1c16);setWord(r,0x40e0,0x220);
+        d=a.evaluate(r,0x4000,0x4400,true,true,0);
+        assert(d.hitConfirmed&&!a.pendingSevere&&!a.fsConditionalPending&&a.connectedAirHits==0);
+        setWord(r,0x4008,2);setFixed(r,0x4014,0x00066200);setFixed(r,0x401c,0xffee3600);
+        d=a.evaluate(r,0x4000,0x4400,true,true,0);
+        assert(!d.velocityWritten&&rawFixed(r,0x401c)==0xffee3600);
+    }
     // Source parity and actual match sequences need local replay testing.
 }
