@@ -20,7 +20,7 @@ From PowerShell:
 
 The first native checkout automatically tracks the remote branch when no
 local branch exists. Git refuses a switch that would overwrite local edits.
-The original Windows build publishes XMVSF_Test_87_433_1.exe, leaving
+The original Windows build publishes XMVSF_Test_87_433_2.exe, leaving
 XMVSF_Test_87_433.exe intact. RUN launches from the original F:\xmvsf\FBNeo
 working directory using mshvsf -joy, with no blanket environment overrides.
 DIAG.bat launches the original 87.433 without recompiling or capture.
@@ -31,3 +31,7 @@ extra draw passes, no forced reset, no boot/ROM/decryption changes. Health
 and clock assists only apply to MSHVSF during the combat state; set
 CPS2_INFINITE_HEALTH=0 and CPS2_INFINITE_TIME=0 to disable them.
 The native Windows build and runtime still require local verification.
+
+## Native practice cheats (87.433.2)
+
+RUN.bat enables both teams' health refill, three Hyper Combo stocks and infinite time by default. Native work RAM offsets were checked against the MSHVSF replay and game definitions. Refills occur before each real combat frame, preserving native damage and hit reactions for FX correlation; defeated slots are not resurrected and a lethal hit within one frame is not suppressed. Gauge copies in both point and partner records are kept full. The console prints `MSHVSF PRACTICE ACTIVE` on the first combat frame with cheats enabled. Environment variables CPS2_INFINITE_HEALTH, CPS2_INFINITE_GAUGE and CPS2_INFINITE_TIME accept 0 to disable individually. Update both branches before rebuilding; old TEST executables and original Stable remain untouched. No new capture format or startup changes.
