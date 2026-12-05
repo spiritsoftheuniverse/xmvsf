@@ -722,4 +722,15 @@ cps2_cached: cps2_cache_check $(cps2_patchobjs)
 	@echo Linking CPS2 extractor from cached donor objects...
 	@$(LD) -Wl,--image-base -Wl,0x10000000 -mconsole $(CFLAGS) $(LDFLAGS) -o $(cps2_runtime)/fbneo.next.exe @$(cps2_response) $(lib)
 	@mv -f $(cps2_runtime)/fbneo.next.exe $(cps2_runtime)/fbneo.exe
+# Diagnostic: original cached objects only. Same linker, same ROM/runtime,
+# no capture hooks, no source compilation and no changes to the donor.
+.PHONY: cps2_baseline
+cps2_baseline: cps2_cache_check
+	$(if $(filter-out $(wildcard $(addprefix $(cps2_donor)/,$(cps2_replaced))),$(addprefix $(cps2_donor)/,$(cps2_replaced))),$(error Missing original donor hook objects),)
+	$(file >$(cps2_runtime)/baseline-objects.rsp)
+	$(foreach object,$(addprefix $(cps2_donor)/,$(cps2_replaced)) $(cps2_cache),$(file >>$(cps2_runtime)/baseline-objects.rsp,$(object)))
+	@echo Linking unmodified donor baseline - zero source compilation...
+	@$(LD) -Wl,--image-base -Wl,0x10000000 -mconsole $(CFLAGS) $(LDFLAGS) -o $(cps2_runtime)/fbneo.baseline.next.exe @$(cps2_runtime)/baseline-objects.rsp $(lib)
+	@mv -f $(cps2_runtime)/fbneo.baseline.next.exe $(cps2_runtime)/fbneo.baseline.exe
+
 endif
