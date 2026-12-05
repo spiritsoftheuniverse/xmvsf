@@ -2,6 +2,12 @@
 #include "cps.h"
 extern void CPS2ExtractFrame(bool);
 extern void CPS2ExtractStop();
+#ifdef CPS2_BOOT_REFERENCE
+extern void CPS2ReferenceBoot(const UINT8*, unsigned, const UINT8*, unsigned, const UINT8*, unsigned);
+#endif
+#include <cstdlib>
+#include <cstring>
+#include <cstdio>
 
 // CPS2
 INT32 Cps2Volume = 39;
@@ -85,6 +91,15 @@ static INT32 DrvReset()
 
 	SekOpen(0);
 	SekReset();
+    if (Cps == 2 && std::getenv("CPS2_CAPTURE_DIR")) {
+        if (FILE* trace = std::fopen("cps2_reset.log", "a")) {
+            std::fprintf(trace, "driver=%s reset PC=%08X fetch SP=%08X PC=%08X read SP=%08X PC=%08X\n",
+                BurnDrvGetTextA(DRV_NAME), unsigned(SekGetPC(-1)),
+                unsigned(SekFetchLong(0)), unsigned(SekFetchLong(4)),
+                unsigned(SekReadLong(0)), unsigned(SekReadLong(4)));
+            std::fclose(trace);
+        }
+    }
 	SekClose();
 
 	if (((Cps & 1) && !Cps1DisablePSnd) || ((Cps == 2) && !Cps2DisableQSnd)) {
@@ -155,6 +170,12 @@ static const eeprom_interface cps2_eeprom_interface =
 
 INT32 CpsRunInit()
 {
+#ifdef CPS2_BOOT_REFERENCE
+    const char* captureDriver = BurnDrvGetTextA(DRV_NAME);
+    if (Cps == 2 && std::getenv("CPS2_CAPTURE_DIR") && captureDriver &&
+        std::strcmp(captureDriver, "mshvsf") == 0)
+        CPS2ReferenceBoot(CpsRom, nCpsRomLen, CpsCode, nCpsCodeLen, CpsKey, nCpsKeyLen);
+#endif
 	SekInit(0, 0x68000);					// Allocate 68000
 	
 	if (CpsMemInit()) {						// Memory init
@@ -456,6 +477,12 @@ static void CPS2StartupTrace() {
         (int)SekTotalCycles(), (unsigned)CpsReset, pBurnDraw != NULL,
         activePixels, samples, (unsigned)nBurnLayer, (int)Cps2DisableQSnd,
         (unsigned)SekReadByte(0xff4800));
+    if (f == 1 || f == 120) {
+        std::fprintf(out, "fetch around 0BE860:");
+        for (unsigned addr=0x0be860u;addr<0x0be890u;addr+=2)
+            std::fprintf(out, " %04X", unsigned(SekFetchWord(addr)));
+        std::fputc('\n', out);
+    }
     std::fclose(out);
 }
 
