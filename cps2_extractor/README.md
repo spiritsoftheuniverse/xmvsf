@@ -1,38 +1,32 @@
-# CPS2 hit-effect extractor
+# MSHVSF extractor — proven TEST donor
 
-The default donor is the already compiled F:/dev/FBNeo checkout, which was the source of the CPS1 import. The incomplete cps1_extractor/FBNeo/obj directory is never used for linking. BUILD.bat checks donor ABI headers, native sprite-export symbols, driver aggregate and compiler architecture; it then checks every required object and compiles only the three CPS2 hook units into runtime/patchobj-external. The donor source and compiled cache are read-only. An alternate compatible donor may be supplied as the first argument to BUILD.bat. Missing or incompatible caches stop; never fall back to a full build.
+This branch uses the exact existing FBNeo TEST runtime that successfully booted MSHVSF:
+`F:\xmvsf\runtime\stable\XMVSF_Test_87_433.exe`, with
+`F:\xmvsf\FBNeo` as the working directory. The former `F:\dev\FBNeo`
+and partially built CPS1 import are not used. Main retains the merged CPS1 work.
 
-```powershell
-.\cps2_extractor\BUILD.bat
-.\cps2_extractor\RUN.bat mshvsf
-```
+Run locally from F:\xmvsf-recomp:
 
-Use matching FBNeo parent ROM in cps2_extractor/rom/mshvsf.zip or rom/mshvsf.zip. RUN also accepts xmvsf and an optional explicit ZIP path.
+    .\cps2_extractor\BUILD.bat
+    .\cps2_extractor\RUN.bat mshvsf
 
-Enter combat and press F9 to start. Play naturally, then press F9 again to stop. Each session gets a numbered shot folder under captures/<driver>. No fixed duration, no PNGs, screenshots, layer redraws, or terminal triggers. F9 remains QuickState outside explicitly enabled donor runs. Normal driver exit closes the session. Capture ignores speculative run-ahead frames and includes real skipped-video frames. STATUS.txt and console report recording/completion. Stop before copying the files.
+The preflight checks the original binary hash, its existing ordered linker
+map, all map inputs and capture symbols. It generates three overlays of the
+original donor's own source, compiles against the original donor's own
+headers/flags, and links a separate runtime/mshvssf-proven.exe. It never rebuilds,
+cleans, or replaces the donor or modifies the original checkout. Missing or
+inconsistent donor cache stops the build. No GitHub Actions.
 
-## Practice aids
+F9 toggles continuous compressed native RAM, video registers, object list,
+sprite tiles and palette streams in captures/mshvsf/shot_NNNN. No PNG,
+extra rendering passes, forced reset, or boot-cipher/reset-vector modifications.
+The donor's normal hardware reset behavior stays intact. Native startup
+telemetry is read-only and goes to captures/mshvsf/cps2_startup.log.
+CPS2_STARTUP_TRACE=0 disables telemetry; CPS2_INFINITE_HEALTH and
+CPS2_INFINITE_TIME can each be set to 0 to disable practice assists.
 
-Both teams refill health before each real combat frame; native damage, hit reactions and hit effects still occur. The round clock is held by default for uninterrupted versus capture. This only applies to the explicitly launched CPS2 extractor and supported parent drivers; menus and other FBNeo sessions are unaffected. Extremely large single-frame lethal hits may still KO; no native damage code is patched. To disable either aid, set `$env:CPS2_INFINITE_HEALTH = "0"` or `$env:CPS2_INFINITE_TIME = "0"` before RUN. Captures from this setup are for effect discovery, not unmodified damage/timer measurements.
-
-## Evidence format
-
-- frames.tsv: sample ID, emulated frame, driver, whether drawn, bytes per pixel, active object bank.
-- sprites.tsv: actual buffered OAM coordinates, attributes, tile ID, palette, priority, block dimensions. Buffered list lags the game by one frame.
-- tiles.bin: deduplicated original decoded 16x16 4bpp sprite tiles; little-endian uint32 tile ID + 128 bytes.
-- palettes.bin: uint32 sample + 512 native uint32 BurnHighCol colors. On skipped draws the effective palette cache may be stale; raw video/palette data is available independently.
-- native_state.gz: gzip level 1, fixed-sized sequential XOR-delta snapshots against previous frame (first against zeros). FBNeo native RAM byte order, not normalized. Concatenated fields in order:
-  - 0x10000 work RAM
-  - 0x10000 both physical object RAM banks
-  - 0x30000 video RAM (includes palette source)
-  - 0x100 live CPS registers
-  - 0x10 live F registers
-  - 0x100 latched initial raster registers
-  - 0x10 latched F registers
-  - 0x2000 saved palette backing
-  - 19 native input-port bytes (000,001,006,007,008,010,011,012,018,019,01B,020,021,029,176,177,179,186,1fd).
-- STATUS.txt: capture status and sample count.
-
-This is raw discovery evidence, not a complete CPU instruction trace or an already-identified hit-effect manifest. To decode native_state.gz, use read_native.py. No ROM archives or full graphics ROM dumps need to be shared. Use the local donor ROM for subsequent script tracing. Keep raw captures and generated assets local; zip a completed shot for analysis if desired. Long captures still consume disk, particularly sprite metadata. No automatic frame/disk limit except the legacy sample ID representational limit and I/O failure.
-
-Next: correlate actual attacks, guard, projectile effects and multihit contexts with object lifetimes, then identify effect selectors and native scripts. Export transparent graphics only after identification; preserve XMVSF gameplay. Local build and capture testing pending.
+CPS2_DONOR, CPS2_PROVEN_EXE and CPS2_WORKDIR override the paths. Alternate
+TEST binaries must match the selected donor's linked fbneo.exe and link map.
+DIAG.bat mshvsf runs the original TEST executable without extraction,
+without compiling anything. RUN.bat uses the verified existing ROM in the
+working donor's ROM folder. Do not commit captures or ROMs.
