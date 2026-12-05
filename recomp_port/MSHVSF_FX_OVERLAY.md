@@ -30,3 +30,5 @@ Build and run normally (RECOMP_BUILD.bat then RECOMP_RUN.bat). F6 final
 renderer readback includes overlays; the existing raw replay picture remains
 the native/composited CPU image without the new SDL texture layer.
 The Windows build and live placement require local validation.
+
+Validation: all 98 kept PNG headers match the recorded sizes. `XMVSF_MSHVSF_FX_TRACE=1` before launch logs emitted events (kind, committed frame, world anchor) and skipped contacts (unknown classification or missing box overlap). The classic SDL3-only gate avoids texture lifetime issues on renderer recreation. Native game effects are the fallback for unsupported events. This is deliberately the first integration, not a claim of exact placement or full move coverage.

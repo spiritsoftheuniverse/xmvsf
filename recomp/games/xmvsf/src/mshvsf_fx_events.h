@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
 #include <vector>
 
 namespace cps2recomp::xmvsf_fx {
@@ -13,6 +15,7 @@ struct Event { Kind kind=Kind::None; int x=0,y=0; uint64_t birth=0; bool flip=fa
 struct Actor { unsigned family=0,action=0,buttons=0,character=0,stock=0; };
 struct Projectile { uint32_t address=0; unsigned side=0; Kind kind=Kind::None; };
 inline bool enabled=false, armed=false;
+inline bool Trace(){static const bool on=std::getenv("XMVSF_MSHVSF_FX_TRACE")!=nullptr;return on;}
 inline uint64_t lastFrame=0;
 inline std::array<Actor,2> before{}, previous{};
 inline std::array<unsigned,2> held{}, edge{}, edgeAge{99,99};
@@ -154,8 +157,8 @@ inline void Damage(M68K& c,uint32_t victim,int amount){
         const auto a=Sample(owner,before[owner]);
         kind=Classify(a.family,a.action,a.buttons);
     }
-    if(kind==Kind::None)return;
-    int x,y;if(!ContactPoint(c,source,victim,x,y))return;
+    if(kind==Kind::None){if(Trace())std::fprintf(stderr,"MSHVSF FX SKIP unclassified source=%06x victim=%06x damage=%d\n",source,victim,amount);return;}
+    int x,y;if(!ContactPoint(c,source,victim,x,y)){if(Trace())std::fprintf(stderr,"MSHVSF FX SKIP no-box-overlap kind=%d source=%06x victim=%06x\n",int(kind),source,victim);return;}
     const bool flip=(Ram8(source+xmvsf::kFlip)&1)==0;
     for(const auto& e:pending)if(e.kind==kind&&e.x==x&&e.y==y)return;
     if(pending.size()<32)pending.push_back({kind,x,y,0,flip});
@@ -179,7 +182,7 @@ inline void End(Machine& m){
     live.erase(std::remove_if(live.begin(),live.end(),[&](const Event& e){
         return m.frame<e.birth||m.frame-e.birth>=36;
     }),live.end());
-    for(auto e:pending){e.birth=m.frame;if(live.size()<128)live.push_back(e);}
+    for(auto e:pending){e.birth=m.frame;if(live.size()<128){live.push_back(e);if(Trace())std::fprintf(stderr,"MSHVSF FX EVENT frame=%llu kind=%d world=%d,%d flip=%d\n",static_cast<unsigned long long>(e.birth),int(e.kind),e.x,e.y,int(e.flip));}}
     pending.clear();
 }
 } // namespace cps2recomp::xmvsf_fx

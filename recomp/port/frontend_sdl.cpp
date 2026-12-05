@@ -491,7 +491,7 @@ int RunWindowed(Port &port) {
     }
     if(homeEnabled)combatHud.LoadPortraits(port.roms.graphics,port.roms.program);
     mshvsf_fx::Layer hitFx;
-    if(homeEnabled&&(!std::getenv("XMVSF_MSHVSF_FX")||std::strcmp(std::getenv("XMVSF_MSHVSF_FX"),"0")!=0)){
+    if(homeEnabled&&xmvsfClassic&&(!std::getenv("XMVSF_MSHVSF_FX")||std::strcmp(std::getenv("XMVSF_MSHVSF_FX"),"0")!=0)){
         std::fprintf(stderr,"MSHVSF FX SDL3 overlay %s\n",hitFx.Load(presenter.Renderer())?"READY":"unavailable; native effects retained");
     }
     xmvsf_home::Menu home(homeEnabled);
@@ -1547,7 +1547,7 @@ int RunWindowed(Port &port) {
         }
 
         homeAudio.Step(home.Visible() || options.Active()); // XMVSF_RECOMP_OPTIONS_87_442
-        if (home.Visible()) { versusAudio.Stop(); stageAudio.Clear(); stunBar.Reset(); combatHud.Reset(); CancelLocalVersusBoot(); }
+        if (home.Visible()) { cps2recomp::xmvsf_fx::Reset(); versusAudio.Stop(); stageAudio.Clear(); stunBar.Reset(); combatHud.Reset(); CancelLocalVersusBoot(); }
         if(options.Active()||port.menu.IsOpen())stageAudio.Hold();
         if (options.Active()) { // XMVSF_RECOMP_OPTIONS_87_442: three native tabs
             if (presenter.Renderer()) {
