@@ -1,32 +1,33 @@
-# MSHVSF extractor — proven TEST donor
+# MSHVSF extractor: original 87.433 native TEST source
 
-This branch uses the exact existing FBNeo TEST runtime that successfully booted MSHVSF:
-`F:\xmvsf\runtime\stable\XMVSF_Test_87_433.exe`, with
-`F:\xmvsf\FBNeo` as the working directory. The former `F:\dev\FBNeo`
-and partially built CPS1 import are not used. Main retains the merged CPS1 work.
+The actual working TEST was XMVSF_Test_87_433.exe in F:\xmvsf, from source
+commit aca593a0604ea1753aaeec7b55cc1bca2f3df416. The companion branch
+mshvssf-native-87-433 is directly based on that commit, with only native
+MSHVSF F9 capture, optional combat practice, and a separate TEST output tag.
+It uses the original BUILD_TEST.bat and dev/dhc/BUILD_TEST.sh, not a donor
+relink or the incomplete CPS1 build tree. Do not clean the native cache or
+overwrite the original working 87.433 executable. No GitHub Actions.
 
-Run locally from F:\xmvsf-recomp:
+From PowerShell:
 
+    Set-Location F:\xmvsf-recomp
+    git switch mshvssf-extractor
+    git pull --ff-only
+    git -C F:\xmvsf fetch origin
+    git -C F:\xmvsf switch mshvssf-native-87-433
     .\cps2_extractor\BUILD.bat
     .\cps2_extractor\RUN.bat mshvsf
 
-The preflight checks the original binary hash, its existing ordered linker
-map, all map inputs and capture symbols. It generates three overlays of the
-original donor's own source, compiles against the original donor's own
-headers/flags, and links a separate runtime/mshvssf-proven.exe. It never rebuilds,
-cleans, or replaces the donor or modifies the original checkout. Missing or
-inconsistent donor cache stops the build. No GitHub Actions.
+The first native checkout automatically tracks the remote branch when no
+local branch exists. Git refuses a switch that would overwrite local edits.
+The original Windows build publishes XMVSF_Test_87_433_1.exe, leaving
+XMVSF_Test_87_433.exe intact. RUN launches from the original F:\xmvsf\FBNeo
+working directory using mshvsf -joy, with no blanket environment overrides.
+DIAG.bat launches the original 87.433 without recompiling or capture.
 
-F9 toggles continuous compressed native RAM, video registers, object list,
-sprite tiles and palette streams in captures/mshvsf/shot_NNNN. No PNG,
-extra rendering passes, forced reset, or boot-cipher/reset-vector modifications.
-The donor's normal hardware reset behavior stays intact. Native startup
-telemetry is read-only and goes to captures/mshvsf/cps2_startup.log.
-CPS2_STARTUP_TRACE=0 disables telemetry; CPS2_INFINITE_HEALTH and
-CPS2_INFINITE_TIME can each be set to 0 to disable practice assists.
-
-CPS2_DONOR, CPS2_PROVEN_EXE and CPS2_WORKDIR override the paths. Alternate
-TEST binaries must match the selected donor's linked fbneo.exe and link map.
-DIAG.bat mshvsf runs the original TEST executable without extraction,
-without compiling anything. RUN.bat uses the verified existing ROM in the
-working donor's ROM folder. Do not commit captures or ROMs.
+F9 toggles native RAM, CPS video registers, object lists, decoded sprite
+tiles, palettes and input data in captures/mshvsf/shot_NNNN. No PNGs, no
+extra draw passes, no forced reset, no boot/ROM/decryption changes. Health
+and clock assists only apply to MSHVSF during the combat state; set
+CPS2_INFINITE_HEALTH=0 and CPS2_INFINITE_TIME=0 to disable them.
+The native Windows build and runtime still require local verification.
