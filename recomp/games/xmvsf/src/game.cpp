@@ -18,6 +18,7 @@
 #include "cyclops_release.h"
 #include "dash_startup.h"
 #include "bison_air_dash.h"
+#include "bison_normals.h"
 #include "akuma_native.h"
 #include "frame_data_capture.h"
 #include "../../../runtime/state.h"
@@ -35,6 +36,7 @@ static xmvsf_lightning::Rules stormLightning;
 static xmvsf_cyclops::Tracker cyclopsRelease;
 static xmvsf_dash::Controller dashStartup;
 static xmvsf_bison_air_dash::Controller bisonAirDash;
+static xmvsf_bison_normals::Frame bisonNormals;
 static xmvsf_akuma::Mechanics akumaMechanics;
 
 // The local two-player boot owns only the board's startup controls. It
@@ -284,6 +286,7 @@ void RegisterGame() {
         xmvsf_fx::Begin(machine); // presentation observer, no guest writes
         XmvsfWhiffMeterBefore(AkumaV4Live());
         StormGrabBefore(machine,AkumaV4Live());
+        bisonNormals.before(machine.ram.data(),AkumaV4Live());
         xmvsf_f10::Capture::Get().BeforeCpu(machine);
     };
     // (the training aids see what the frame did before the cheats put things back)
@@ -296,6 +299,7 @@ void RegisterGame() {
             Ram8(xmvsf::kChoosing + xmvsf::kChoosingSize),
             Ram8(xmvsf::kFight), static_cast<unsigned>(machine.frame),
             Ram8(xmvsf::kPlaying) != 0 && machine.video.hudShock);
+        bisonNormals.after(machine.ram.data()); // native hitstop reaction / temporary SJ selector
         bisonAirDash.after(machine.ram.data()); // preserve native dash-only floor hold
         StormGrabAfter(machine); // before the native dizzy/replay observers
         xmvsf_fx::End(machine); // committed events before any gauge refund/refill
