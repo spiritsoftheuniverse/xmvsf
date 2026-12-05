@@ -696,6 +696,14 @@ $(cps2_patchdir)/%.o: $(srcdir)%.cpp $(cps2_runtime)/donor.signature | cps2_cach
 	@echo Compiling CPS2 hook $<...
 	@$(CC) $(CXXFLAGS) -MMD -MP -MF $(@:.o=.d) -MT $@ -c $< -o $@
 
+# Compile SDL run.cpp from the exact local donor, not the isolated copy.
+# Target-specific include paths prevent any newer XMVSF shared header from
+# introducing symbols absent from the already compiled donor objects.
+$(cps2_patchdir)/burner/sdl/run.o: private incdir = -iquote $(cps2_donor)/src/burner/sdl $(foreach dir,$(alldir),-I$(cps2_donor)/src/$(dir)) -I$(cps2_donor)/obj/dep/generated -I/local/include -I$(cps2_donor)/src/dep/sdl/include `sdl2-config --cflags`
+$(cps2_patchdir)/burner/sdl/run.o: $(cps2_runtime)/donor_run.cpp $(cps2_runtime)/donor.signature | cps2_cache_check
+	@echo Compiling F9 hook with original donor frontend headers...
+	@$(CC) $(CXXFLAGS) -MMD -MP -MF $(@:.o=.d) -MT $@ -c $< -o $@
+
 $(cps2_patchdir)/burn/drv/capcom/cps_draw.o: ../../cps2_extractor/cps2_capture.h
 $(cps2_patchdir)/burn/drv/capcom/cps_run.o: ../../cps2_extractor/cps2_practice.h
 

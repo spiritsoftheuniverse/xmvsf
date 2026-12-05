@@ -12,6 +12,36 @@ def normalized(path):
 def run(*args):
     return subprocess.check_output(args, text=True, errors="replace", stderr=subprocess.STDOUT)
 
+def write_if_changed(path, content):
+    if not path.exists() or path.read_bytes() != content:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content)
+
+def prepare_donor_frontend(donor, runtime):
+    # Use the source and headers belonging to the already compiled donor.
+    # Never compile an old frontend against the newer XMVSF shared headers.
+    original = donor / "src/burner/sdl/run.cpp"
+    raw = normalized(original)
+    text = raw.decode("utf-8", errors="surrogateescape")
+    if "CPS2ExtractToggle" in text:
+        raise ValueError("Donor frontend already contains a CPS2 hook; use an unmodified donor")
+    # Intercept F9 immediately after the main event poll, before menu handlers
+    # or the donor's existing QuickState/replay shortcuts can consume it.
+    pattern = r"(\bwhile\s*\(\s*SDL_PollEvent\s*\(\s*&event\s*\)\s*\)\s*\{)"
+    if len(re.findall(pattern, text)) != 1:
+        raise ValueError("Donor main SDL event loop is not uniquely identifiable")
+    hook = """
+            if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_F9) {
+                if (event.key.repeat) continue;
+                if (CPS2ExtractToggle()) continue;
+            }
+"""
+    text = "extern bool CPS2ExtractToggle();\n" + re.sub(
+        pattern, lambda m: m.group(0) + hook, text, count=1)
+    write_if_changed(runtime / "donor_run.cpp",
+                     text.encode("utf-8", errors="surrogateescape"))
+    return hashlib.sha256(raw).hexdigest()
+
 def main():
     donor = Path(sys.argv[1]).resolve()
     runtime = Path(sys.argv[2]).resolve()
@@ -55,6 +85,7 @@ def main():
     compiler = run("gcc", "-dumpmachine").strip()
     if "x86_64" not in compiler or "mingw" not in compiler:
         raise ValueError(f"Expected UCRT64 Windows compiler, got {compiler}")
+    prepare_donor_frontend(donor, runtime)
     signature = json.dumps({
         "donor": str(donor), "compiler": compiler,
         "version": run("gcc", "-dumpfullversion").strip(), "abi": hashes,
@@ -64,6 +95,7 @@ def main():
     if not out.exists() or out.read_text(encoding="utf-8") != signature:
         out.write_text(signature, encoding="utf-8")
     print("CPS2: donor ABI, sprite capture symbols and both CPS2 drivers verified.", flush=True)
+    print("CPS2: prepared F9 hook using the original donor frontend and headers.", flush=True)
 
 if __name__ == "__main__":
     try:
