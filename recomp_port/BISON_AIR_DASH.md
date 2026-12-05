@@ -63,3 +63,34 @@ owns subsequent movement, cancellation, fall and landing. Host
 edge/used history is rollback-serialized. This is an experimental
 entry transplant, not a verified rewrite of the ROM recognizer.
 Local Windows build/playback remains required; no CI.
+
+## Second gameplay attempt — dash input priority
+
+User Bison capture analysis-20261205-180856.zip: 1,236 CRC-valid
+states (frames 4434–5669). At 4692 mode 283C / action 1804
+appears on the same frame as the dash command, despite correct
+entry velocities. At 4693 VX has been overwritten from 12.5 to
+4.5 by the normal attack. Timer +4E remains 24 instead of
+decrementing. At 4557 and 5143 one/two punch bits appear a frame
+before the full 3P chord, causing a normal before dash eligibility.
+Magneto, by contrast, remains 3C06/3C1C, counts down from 22
+and decelerates at the donor rates. Donor downward dash naturally
+hovers around Y=456.x vs floor Y=472, retaining positive VY;
+1438/1496 show fresh attack cancellation with descent continuing.
+
+Fix: neutral 3P uses facing-relative forward, consume initiating
+attack buttons at the routed host input before the CPU executes,
+suppress held initiating buttons until individually released,
+give fresh staggered punch chords one frame to assemble (only in
+a dash-eligible Bison jump). Fresh attacks after entry pass to the
+native dash cancel path. The original input word is restored for
+F9 after the CPU and gameplay observers. Keep donor velocities and
+24-tick countdown unchanged. A mode-3C-only downward position
+bound at Y=456.999 is a fallback to native hover and never runs
+after an attack/exit, or changes velocity. Native flight and V3
+remain untouched. The one-frame buffer affects fresh standalone
+air punches only when Bison is eligible to dash; this tradeoff
+prevents the observed staggered-button normal leak. Tests added
+for neutral, both facings/jump types, input masking, staggered
+chord, held/repressed buttons, and hover/cancel. Real ROM dispatch
+and rendering require Windows replay validation.

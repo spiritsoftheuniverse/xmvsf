@@ -296,6 +296,7 @@ void RegisterGame() {
             Ram8(xmvsf::kChoosing + xmvsf::kChoosingSize),
             Ram8(xmvsf::kFight), static_cast<unsigned>(machine.frame),
             Ram8(xmvsf::kPlaying) != 0 && machine.video.hudShock);
+        bisonAirDash.after(machine.ram.data()); // preserve native dash-only floor hold
         StormGrabAfter(machine); // before the native dizzy/replay observers
         xmvsf_fx::End(machine); // committed events before any gauge refund/refill
         XmvsfWhiffMeterAfter(); // before replay, HUD and training refill
@@ -321,6 +322,7 @@ void RegisterGame() {
             Ram8(xmvsf::kFight)==xmvsf::kFighting &&
                 Ram16(xmvsf::kGameStep)==xmvsf::kGameMatch &&
                 Ram8(xmvsf::kPlaying)!=0);
+        bisonAirDash.restore(machine.players[0],machine.players[1]);
         xmvsf_replay::Current().State(machine);
         xmvsf_f10::Capture::Get().AfterFrame(machine);
         ChoosingLayoutAfterFrame(machine); // ROM has written cursor; restore source-grid preview
@@ -346,10 +348,17 @@ void RegisterGame() {
         CustomTrainingState(ar);
         ar.Pod(dashStartup); // rollback-safe native dash-entry tracking
         akumaMechanics.serialize(ar); // rollback-safe Akuma move/projectile history
-        constexpr uint32_t bisonDashMark=0x42414431u;
+        constexpr uint32_t bisonDashMark=0x42414432u,oldBisonDashMark=0x42414431u;
         if(ar.Saving()||ar.NextMark(bisonDashMark)){
             ar.Mark(bisonDashMark);ar.Pod(bisonAirDash);
-        }else bisonAirDash={};
+        }else {
+            bisonAirDash={};
+            if(ar.NextMark(oldBisonDashMark)){
+                ar.Mark(oldBisonDashMark);
+                xmvsf_bison_air_dash::LegacyController old{};
+                ar.Pod(old);
+            }
+        }
         XmvsfWhiffMeterState(ar); // preserve deferred contact awards through rollback
         constexpr uint32_t lightningMark=0x4c495434u;
         if(ar.Saving()||ar.NextMark(lightningMark)){

@@ -24,22 +24,50 @@ int main(){
         sw(rom.data(),a.observedFrameRecord+2,5);
     }
     for(unsigned mode:{6u,0x1cu})for(unsigned side:{0u,1u})for(bool facing:{false,true}){
-        for(unsigned dir:{1u,2u,4u,5u,6u,8u,9u,10u}){
+        for(unsigned dir:{0u,1u,2u,4u,5u,6u,8u,9u,10u}){
             std::array<uint8_t,65536> r{};const unsigned p=0x4000+side*0x400;
             sw(r.data(),p,0x0101);r[p+3]=1;sw(r.data(),p+0x52,kBison);
             sw(r.data(),p+8,2);sw(r.data(),p+0x10,300);sw(r.data(),p+0x60,mode==6?0x0200:0x020c);
             r[p+0xa0]=uint8_t(mode);r[p+0x4b]=facing?1:0;sl(r.data(),p+0x68,box);
             const auto initial=r;
             Controller c;
-            const unsigned in=dir|0x70;
-            c.before(r.data(),rom.data(),rom.size(),side?0:in,side?in:0,false);assert(r==initial);
-            c.before(r.data(),rom.data(),rom.size(),side?0:in,side?in:0,true);
+            const unsigned in=dir|0x70,d=dashDirection(dir,facing);
+            uint16_t p1=side?0:in,p2=side?in:0;
+            c.before(r.data(),rom.data(),rom.size(),p1,p2,false);assert(r==initial);
+            assert((side?p2:p1)==in);
+            // The first staggered HP pulse cannot dispatch a normal.
+            p1=side?0:dir|0x40;p2=side?dir|0x40:0;
+            c.before(r.data(),rom.data(),rom.size(),p1,p2,true);
+            assert((side?p2:p1)==dir&&r==initial);
+            c.restore(p1,p2);
+            assert((side?p2:p1)==(dir|0x40));
+            p1=side?0:in;p2=side?in:0;
+            c.before(r.data(),rom.data(),rom.size(),p1,p2,true);
+            assert((side?p2:p1)==dir);
             assert(w(r.data(),p+0xa0)==(0x3c00|mode));
-            assert(w(r.data(),p+0x60)==pose(dir,facing).action);
-            assert(l(r.data(),p+0x34)==pose(dir,facing).observedFrameRecord);
+            assert(w(r.data(),p+0x60)==pose(d,facing).action);
+            assert(l(r.data(),p+0x34)==pose(d,facing).observedFrameRecord);
             assert(w(r.data(),p+0x4e)==24&&r[p+0x131]==1);
-            assert(l(r.data(),p+0x14)==uint32_t(motion(dir).vx));
-            assert(l(r.data(),p+0x1c)==uint32_t(motion(dir).vy));
+            assert(l(r.data(),p+0x14)==uint32_t(motion(d).vx));
+            assert(l(r.data(),p+0x1c)==uint32_t(motion(d).vy));
+            c.restore(p1,p2);assert((side?p2:p1)==in);
+            c.before(r.data(),rom.data(),rom.size(),p1,p2,true);
+            assert((side?p2:p1)==dir); // held chord cannot attack
+            c.restore(p1,p2);
+            p1=side?0:dir;p2=side?dir:0;
+            c.before(r.data(),rom.data(),rom.size(),p1,p2,true);c.restore(p1,p2);
+            p1=side?0:dir|0x40;p2=side?dir|0x40:0;
+            c.before(r.data(),rom.data(),rom.size(),p1,p2,true);
+            assert((side?p2:p1)==(dir|0x40)); // new punch can cancel
+            if(d&kDown){
+                sl(r.data(),p+0x10,0x01d90000);
+                const auto vy=l(r.data(),p+0x1c);
+                c.after(r.data());assert(l(r.data(),p+0x10)==kHoverY&&l(r.data(),p+0x1c)==vy);
+                sw(r.data(),p+0xa0,0x283c);sl(r.data(),p+0x10,0x01d90000);
+                c.after(r.data());assert(l(r.data(),p+0x10)==0x01d90000&&l(r.data(),p+0x1c)==vy);
+                sw(r.data(),p+0xa0,0x3c00|mode);sw(r.data(),p+0x10,300);sw(r.data(),p+0x12,0);
+            }
+            c.restore(p1,p2);
             assert(w(r.data(),p+0x10)==300&&w(r.data(),p+0x52)==kBison);
             assert(!begin(r.data(),p,rom.data(),rom.size(),in));
             auto bad=initial;

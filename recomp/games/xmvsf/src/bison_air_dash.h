@@ -64,8 +64,8 @@ inline bool resolve(const uint8_t* rom,unsigned n,Pose p,unsigned& frame){
     frame=section+entry;
     return frame==p.observedFrameRecord;
 }
-inline bool begin(uint8_t* r,unsigned p,const uint8_t* rom,unsigned n,unsigned input){
-    const unsigned mode=r[p+0xa0],dir=input&15;
+inline bool eligible(const uint8_t* r,unsigned p){
+    const unsigned mode=r[p+0xa0];
     if(w(r,p+0x52)!=kBison||w(r,p+6)||r[p+0x85]||w(r,p+8)!=2||
        (mode!=6&&mode!=0x1c)||w(r,p+0x10)>=0x1d8||r[p+0x131])return false;
     const unsigned action=w(r,p+0x60);
@@ -73,7 +73,17 @@ inline bool begin(uint8_t* r,unsigned p,const uint8_t* rom,unsigned n,unsigned i
     if(!(action==0x0200||action==0x0202||action==0x0204||
          action==0x020c||action==0x020e||action==0x0210||
          action==0x0214||action==0x0216))return false;
+    return true;
+}
+inline unsigned dashDirection(unsigned input,bool facingRight){
+    const unsigned dir=input&15;
+    return dir?dir:(facingRight?kRight:kLeft);
+}
+inline bool begin(uint8_t* r,unsigned p,const uint8_t* rom,unsigned n,unsigned input){
+    if(!eligible(r,p))return false;
+    const unsigned mode=r[p+0xa0];
     const bool right=(r[p+0x4b]&1)!=0;
+    const unsigned dir=dashDirection(input,right);
     const Pose selected=pose(dir,right);
     unsigned frame=0;
     if(!resolve(rom,n,selected,frame))return false;
@@ -95,35 +105,87 @@ inline bool begin(uint8_t* r,unsigned p,const uint8_t* rom,unsigned n,unsigned i
     r[p+0x4c]=uint8_t(directionCode(dir,right));
     sw(r,p+0x4e,24); // donor 22 after its first two native movement ticks
     sw(r,p+0xa0,0x3c00|mode);
-    sw(r,p+0xa2,right?1:0);
+    sw(r,p+0xa2,1); // observed native dash substate, not the facing byte
     r[p+0x131]=1; // native airborne dash-used byte, observed 0 -> 1
     return true;
 }
+// Input arbitration is scoped to an eligible Bison jump. A staggered
+// three-punch press gets one native-frame opportunity to complete before
+// the first punch reaches the ROM. No buffering in any other character.
+constexpr unsigned kPunch=0x70,kAttack=0x3f0;
+constexpr uint32_t kHoverY=0x01c8ffff;
+struct InputLane {
+    unsigned previous=0,pending=0,blocked=0,lastId=~0u;
+    bool used=false;
+};
 struct Controller {
-    bool held[2]{};
-    bool used[2]{};
-    bool live=false;
-    unsigned lastId[2]{};
-    void before(uint8_t* r,const uint8_t* rom,unsigned n,unsigned p1,unsigned p2,bool enabled){
+    InputLane lanes[2]{};
+    uint16_t original[2]{};
+    bool filtered=false;
+    unsigned route(uint8_t* r,const uint8_t* rom,unsigned n,unsigned side,unsigned raw){
+        const unsigned p=0x4000+side*0x400,id=w(r,p+0x52);
+        auto& a=lanes[side];
+        if(id!=a.lastId){a=InputLane{};a.lastId=id;}
+        const unsigned prior=a.previous;
+        a.previous=raw;
+        if(id!=kBison||!w(r,p)||!r[p+3]){
+            a=InputLane{};return raw;
+        }
+        a.blocked&=raw; // only release the original consumed buttons individually
+        const unsigned input=raw&~a.blocked;
+        if(w(r,p+0x10)>=0x1d8)a.used=false;
+        const bool ready=!a.used&&eligible(r,p);
+        const bool chord=(input&kPunch)==kPunch;
+        const bool edge=(prior&kPunch)!=kPunch;
+        if(ready&&chord&&edge&&begin(r,p,rom,n,input)){
+            a.pending=0;a.used=true;a.blocked|=raw&kAttack;
+            if(std::getenv("XMVSF_BISON_DASH_TRACE"))
+                std::fprintf(stderr,"XMVSF BISON DASH side=%u action=%04X dir=%X vx=%08X vy=%08X timer=%u\n",
+                    side+1,w(r,p+0x60),dashDirection(input,(r[p+0x4b]&1)!=0),
+                    unsigned(l(r,p+0x14)),unsigned(l(r,p+0x1c)),w(r,p+0x4e));
+            return raw&~a.blocked; // consume before native normal dispatch
+        }
+        if(a.pending){
+            const unsigned deferred=a.pending;a.pending=0;
+            // A tap lasting only one frame must still reach the guest.
+            return input|deferred;
+        }
+        if(ready&&!chord&&(input&kPunch)&&!(prior&kPunch)&&!(input&0x380)){
+            a.pending=input&kPunch;
+            return input&~kPunch;
+        }
+        return input;
+    }
+    void before(uint8_t* r,const uint8_t* rom,unsigned n,uint16_t& p1,uint16_t& p2,bool enabled){
         if(!enabled||!r){*this=Controller{};return;}
-        live=true;
-        const unsigned inputs[]={p1,p2};
+        original[0]=p1;original[1]=p2;filtered=true;
+        p1=uint16_t(route(r,rom,n,0,p1));p2=uint16_t(route(r,rom,n,1,p2));
+    }
+    // Native mode 3C has its own near-floor hold (Magneto Y=456.x).
+    // Bound only a still-live downward dash if Bison's native movement
+    // overshoots it. Do not zero descent or re-enter a cancelled dash.
+    void after(uint8_t* r){
+        if(!filtered||!r)return;
         for(unsigned side=0;side<2;++side){
-            const unsigned p=0x4000+side*0x400,id=w(r,p+0x52);
-            const bool chord=(inputs[side]&0x70)==0x70;
-            const bool edge=chord&&!held[side];
-            held[side]=chord;
-            if(id!=lastId[side]||w(r,p+0x10)>=0x1d8)used[side]=false;
-            lastId[side]=id;
-            if(!edge||used[side]||id!=kBison||!w(r,p)||!r[p+3])continue;
-            if(begin(r,p,rom,n,inputs[side])){
-                used[side]=true;
-                if(std::getenv("XMVSF_BISON_DASH_TRACE"))
-                    std::fprintf(stderr,"XMVSF BISON DASH side=%u action=%04X mode=%04X dir=%X timer=%u\n",
-                                 side+1,w(r,p+0x60),w(r,p+0xa0),inputs[side]&15,w(r,p+0x4e));
-            }
+            const unsigned p=0x4000+side*0x400;
+            if(!lanes[side].used||w(r,p+0x52)!=kBison||w(r,p+6)||
+               r[p+0xa0]!=kDonorDashMode||w(r,p+0x4e)>24||
+               int32_t(l(r,p+0x1c))<=0)continue;
+            const unsigned action=w(r,p+0x60);
+            if((action==0x360a||action==0x360c||action==0x360e)&&l(r,p+0x10)>kHoverY)
+                sl(r,p+0x10,kHoverY);
         }
     }
+    // Keep routed physical inputs in the replay and do not carry a
+    // host-side mask into the next frame's controller processing.
+    void restore(uint16_t& p1,uint16_t& p2){
+        if(filtered){p1=original[0];p2=original[1];filtered=false;}
+    }
+};
+// Preserve the byte layout of the previous optional archive block.
+struct LegacyController {
+    bool held[2]{},used[2]{},live=false;
+    unsigned lastId[2]{};
 };
 static_assert(std::is_trivially_copyable_v<Controller>);
 
