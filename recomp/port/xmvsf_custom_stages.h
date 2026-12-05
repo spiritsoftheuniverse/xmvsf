@@ -114,8 +114,7 @@ class CustomStage {
     // World registration is independent of the authored texture density.
     // Widen the trapezoid, not just its visible front lip.
     static constexpr int kBoomerFloorW=928,kBoomerFloorH=120;
-    // Register the rear deck edge 52 native pixels above the grounded viewport bottom.
-    static constexpr int kBoomerFloorRearRise=52;
+    // The cropped elevator's final row meets the grounded viewport bottom.
     static constexpr int kBoomerWallW=768,kBoomerWallH=714;
     StageRect boomerFloorCrop_{};
     static StageRect BoomerFloorCrop(const Image& a){
@@ -783,10 +782,9 @@ class CustomStage {
             boomer_.DrawRotors(pixels_,elapsed,x,y);
             DrawBoomerWalls(b,x,top,elapsed);
             boomer_.DrawGuns(pixels_,elapsed,x,y);
-            // Anchor the visible rear deck directly to native ground camera.
-            // Do not stack a legacy placement-file Y offset on this new geometry.
-            // The extended deck continues below the viewport without exposing the fascia.
-            const int floorRear=top+WorldH-kBoomerFloorRearRise;
+            // Bottom-align the cropped elevator at the grounded camera position.
+            // Preserve normal vertical world scrolling during jumps.
+            const int floorRear=top+WorldH-kBoomerFloorH;
             StageBlit(pixels_,W,H,a,boomerFloorCrop_,
                 {(WorldW-kBoomerFloorW)/2-x,floorRear,
                  kBoomerFloorW,kBoomerFloorH});
