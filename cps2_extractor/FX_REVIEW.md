@@ -1,0 +1,5 @@
+# MSHVSF effect catalog review
+
+Run `REVIEW_FX.bat` from cps2_extractor after a completed F9 capture. It automatically selects the newest completed local MSHVSF shot. You can also pass a capture directory or a ZIP as the first argument. Python standard library only; no game build, no ROM access, no extra installs.
+
+The initial scan covers shared graphics pages 0x1EC–0x1F0, assembles multi-tile objects using native offsets and flips, and groups adjacent pieces across recorded frames. All distinct observed layout sequences within that pass are presented, including rare and single-frame candidates. This is a candidate catalog, not an exhaustive or verified move mapping. Effects outside these pages may need a later scan. Original tiles and capture stay local. Generated browser HTML is under ignored runtime/fx_review/index.html. All categories start empty; uncategorized is not exported. Browser stores assignments locally. Export kept catalog produces JSON with selected native-resolution PNG frames and original object evidence. No gameplay code changes.
