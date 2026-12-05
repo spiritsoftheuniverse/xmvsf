@@ -1,0 +1,73 @@
+"""Read-only donor checks; the only output is a local hook-cache signature."""
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+def normalized(path):
+    return path.read_bytes().replace(b"\r\n", b"\n")
+
+def run(*args):
+    return subprocess.check_output(args, text=True, errors="replace", stderr=subprocess.STDOUT)
+
+def main():
+    donor = Path(sys.argv[1]).resolve()
+    runtime = Path(sys.argv[2]).resolve()
+    source = Path(__file__).resolve().parent.parent / "cps1_extractor" / "FBNeo"
+    required = [
+        "obj/drivers.o", "obj/burn/drv/capcom/cps_obj.o",
+        "obj/burn/drv/capcom/cps_pal.o", "obj/burn/drv/capcom/cps_mem.o",
+        "obj/burner/sdl/main.o", "obj/cpu/m68k/m68kcpu.o", "obj/cpu/m68k/m68kops.o",
+    ]
+    for rel in required:
+        p = donor / rel
+        if not p.is_file() or p.stat().st_size == 0:
+            raise ValueError(f"Donor missing or empty: {p}")
+    # Compare the actual ABI headers and the native sprite exporter source.
+    # The extractor's three hook translation units are intentionally different.
+    abi = ["src/burn/drv/capcom/cps.h", "src/burn/burn.h",
+           "src/burn/burnint.h", "src/burner/burner.h",
+           "src/burn/drv/capcom/cps_obj.cpp", "makefile.burn_rules"]
+    hashes = {}
+    for rel in abi:
+        expected = normalized(source / rel)
+        actual = normalized(donor / rel)
+        if expected != actual:
+            raise ValueError(f"Donor source mismatch: {rel}; refusing to mix incompatible trees")
+        hashes[rel] = hashlib.sha256(actual).hexdigest()
+    obj = donor / "obj/burn/drv/capcom/cps_obj.o"
+    fmt = run("objdump", "-f", str(obj))
+    if "x86-64" not in fmt.lower():
+        raise ValueError("Donor object is not x86-64")
+    symbols = run("nm", "-C", "--defined-only", str(obj))
+    for symbol in ("XM44WriteBufferedSprites", "XM47ResetCapturedTiles", "XM47WriteSpriteTiles"):
+        if not re.search(r"\b" + symbol + r"\(", symbols):
+            raise ValueError(f"Cached CPS object lacks {symbol}; donor is incompatible")
+    pal = run("nm", "-C", "--defined-only", str(donor / "obj/burn/drv/capcom/cps_pal.o"))
+    if not re.search(r"\bCpsPalConsumeRestoredCache\(", pal):
+        raise ValueError("Cached palette object lacks CpsPalConsumeRestoredCache")
+    drivers = run("nm", "-g", "--defined-only", str(donor / "obj/drivers.o"))
+    for symbol in ("BurnDrvCpsMshvsf", "BurnDrvCpsXmvsf"):
+        if not re.search(r"\b" + symbol + r"\b", drivers):
+            raise ValueError(f"Driver aggregate lacks {symbol}")
+    compiler = run("gcc", "-dumpmachine").strip()
+    if "x86_64" not in compiler or "mingw" not in compiler:
+        raise ValueError(f"Expected UCRT64 Windows compiler, got {compiler}")
+    signature = json.dumps({
+        "donor": str(donor), "compiler": compiler,
+        "version": run("gcc", "-dumpfullversion").strip(), "abi": hashes,
+    }, sort_keys=True) + "\n"
+    runtime.mkdir(parents=True, exist_ok=True)
+    out = runtime / "donor.signature"
+    if not out.exists() or out.read_text(encoding="utf-8") != signature:
+        out.write_text(signature, encoding="utf-8")
+    print("CPS2: donor ABI, sprite capture symbols and both CPS2 drivers verified.", flush=True)
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+        print(f"CPS2 donor check failed: {exc}", file=sys.stderr, flush=True)
+        sys.exit(1)

@@ -198,18 +198,16 @@ endif
 else
 # Cache-only builds enumerate source directories once, rather than running
 # a per-file, per-directory, per-extension wildcard search hundreds of times.
-$(info CPS2: indexing donor source and object directories...)
+CPS2_DONOR ?= F:/dev/FBNeo
+cps2_donor := $(subst \,/,$(CPS2_DONOR))
+$(info CPS2: indexing existing donor $(cps2_donor)...)
 cps2_srcdirs := $(addprefix $(srcdir),$(sort $(alldir)))
-cps2_objdirs := $(addprefix $(objdir),$(sort $(alldir)))
+cps2_objdirs := $(addprefix $(cps2_donor)/$(objdir),$(sort $(alldir)))
+# Reuse generated headers from the same completed donor, not partial local build.
+incdir += -I$(cps2_donor)/src/dep/generated -I$(cps2_donor)/obj/dep/generated
 cps2_sources := $(wildcard $(foreach ext,c cpp asm rc,$(addsuffix /*.$(ext),$(cps2_srcdirs))))
 cps2_source_objects := $(sort $(patsubst $(srcdir)%,$(objdir)%,$(addsuffix .o,$(basename $(cps2_sources)))))
 allobj := $(sort $(objdir)cpu/m68k/m68kcpu.o $(objdir)cpu/m68k/m68kops.o $(filter $(addprefix %/,$(autobj)),$(cps2_source_objects)))
-ifeq ($(wildcard $(objdir)drivers.o),)
-autdrv := $(filter $(addprefix %/,$(drvsrc)),$(cps2_source_objects))
-ifneq ($(words $(sort $(notdir $(autdrv)))),$(words $(sort $(drvsrc))))
-$(error Incomplete donor driver source inventory; no full rebuild started)
-endif
-endif
 endif
 
 #
@@ -677,30 +675,35 @@ endif # normal build rules only
 # the full prepare/link phases and never rebuilds an existing donor object.
 ifeq ($(SDL_BUILD_PHASE),cps2-cache)
 cps2_runtime := ../../cps2_extractor/runtime
-cps2_patchdir := $(cps2_runtime)/patchobj
+cps2_patchdir := $(cps2_runtime)/patchobj-external
 cps2_units := burn/drv/capcom/cps_draw burn/drv/capcom/cps_run burner/sdl/run
 cps2_replaced := $(addprefix $(objdir),$(addsuffix .o,$(cps2_units)))
 cps2_patchobjs := $(addprefix $(cps2_patchdir)/,$(addsuffix .o,$(cps2_units)))
-# Prefer the donor's already linked driver aggregate; otherwise link its
-# individual cached objects directly. Neither path compiles any drivers.
-cps2_driver_cache := $(if $(wildcard $(objdir)drivers.o),$(objdir)drivers.o,$(autdrv))
-cps2_cache := $(sort $(filter-out $(cps2_replaced),$(allobj)) $(cps2_driver_cache))
-cps2_present := $(wildcard $(objdir)drivers.o $(addsuffix /*.o,$(cps2_objdirs)))
+ # A completed donor contains the aggregate. Never combine objects from
+# different donor trees or link the incomplete local extractor cache.
+cps2_cache := $(addprefix $(cps2_donor)/,$(sort $(filter-out $(cps2_replaced),$(allobj)) $(objdir)drivers.o))
+cps2_present := $(wildcard $(cps2_donor)/$(objdir)drivers.o $(addsuffix /*.o,$(cps2_objdirs)))
 cps2_missing := $(filter-out $(cps2_present),$(cps2_cache))
 cps2_response := $(cps2_runtime)/link-objects.rsp
 
 .PHONY: cps2_cached cps2_cache_check
 cps2_cache_check:
-	$(if $(strip $(cps2_missing)),$(error Existing CPS1 cache is incomplete: $(words $(cps2_missing)) missing object(s); first missing: $(wordlist 1,8,$(cps2_missing)). No full rebuild started),)
-	@echo Reusing $(words $(cps2_cache)) existing CPS1 object files.
+	$(if $(strip $(cps2_missing)),$(error Selected donor cache is incomplete: $(words $(cps2_missing)) missing object(s); first missing: $(wordlist 1,8,$(cps2_missing)). No full rebuild started),)
+	@echo Reusing $(words $(cps2_cache)) existing objects from $(cps2_donor).
 	@mkdir -p $(cps2_runtime) $(cps2_patchdir)/burn/drv/capcom $(cps2_patchdir)/burner/sdl
 
-$(cps2_patchdir)/%.o: $(srcdir)%.cpp | cps2_cache_check
+$(cps2_patchdir)/%.o: $(srcdir)%.cpp $(cps2_runtime)/donor.signature | cps2_cache_check
 	@echo Compiling CPS2 hook $<...
 	@$(CC) $(CXXFLAGS) -MMD -MP -MF $(@:.o=.d) -MT $@ -c $< -o $@
 
 $(cps2_patchdir)/burn/drv/capcom/cps_draw.o: ../../cps2_extractor/cps2_capture.h
 $(cps2_patchdir)/burn/drv/capcom/cps_run.o: ../../cps2_extractor/cps2_practice.h
+
+# Preflight writes this signature only when the selected cache or compiler
+# changes. Keep the dependency explicit so a donor switch rebuilds the hooks.
+$(cps2_runtime)/donor.signature:
+	@echo Missing donor preflight signature; run cps2_extractor/BUILD.bat
+	@exit 1
 
 # Read dependency information for the three replacement units only.
 -include $(cps2_patchobjs:.o=.d)
