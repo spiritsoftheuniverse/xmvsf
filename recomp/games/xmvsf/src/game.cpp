@@ -369,12 +369,20 @@ void RegisterGame() {
                 ar.Pod(old);
             }
         }
-        constexpr uint32_t bisonNormalsMark=0x424e5232u,oldBisonNormalsMark=0x424e5231u;
+        constexpr uint32_t bisonNormalsMark=0x424e5233u,bisonNormalsMark2=0x424e5232u,oldBisonNormalsMark=0x424e5231u;
         if(ar.Saving()||ar.NextMark(bisonNormalsMark)){
             ar.Mark(bisonNormalsMark);ar.Pod(bisonNormals);
         }else {
             bisonNormals={};
-            if(ar.NextMark(oldBisonNormalsMark)){
+            if(ar.NextMark(bisonNormalsMark2)){
+                ar.Mark(bisonNormalsMark2);
+                xmvsf_bison_normals::LegacyFrame2 old{};
+                ar.Pod(old);
+                for(unsigned s=0;s<2;++s){
+                    bisonNormals.lanes[s]=old.lanes[s];
+                    bisonNormals.launcher[s]=old.launcher[s];
+                }
+            }else if(ar.NextMark(oldBisonNormalsMark)){
                 ar.Mark(oldBisonNormalsMark);
                 xmvsf_bison_normals::LegacyFrame old{};
                 ar.Pod(old);

@@ -73,11 +73,11 @@ struct AirImpulse {
 // The pending reaction descriptor and extension are native victim
 // parameters, not guessed velocity adjustments. Preserve the
 // original Bison move/hitbox, hitstop, damage and stun accounting.
-inline AirImpulse romImpulse(unsigned action,bool descending,bool facingRight){
+inline AirImpulse romImpulse(unsigned action,bool downLK,bool facingRight){
     constexpr uint32_t up=0xfff8cd00u,down=0x0002ae00u;
     switch(action){
         case 0x1a00:
-            if(descending)return {facingRight?0x0007b200u:0xfff84e00u,
+            if(downLK)return {facingRight?0x0007b200u:0xfff84e00u,
                 down,0x021a,0x0210,0x0e00,0x020e,0,true};
             return {0,up,0x0200,0x0210,0x0e00,0x050e,0,true};
         case 0x1a02:
@@ -88,7 +88,7 @@ inline AirImpulse romImpulse(unsigned action,bool descending,bool facingRight){
         default:return {}; // no matching donor LP/HP/HK contacts
     }
 }
-inline bool airReaction(uint8_t* r,unsigned p,unsigned v,unsigned oldStop){
+inline bool airReaction(uint8_t* r,unsigned p,unsigned v,unsigned oldStop,bool downLK=false){
     if(w(r,p+0x52)!=Bison||!w(r,p)||w(r,p+6)||r[p+0xa0]!=0x28||
        !w(r,p+0x254)||!w(r,v+0x254)||
        (w(r,p+0x10)>=w(r,p+0x254)&&
@@ -105,7 +105,7 @@ inline bool airReaction(uint8_t* r,unsigned p,unsigned v,unsigned oldStop){
         if(reaction!=0x1c16||(profile!=0x0220&&profile!=0x0226))return false;
     }else return false;
     const bool descending=int32_t(l(r,p+0x1c))>0;
-    const auto impulse=romImpulse(action,descending,(r[p+0x4b]&1)!=0);
+    const auto impulse=romImpulse(action,downLK,(r[p+0x4b]&1)!=0);
     if(!impulse.valid)return false;
     // No continuously applied force; only this confirmed native contact.
     sw(r,v+0xac,impulse.reactionTime);
@@ -116,8 +116,8 @@ inline bool airReaction(uint8_t* r,unsigned p,unsigned v,unsigned oldStop){
     sl(r,v+0xe8,impulse.x);
     sl(r,v+0xec,impulse.y);
     if(std::getenv("XMVSF_BISON_DASH_TRACE"))
-        std::fprintf(stderr,"XMVSF BISON ROM HIT action=%04X descending=%u attackerVY=%08X pendingVX=%08X pendingVY=%08X\n",
-                     action,unsigned(descending),unsigned(l(r,p+0x1c)),unsigned(impulse.x),unsigned(impulse.y));
+        std::fprintf(stderr,"XMVSF BISON ROM HIT action=%04X downLK=%u descending=%u attackerVY=%08X pendingVX=%08X pendingVY=%08X\n",
+                     action,unsigned(downLK),unsigned(descending),unsigned(l(r,p+0x1c)),unsigned(impulse.x),unsigned(impulse.y));
     return true;
 }
 // The engine reads the box table as signed center X, half width,
@@ -260,11 +260,53 @@ struct LegacyFrame {
     unsigned ids[2]{},stop[2]{};
     bool live=false;
 };
+// Previous save-state layout, before directional LK command history.
+struct LegacyFrame2 {
+    Lane lanes[2]{};
+    unsigned ids[2]{},stop[2]{};
+    bool live=false;
+    LauncherCancel launcher[2]{};
+};
+// The ordinary and directional kick share Bison's 1A00 animation.
+// Snapshot the actual input edge, not fall speed or stick at impact.
+// Pending command survives hitstop and a released direction.
+struct LKCommand {
+    unsigned previous=0,age=0;
+    bool queued=false,queuedDown=false,active=false,down=false;
+    static bool isLK(const uint8_t* r,unsigned p){
+        return w(r,p+0x52)==Bison&&w(r,p)&&w(r,p+6)==0&&
+               w(r,p+0x60)==0x1a00&&r[p+0xa0]==0x28;
+    }
+    void observe(const uint8_t* r,unsigned p){
+        const bool now=isLK(r,p);
+        if(now&&!active){
+            down=queued&&queuedDown;
+            queued=false;age=0;
+        }else if(!now)down=false;
+        active=now;
+        if(!liveAir(r,p)&&!now){
+            queued=false;age=0;
+        }
+    }
+    void sample(const uint8_t* r,unsigned p,unsigned raw){
+        if(w(r,p+0x52)!=Bison||!w(r,p)||w(r,p+6)){*this=LKCommand{};return;}
+        observe(r,p);
+        if(queued&&!r[p+0x85]&&++age>8){queued=false;age=0;}
+        if(liveAir(r,p)&&(raw&0x80)&&!(previous&0x80)){
+            queued=true;queuedDown=(raw&4)!=0;age=0;
+        }
+        previous=raw;
+    }
+    void explicitEntry(){
+        active=true;down=queued&&queuedDown;queued=false;age=0;
+    }
+};
 struct Frame {
     Lane lanes[2]{};
     unsigned ids[2]{},stop[2]{};
     bool live=false;
     LauncherCancel launcher[2]{};
+    LKCommand lk[2]{};
     bool chainReady(const uint8_t* r,unsigned side) const{
         return sjNormal(r,actor(side))&&lanes[side].connected&&
                lanes[side].lastAction==w(r,actor(side)+0x60);
@@ -277,6 +319,7 @@ struct Frame {
             const unsigned p=actor(s);
             ids[s]=w(r,p+0x52);stop[s]=r[p+0x85];
             auto& a=lanes[s];a.observe(r,p);
+            lk[s].sample(r,p,*inputs[s]);
             auto& j=launcher[s];
             if(j.armed){
                 if(!secondHK(r,p)||!r[p+3])j={};
@@ -304,6 +347,8 @@ struct Frame {
             if(!a.pending||r[p+0x85])continue;
             const int i=choose(a.pending&~a.spent);
             if(i>=0&&startNormal(r,p,rom,n,i,fromDash)){
+                if(i==3)lk[s].explicitEntry();
+                else {lk[s].queued=false;lk[s].observe(r,p);}
                 a.spent|=bitFor(i);a.blocked|=raw&(bitFor(i)<<4);
                 *inputs[s]=uint16_t(raw&~a.blocked);
                 a.connected=false;a.pending=0;
@@ -325,7 +370,8 @@ struct Frame {
                 if(std::getenv("XMVSF_BISON_DASH_TRACE"))
                     std::fprintf(stderr,"XMVSF BISON STANDING HK SECOND POP side=%u profile=0230 vy=-12\n",s+1);
             }
-            airReaction(r,p,v,stop[s^1]);
+            lk[s].observe(r,p);
+            airReaction(r,p,v,stop[s^1],lk[s].active&&lk[s].down);
             if(sjNormal(r,p)&&r[v+0x85]>stop[s^1]&&w(r,v+6)==0x0c&&
                (l(r,v+0x88)&0xffffff)==(0xff0000|p))a.connected=true;
         }

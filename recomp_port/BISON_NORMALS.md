@@ -190,3 +190,35 @@ box dimension changes, no synthetic hits. Actual original
 radii are read from local ROM, not contained in the XMR.
 Runtime verification required, including interpreter/recomp
 collision and hitbox display. No CI.
+
+## latest(20261206-000518).xmr — command-selected LK
+
+1,217 CRC-valid states 10096–11312 (602 Magneto, 615 Bison).
+Donor 10535/10612 ordinary 1A00: input 80, pending X=0,
+Y=FFF8CD00. Donor 10569/10645 directional 1A06: input F5,
+pending X=0007B200, Y=0002A200 or 0002AE00. At 10655 the
+victim actually moves with VX=7.6953125, VY=3.3671875.
+Bison 10872/11080/11162 uses its normal 1A00 art for the
+directional input F5. Its patched pending fields already
+match the donor and native movement does consume them:
+10882/11089 have VX=7.6953125 and VY=3.3671875. At 11172
+the two movement ticks give VY=4.0546875. Do not confuse the
+pre-impulse frozen velocity on the zero-hitstop frame with
+the first movement tick. Bison is also substantially higher
+than Magneto before directional LK in these examples
+(Y266–286 versus Y344–346), so spacing/timing can still differ.
+
+Change LK selection from sign of attacker VY to the routed
+LK button edge with Down held (including down-forward and
+down-back). Ordinary LK gets the measured ordinary Magneto
+reaction regardless of vertical travel; directional LK gets
+the measured directional reaction regardless of vertical
+travel. Preserve the chosen command through hitstop and
+stick release until that attack ends. Buffer an unused LK
+edge up to eight unpaused frames, clear on ground, new
+explicit other normal or loss of control. Keep Bison's
+existing art, widened hitboxes, hitstun and MK/MP parameters.
+New rollback state carries the command latch; older saved
+layouts are read without it. Regression additions exercise
+falling ordinary LK, rising directional LK, and buffered
+direction release. Local Windows build/gameplay still required.

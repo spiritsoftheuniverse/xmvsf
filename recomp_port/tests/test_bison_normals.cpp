@@ -41,13 +41,33 @@ int main(){
    sw(expected.data(),v+0xe6,0);
    sl(expected.data(),v+0xe8,right?0x0007b200:0xfff84e00);
    sl(expected.data(),v+0xec,0x0002ae00);
-   assert(airReaction(r,p,v,0)&&mem==expected);
+   assert(airReaction(r,p,v,0,true)&&mem==expected);
   }
   assert(l(r,v+0x1c)==0x00035700&&l(r,v+0x20)==0x6000);
   auto frozen=mem;assert(!airReaction(r,p,v,10)&&mem==frozen);
-  sl(r,p+0x1c,0xfff10000);
-  assert(airReaction(r,p,v,0)&&l(r,v+0xe8)==0&&l(r,v+0xec)==0xfff8cd00);
+  // Ordinary LK while falling must retain the ordinary donor pop.
+  assert(airReaction(r,p,v,0,false)&&l(r,v+0xe8)==0&&l(r,v+0xec)==0xfff8cd00);
   assert(w(r,v+0xac)==0x0e00&&w(r,v+0xe4)==0x050e);
+  // Directional LK is selected by command even when rising.
+  sl(r,p+0x1c,0xfff10000);
+  assert(airReaction(r,p,v,0,true)&&l(r,v+0xec)==0x0002ae00);
+  assert(airReaction(r,p,v,0,false)&&l(r,v+0xec)==0xfff8cd00);
+  // A down-forward LK edge during hitstop survives releasing Down.
+  sw(r,p+0x60,0x1a02);
+  LKCommand command;
+  r[p+0x85]=4;
+  command.sample(r,p,0x85);
+  command.sample(r,p,0x80);
+  command.sample(r,p,0);
+  assert(command.queued&&command.queuedDown);
+  r[p+0x85]=0;
+  sw(r,p+0x60,0x1a00);command.observe(r,p);
+  assert(command.active&&command.down);
+  command.sample(r,p,0);assert(command.down);
+  sw(r,p+0x60,0x1a02);command.observe(r,p);
+  command.sample(r,p,0x80);
+  sw(r,p+0x60,0x1a00);command.observe(r,p);
+  assert(command.active&&!command.down);
   sw(r,p+0x60,0x1a02);sw(r,v+0x60,0x1c16);sw(r,v+0xe0,0x0220);
   sl(r,p+0x1c,0x000a0000);
   assert(airReaction(r,p,v,0)&&l(r,v+0xe8)==0&&l(r,v+0xec)==0xfff8cd00);
