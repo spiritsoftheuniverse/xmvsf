@@ -209,6 +209,10 @@ public:
     std::vector<uint8_t> ram;       // FF0000-FFFFFF
     std::vector<uint8_t> videoRam;  // 900000-92FFFF
     std::vector<uint8_t> objectRam; // two banks of 0x2000
+    // Optional data-ROM word filter (never opcode fetches). Used by
+    // V4 Bison's active normal collision-box radius adjustment.
+    // A null filter preserves other games and V3. Not serialized.
+    uint16_t (*programDataWordFilter)(const Machine &,uint32_t,uint16_t) = nullptr;
     // Optional, non-serialized, source-only M68K OAM write observer.
     // A null callback preserves all normal CPS2 object-RAM behavior.
     void (*objectWriteProbe)(const Machine &, int bank, uint32_t busAddress) = nullptr;

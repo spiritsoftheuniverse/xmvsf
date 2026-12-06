@@ -562,7 +562,8 @@ uint16_t Machine::Read16(uint32_t address) {
         return Word(&ram[address & 0xFFFE]);
     }
     if (address < m_roms.program.size()) {
-        return Word(&m_roms.program[address]);
+        const uint16_t value=Word(&m_roms.program[address]);
+        return programDataWordFilter?programDataWordFilter(*this,address,value):value;
     }
     if (address >= 0x900000 && address < 0x930000) {
         return Word(&videoRam[address - 0x900000]);
@@ -579,6 +580,13 @@ uint8_t Machine::Read8(uint32_t address) {
         return ram[address & 0xFFFF];
     }
     if (address < m_roms.program.size()) {
+        if(programDataWordFilter){
+            const uint32_t at=address&~1u;
+            if(at+1<m_roms.program.size()){
+                const uint16_t value=programDataWordFilter(*this,at,Word(&m_roms.program[at]));
+                return static_cast<uint8_t>((address&1)?value:value>>8);
+            }
+        }
         return m_roms.program[address];
     }
     if (address >= 0x900000 && address < 0x930000) {

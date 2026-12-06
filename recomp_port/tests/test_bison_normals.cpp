@@ -47,6 +47,7 @@ int main(){
   auto frozen=mem;assert(!airReaction(r,p,v,10)&&mem==frozen);
   sl(r,p+0x1c,0xfff10000);
   assert(airReaction(r,p,v,0)&&l(r,v+0xe8)==0&&l(r,v+0xec)==0xfff8cd00);
+  assert(w(r,v+0xac)==0x0e00&&w(r,v+0xe4)==0x050e);
   sw(r,p+0x60,0x1a02);sw(r,v+0x60,0x1c16);sw(r,v+0xe0,0x0220);
   sl(r,p+0x1c,0x000a0000);
   assert(airReaction(r,p,v,0)&&l(r,v+0xe8)==0&&l(r,v+0xec)==0xfff8cd00);
@@ -64,6 +65,27 @@ int main(){
   assert(!airReaction(r,p,v,0)&&mem==grounded);
   sw(r,v+0x10,360);sl(r,v+0x88,0xff4800);auto other=mem;
   assert(!airReaction(r,p,v,0)&&mem==other);
+  // Near-floor airborne MK contact remains tuned even on a native
+  // overshoot frame (latest 9517 / 10100), not a standing normal.
+  sl(r,v+0x88,0xff0000|p);sw(r,p+0x10,491);sw(r,p+0xaa,0x0204);
+  sw(r,p+0x60,0x1a02);sw(r,p+0xa0,0x2828);sw(r,v+0xe0,0x0220);
+  assert(airReaction(r,p,v,0)&&w(r,v+0xac)==0x1400);
+  r[p+0xaa]=0;auto landed=mem;assert(!airReaction(r,p,v,0)&&mem==landed);
+  // The active LK/MK record radius doubles, center and other axes
+  // are untouched. Exact addresses match the engine's +6C table.
+  sl(r,p+0x6c,kBisonBoxTable);sw(r,p+0x70,0x1f);r[p+0x82]=0x80;
+  sw(r,p+0x60,0x1a00);
+  assert(airBoxWord(r,kLKWidth,18)==36);
+  assert(airBoxWord(r,kLKWidth-2,18)==18);
+  assert(airBoxWord(r,kLKWidth+4,18)==18);
+  assert(airBoxWord(r,kMKHeight,18)==18);
+  sw(r,p+0x74,0x1f);assert(airBoxWord(r,kLKWidth,18)==18);sw(r,p+0x74,0);
+  sw(r,p+0x70,0x20);sw(r,p+0x60,0x1a02);
+  assert(airBoxWord(r,kMKHeight,12)==24);
+  assert(airBoxWord(r,kMKHeight-4,12)==12);
+  assert(airBoxWord(r,kMKHeight-2,12)==12);
+  sw(r,p+0x52,0xe);assert(airBoxWord(r,kMKHeight,12)==12);sw(r,p+0x52,Bison);
+  r[p+0x82]=0;assert(airBoxWord(r,kMKHeight,12)==12);
   // Synthetic ROM layout using the exact observed action roots.
   std::vector<uint8_t> rom(0x100000);auto* d=rom.data();
   constexpr unsigned tab=0xe5000,punch=0xe5800,kick=0xe5808,box=0x9e9a4;

@@ -37,6 +37,9 @@ static xmvsf_cyclops::Tracker cyclopsRelease;
 static xmvsf_dash::Controller dashStartup;
 static xmvsf_bison_air_dash::Controller bisonAirDash;
 static xmvsf_bison_normals::Frame bisonNormals;
+static uint16_t BisonAirBoxRead(const Machine& m,uint32_t address,uint16_t value){
+    return uint16_t(xmvsf_bison_normals::airBoxWord(m.ram.data(),address,value));
+}
 static xmvsf_akuma::Mechanics akumaMechanics;
 
 // The local two-player boot owns only the board's startup controls. It
@@ -284,6 +287,7 @@ void RegisterGame() {
         bisonAirDash.before(machine.ram.data(),machine.cpu.rom,machine.cpu.romSize,
             machine.players[0],machine.players[1],AkumaV4Live(),
             bisonNormals.chainReady(machine.ram.data(),0),bisonNormals.chainReady(machine.ram.data(),1));
+        machine.programDataWordFilter=AkumaV4Live()?&BisonAirBoxRead:nullptr;
         bisonNormals.before(machine.ram.data(),machine.cpu.rom,machine.cpu.romSize,
             machine.players[0],machine.players[1],AkumaV4Live());
         xmvsf_fx::Begin(machine); // presentation observer, no guest writes

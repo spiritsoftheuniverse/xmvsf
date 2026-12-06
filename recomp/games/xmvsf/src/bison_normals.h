@@ -79,7 +79,7 @@ inline AirImpulse romImpulse(unsigned action,bool descending,bool facingRight){
         case 0x1a00:
             if(descending)return {facingRight?0x0007b200u:0xfff84e00u,
                 down,0x021a,0x0210,0x0e00,0x020e,0,true};
-            return {0,up,0x0200,0x0210,0x0e00,0x020e,0,true};
+            return {0,up,0x0200,0x0210,0x0e00,0x050e,0,true};
         case 0x1a02:
             return {0,up,0x0200,0x0220,0x1400,0x0514,0,true};
         case 0x1802:
@@ -91,7 +91,9 @@ inline AirImpulse romImpulse(unsigned action,bool descending,bool facingRight){
 inline bool airReaction(uint8_t* r,unsigned p,unsigned v,unsigned oldStop){
     if(w(r,p+0x52)!=Bison||!w(r,p)||w(r,p+6)||r[p+0xa0]!=0x28||
        !w(r,p+0x254)||!w(r,v+0x254)||
-       w(r,p+0x10)>=w(r,p+0x254)||w(r,v+0x10)>=w(r,v+0x254)||
+       (w(r,p+0x10)>=w(r,p+0x254)&&
+        !(r[p+0xaa]&&w(r,p+0xa0)==0x2828))||
+       w(r,v+0x10)>=w(r,v+0x254)||
        r[v+0x85]<=oldStop||w(r,v+6)!=0x0c||w(r,v+8)!=0||
        !w(r,v+0x210)||(l(r,v+0x88)&0xffffff)!=(0xff0000|p))return false;
     const unsigned action=w(r,p+0x60),reaction=w(r,v+0x60),profile=w(r,v+0xe0);
@@ -106,12 +108,10 @@ inline bool airReaction(uint8_t* r,unsigned p,unsigned v,unsigned oldStop){
     const auto impulse=romImpulse(action,descending,(r[p+0x4b]&1)!=0);
     if(!impulse.valid)return false;
     // No continuously applied force; only this confirmed native contact.
-    if(action!=0x1a00||descending){
-        sw(r,v+0xac,impulse.reactionTime);
-        sw(r,v+0xe0,impulse.profile);
-        sw(r,v+0xe4,impulse.descriptor);
-        sw(r,v+0xe6,impulse.extension);
-    }
+    sw(r,v+0xac,impulse.reactionTime);
+    sw(r,v+0xe0,impulse.profile);
+    sw(r,v+0xe4,impulse.descriptor);
+    sw(r,v+0xe6,impulse.extension);
     sw(r,v+0xe2,impulse.flags);
     sl(r,v+0xe8,impulse.x);
     sl(r,v+0xec,impulse.y);
@@ -119,6 +119,39 @@ inline bool airReaction(uint8_t* r,unsigned p,unsigned v,unsigned oldStop){
         std::fprintf(stderr,"XMVSF BISON ROM HIT action=%04X descending=%u attackerVY=%08X pendingVX=%08X pendingVY=%08X\n",
                      action,unsigned(descending),unsigned(l(r,p+0x1c)),unsigned(impulse.x),unsigned(impulse.y));
     return true;
+}
+// The engine reads the box table as signed center X, half width,
+// signed center Y, half height (8-byte records). At runtime, widen
+// only active Bison j.LK 001F and j.MK 0020. The actual collision
+// bus and debug box reader see the same doubled radius. Never
+// modify the source ROM or the record's center, hurtboxes or throw
+// range. These exact addresses are verified in latest(235652).
+constexpr unsigned kBisonBoxTable=0x35d000u;
+constexpr unsigned kLKWidth=kBisonBoxTable+0x1f*8+2;
+constexpr unsigned kMKHeight=kBisonBoxTable+0x20*8+6;
+inline unsigned airBoxWord(const uint8_t* r,unsigned address,unsigned value){
+    if(address!=kLKWidth&&address!=kMKHeight)return value;
+    const unsigned id=address==kLKWidth?0x1f:0x20;
+    const unsigned action=address==kLKWidth?0x1a00:0x1a02;
+    bool active=false;
+    for(unsigned s=0;s<2;++s){
+        const unsigned p=actor(s);
+        if(!w(r,p)||l(r,p+0x6c)!=kBisonBoxTable)continue;
+        // If the same record is serving as a hurt/throw box or a
+        // different move on either point fighter, refuse to alter it.
+        for(unsigned o=0x74;o<=0x7c;o+=2)
+            if((w(r,p+o)&0x1fff)==id)return value;
+        for(unsigned o=0x70;o<=0x72;o+=2){
+            const unsigned box=w(r,p+o);
+            if((box&0x1fff)!=id)continue;
+            if((box&0x8000)||w(r,p+0x52)!=Bison||
+               w(r,p+0x60)!=action||r[p+0xa0]!=0x28||
+               w(r,p+6)||!r[p+0x82])return value;
+            active=true;
+        }
+    }
+    if(!active)return value;
+    return value<=0x3fff?value*2:0x7fff;
 }
 inline bool dashActive(const uint8_t* r,unsigned p){
     return liveAir(r,p)&&r[p+0xa0]==0x3c&&(w(r,p+0x60)&0xff00)==0x3600&&

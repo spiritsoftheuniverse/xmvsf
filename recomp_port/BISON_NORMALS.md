@@ -148,3 +148,45 @@ current velocity, damage, stun, hitstop, or opponent coordinates.
 No LP/HP/HK donor contacts; leave those unchanged.
 Local build/playtest pending. Tests updated for donor profile,
 descriptor, extension, both facing directions and HP-floor gates.
+
+## latest(20261205-235652).xmr — hitstun and centered air box radii
+
+1,206 CRC-verified consecutive frames 9129–10334, Bison vs Cyclops.
+Compare with Magneto donor latest(20261205-235007).xmr frames
+2935/3009 rising LK, 2896/2967/3040 directional LK,
+2875/2946/3020 MK and 2913/2986/3058 MP.
+
+| Air normal | donor +AC / +E4 | current Bison +AC / +E4 |
+| --- | --- | --- |
+| rising LK | 0E00 / 050E | 0A00 / 030A |
+| descending LK | 0E00 / 020E | 0E00 / 020E |
+| MK | 1400 / 0514 | 1400 / 0514 when patched; 1000 / 0310 if skipped |
+| MP | 1400 / 0514 | 1400 / 0514 |
+
+The low bytes of +E4 and high bytes of +AC agree on nominal
+native reaction counts (14, 20). These are not necessarily
+wall-clock hitstun durations; the ROM also owns hitstop,
+movement ticks, landing and recovery. Many actual hitstun
+intervals are interrupted by the next hit. Rising LK now uses
+the exact donor parameters including 050E; previous revision
+only copied velocity. At 9517 and 10100 MK contacts at Y479
+and Y491 (floor472) with mode2828, AA=02. The old strict Y
+gate skipped those real aerial contacts. Permit only this
+airborne-flagged attack mode after crossing the floor, still
+requiring an airborne victim and ordinary confirmed reaction.
+No changes to LP/HP/HK, absent comparable donor contacts.
+
+Bison box table +6C=35D000; 358 captured active LK samples
+use +70=001F; 42 MK samples use +70=0020. Both IDs appear
+only in their respective attack slot in this capture.
+Data-ROM read filter doubles LK half-width at 35D0FA and MK
+half-height at 35D106, centers remain identical. Read16 and
+Read8 share the filter, so the collision engine and hitbox
+overlay see the same extent, rather than modifying just
+presentation. It is installed only during V4 gameplay and
+checks the current actor, action, active attack slot, table,
+and shared hurt/throw conflicts. No ROM mutation, no other
+box dimension changes, no synthetic hits. Actual original
+radii are read from local ROM, not contained in the XMR.
+Runtime verification required, including interpreter/recomp
+collision and hitbox display. No CI.
