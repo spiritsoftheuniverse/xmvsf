@@ -39,7 +39,7 @@ int main(){
    sw(expected.data(),v+0xe2,0x021a);
    sw(expected.data(),v+0xe4,0x020e);
    sw(expected.data(),v+0xe6,0);
-   sl(expected.data(),v+0xe8,right?0x0007b200:0xfff84e00);
+   sl(expected.data(),v+0xe8,0);
    sl(expected.data(),v+0xec,0x0002ae00);
    assert(airReaction(r,p,v,0,true)&&mem==expected);
   }
@@ -50,7 +50,7 @@ int main(){
   assert(w(r,v+0xac)==0x0e00&&w(r,v+0xe4)==0x050e);
   // Directional LK is selected by command even when rising.
   sl(r,p+0x1c,0xfff10000);
-  assert(airReaction(r,p,v,0,true)&&l(r,v+0xec)==0x0002ae00);
+  assert(airReaction(r,p,v,0,true)&&l(r,v+0xe8)==0&&l(r,v+0xec)==0x0002ae00);
   assert(airReaction(r,p,v,0,false)&&l(r,v+0xec)==0xfff8cd00);
   // A down-forward LK edge during hitstop survives releasing Down.
   sw(r,p+0x60,0x1a02);
@@ -135,9 +135,12 @@ int main(){
   sw(r,p+0x10,400);sw(r,p+0xaa,0x0104);sl(r,p+0x68,box);
   sw(r,p+0xa0,0x3c1c);sw(r,p+0x60,0x360c);sw(r,p+0x4e,12);
   sl(r,p+0x1c,0x00098000);sl(r,p+0x14,0x00050000);
-  sw(r,p+0x84,0x8000);sw(r,p+0xf8,0x0200);
+  sw(r,p+0x84,0x8000);sw(r,p+0xf8,0x0200);sw(r,p+0xd0,0x0206);
   assert(startNormal(r,p,d,rom.size(),3,true));
   assert(w(r,p+0x84)==0&&w(r,p+0xf8)==0x0100);
+  assert(w(r,p+0xd0)==6);
+  assert(nativeNormalMask(0)==0x10&&nativeNormalMask(1)==0x20&&nativeNormalMask(2)==0x40);
+  assert(nativeNormalMask(3)==0x100&&nativeNormalMask(4)==0x200&&nativeNormalMask(5)==0x400);
   assert(w(r,p+0xa0)==0x283c&&w(r,p+0x60)==0x1a00);
   assert(l(r,p+0x1c)==0x00098000&&l(r,p+0x14)==0x00050000);
   sw(r,p+0xa0,0x281c);sw(r,p+0x60,0x1800);
@@ -148,6 +151,11 @@ int main(){
   r[p+0x85]=0;p1=p2=0;
   f.before(r,d,rom.size(),p1,p2,true);assert(w(r,p+0x60)==0x1a00);
   assert(w(r,p+0xa0)==0x2828&&f.lanes[side].spent==(1u|8u));
+  assert(w(r,p+0xf8)==0x0100);
+  f.lanes[side].connected=true;
+  p1=side?0:0x100;p2=side?0x100:0;
+  f.before(r,d,rom.size(),p1,p2,true);
+  assert(w(r,p+0x60)==0x1a02&&w(r,p+0xf8)==0x0200);
  }
  std::puts("Bison native second HK and air cancel regression PASS");
 }

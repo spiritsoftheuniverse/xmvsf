@@ -222,3 +222,29 @@ New rollback state carries the command latch; older saved
 layouts are read without it. Regression additions exercise
 falling ordinary LK, rising directional LK, and buffered
 direction release. Local Windows build/gameplay still required.
+
+## latest(20261206-001219).xmr — ghost MK and horizontal LK
+
+300 CRC-valid frames 5647–5946. At 5780 a native LK (input
+0080) has F8=0100. Actual MK press at 5789/5791 is 0100.
+The direct LK cancel at 5815 (input 00F6: dash chord + LK)
+sets F8=0080 and mode 283C. LK connects at 5820. Inputs are
+zero 5821–5830, yet at 5830 native MK (1A02/2828) starts.
+D0 is zero by 5823. Earlier donor recordings confirm native
+LK F8=0100 (10533/10567), native MK F8=0200 (10587/2873).
+The former host bitFor(i)<<4 incorrectly uses SDL bit
+layout as native F8 layout, so correct kick encoding to
+0100/0200/0400 and keep punch encoding 0010/0020/0040.
+Clear pending attack bits in D0 at explicit normal entry
+while preserving direction. This removes the identified
+mismatch and a possible leftover input path; live ROM
+confirmation is needed to prove the ghost MK is eliminated.
+No change to player input mapping or cancel timing.
+
+Both LK variants now have zero pending horizontal velocity,
+including down+LK. Keep its existing positive Y=0002AE00,
+directional reaction flags/profile and hitstun. Ordinary LK
+keeps upward Y=FFF8CD00. MK/MP, hitbox expansion and other
+moves unchanged. Regression cases updated for the native
+mask, explicit LK and MK, pending buffer, and zero X on
+both facings. Local Windows gameplay verification pending.

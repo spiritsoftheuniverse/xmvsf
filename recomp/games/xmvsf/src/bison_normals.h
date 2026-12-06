@@ -73,12 +73,11 @@ struct AirImpulse {
 // The pending reaction descriptor and extension are native victim
 // parameters, not guessed velocity adjustments. Preserve the
 // original Bison move/hitbox, hitstop, damage and stun accounting.
-inline AirImpulse romImpulse(unsigned action,bool downLK,bool facingRight){
+inline AirImpulse romImpulse(unsigned action,bool downLK,bool /*facingRight*/){
     constexpr uint32_t up=0xfff8cd00u,down=0x0002ae00u;
     switch(action){
         case 0x1a00:
-            if(downLK)return {facingRight?0x0007b200u:0xfff84e00u,
-                down,0x021a,0x0210,0x0e00,0x020e,0,true};
+            if(downLK)return {0,down,0x021a,0x0210,0x0e00,0x020e,0,true};
             return {0,up,0x0200,0x0210,0x0e00,0x050e,0,true};
         case 0x1a02:
             return {0,up,0x0200,0x0220,0x1400,0x0514,0,true};
@@ -158,6 +157,13 @@ inline bool dashActive(const uint8_t* r,unsigned p){
            w(r,p+0x4e)<=24;
 }
 inline unsigned bitFor(int i){return i>=0&&i<6?1u<<unsigned(i):0;}
+// The routed SDL attack bits are contiguous 0x10..0x200,
+// but the guest's native normal-used mask has a gap before LK.
+// Native LK/MK are 0100/0200, not 0080/0100. A wrong F8
+// leaves the native chain recognizer in an inconsistent state.
+constexpr unsigned nativeNormalMask(int i){
+    return i>=0&&i<3?0x10u<<i:i>=3&&i<6?0x100u<<(i-3):0u;
+}
 inline int choose(unsigned mask){
     // Strongest new normal wins, like the native simultaneous-input priority.
     for(int i=5;i>=0;--i)if(mask&bitFor(i))return i;
@@ -198,7 +204,12 @@ inline bool startNormal(uint8_t* r,unsigned p,const uint8_t* rom,unsigned n,int 
     // 6507/6664 retained 8000, while native 3097/3116/6830 and
     // Magneto 1438/1496 enter with 0000. Do not touch victim flags.
     sw(r,p+0x84,0);
-    sw(r,p+0xf8,bitFor(i)<<4);
+    sw(r,p+0xf8,nativeNormalMask(i));
+    // The host has already consumed the actual normal edge. Do not
+    // let native pending buttons from the preceding move trigger a
+    // second attack. Preserve directional bits; fresh routed attacks
+    // still reach the native handler on subsequent frames.
+    sw(r,p+0xd0,w(r,p+0xd0)&0x000fu);
     sw(r,p+0xa0,fromDash?0x283c:0x2828);
     const unsigned kind=i<3?0x0400:0x0402;
     sw(r,p+0xa4,kind);sw(r,p+0xa6,0x0401+unsigned(i%3));
