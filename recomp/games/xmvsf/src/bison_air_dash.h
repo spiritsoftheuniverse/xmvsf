@@ -111,6 +111,10 @@ inline bool begin(uint8_t* r,unsigned p,const uint8_t* rom,unsigned n,unsigned i
     sw(r,p+0x64,0);sw(r,p+0xa8,0);sw(r,p+0xd2,0x0088);
     r[p+0x131]=1; // native airborne dash-used byte, observed 0 -> 1
     r[p+0x132]=1; // donor dash entry marker
+    // A new dash opens a new normal series. Don't carry MK's
+    // native queued input into the dash or its first canceled kick.
+    for(unsigned at=0xcc;at<=0xd0;at+=2)
+        sw(r,p+at,w(r,p+at)&0x000fu);
     return true;
 }
 // Input arbitration is scoped to an eligible Bison jump. A staggered

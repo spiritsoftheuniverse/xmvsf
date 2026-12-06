@@ -29,6 +29,7 @@ int main(){
             sw(r.data(),p,0x0101);r[p+3]=1;sw(r.data(),p+0x52,kBison);
             sw(r.data(),p+8,2);sw(r.data(),p+0x10,300);sw(r.data(),p+0x60,mode==6?0x0200:0x020c);
             r[p+0xa0]=uint8_t(mode);r[p+0x4b]=facing?1:0;sl(r.data(),p+0x68,box);
+            sw(r.data(),p+0xcc,0x0304);sw(r.data(),p+0xce,0x0200);
             const auto initial=r;
             Controller c;
             const unsigned in=dir|0x70,d=dashDirection(dir,facing);
@@ -48,6 +49,7 @@ int main(){
             assert(w(r.data(),p+0x60)==pose(d,facing).action);
             assert(l(r.data(),p+0x34)==pose(d,facing).observedFrameRecord);
             assert(w(r.data(),p+0x4e)==24&&r[p+0x131]==1);
+            assert(w(r.data(),p+0xcc)==4&&w(r.data(),p+0xce)==0);
             assert(l(r.data(),p+0x14)==uint32_t(motion(d).vx));
             assert(l(r.data(),p+0x1c)==uint32_t(motion(d).vy));
             c.restore(p1,p2);assert((side?p2:p1)==in);

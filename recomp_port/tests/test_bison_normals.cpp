@@ -136,9 +136,10 @@ int main(){
   sw(r,p+0xa0,0x3c1c);sw(r,p+0x60,0x360c);sw(r,p+0x4e,12);
   sl(r,p+0x1c,0x00098000);sl(r,p+0x14,0x00050000);
   sw(r,p+0x84,0x8000);sw(r,p+0xf8,0x0200);sw(r,p+0xd0,0x0206);
+  sw(r,p+0xcc,0x0304);sw(r,p+0xce,0x0200);
   assert(startNormal(r,p,d,rom.size(),3,true));
   assert(w(r,p+0x84)==0&&w(r,p+0xf8)==0x0100);
-  assert(w(r,p+0xd0)==6);
+  assert(w(r,p+0xd0)==6&&w(r,p+0xcc)==4&&w(r,p+0xce)==0);
   assert(nativeNormalMask(0)==0x10&&nativeNormalMask(1)==0x20&&nativeNormalMask(2)==0x40);
   assert(nativeNormalMask(3)==0x100&&nativeNormalMask(4)==0x200&&nativeNormalMask(5)==0x400);
   assert(w(r,p+0xa0)==0x283c&&w(r,p+0x60)==0x1a00);
@@ -152,10 +153,25 @@ int main(){
   f.before(r,d,rom.size(),p1,p2,true);assert(w(r,p+0x60)==0x1a00);
   assert(w(r,p+0xa0)==0x2828&&f.lanes[side].spent==(1u|8u));
   assert(w(r,p+0xf8)==0x0100);
+  // 7552: no input, stale MK queue must not reach the native CPU.
+  sw(r,p+0xcc,0x0304);sw(r,p+0xce,0x0200);sw(r,p+0xd0,0);
   f.lanes[side].connected=true;
+  p1=p2=0;
+  f.before(r,d,rom.size(),p1,p2,true);
+  assert(w(r,p+0x60)==0x1a00&&w(r,p+0xce)==0&&w(r,p+0xcc)==4);
+  // A real MK edge before LK contact is queued, not discarded or
+  // passed to the competing native chain recognizer.
+  f.lanes[side].connected=false;
   p1=side?0:0x100;p2=side?0x100:0;
   f.before(r,d,rom.size(),p1,p2,true);
+  assert(w(r,p+0x60)==0x1a00&&f.lanes[side].pending==16);
+  assert((side?p2:p1)==0);
+  f.lanes[side].connected=true;r[p+0x85]=3;
+  p1=p2=0;f.before(r,d,rom.size(),p1,p2,true);
+  assert(w(r,p+0x60)==0x1a00&&f.lanes[side].pending==16);
+  r[p+0x85]=0;f.before(r,d,rom.size(),p1,p2,true);
   assert(w(r,p+0x60)==0x1a02&&w(r,p+0xf8)==0x0200);
+  assert(f.lanes[side].pending==0);
  }
  std::puts("Bison native second HK and air cancel regression PASS");
 }

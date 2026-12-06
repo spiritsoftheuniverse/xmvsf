@@ -248,3 +248,35 @@ keeps upward Y=FFF8CD00. MK/MP, hitbox expansion and other
 moves unchanged. Regression cases updated for the native
 mask, explicit LK and MK, pending buffer, and zero X on
 both facings. Local Windows gameplay verification pending.
+
+## latest(20261206-001909).xmr — native queue ownership
+
+Independently decoded all 295 kind-1 states, frames 7414–7708,
+CRC validated, P1 Bison / P2 Cyclops throughout.
+7507 native LK; 7509 hit; intentional MK edge at 7515 during
+hitstop; 7518 MK begins. At 7542, down dash begins with the
+old native CC=0300 / CE=0200 left by that MK. At 7543 LK
+cancels the dash and correctly sets F8=0100, but CC/CE survive.
+7544 LK connects; 7552 hitstop finishes with routed input=0,
+D0=0000, F8=0100, CC=0304, CE=0200. At 7553 MK starts with
+input=0, F8=0000, CC=CE=0. This strongly implicates the native
+queued input, not F8 or a fresh host MK edge.
+
+Clear native attack history/queue words CC, CE and D0 (preserve
+low direction nibble) at Bison dash entry and explicit normal
+entry. While the existing V4 host dash/SJ-normal handler owns
+normal dispatch, clear these stale queue bits before CPU
+execution; a genuine distinct normal edge is buffered by the
+host, consumed only after contact and hitstop (or from a dash).
+Capture the next normal even before the current hit connects;
+the old code only captured it once the contact latch was set.
+No automatic attack based solely on contact. No changes to
+knockback, hitboxes, timers, V3 or other characters.
+
+This replay contains one successful intentional LK->MK and one
+ghost MK, but no separate confirmed failed MK attempt. The
+early-input fix follows the existing code path, not a measured
+failed press in this particular file. Native queue ownership is
+still a behavioral change needing Windows validation, including
+special cancel interactions. Tests added for the exact stale
+queue and for early, released, hitstop-buffered MK on both sides.

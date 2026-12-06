@@ -164,6 +164,14 @@ inline unsigned bitFor(int i){return i>=0&&i<6?1u<<unsigned(i):0;}
 constexpr unsigned nativeNormalMask(int i){
     return i>=0&&i<3?0x10u<<i:i>=3&&i<6?0x100u<<(i-3):0u;
 }
+// CC/CE contain native accumulated/queued normal input, independently
+// of the current D0 word. latest(001909): CE=0200 survived MK ->
+// dash -> LK all the way to the zero-input ghost MK at 7553.
+// The host owns explicit normal arbitration, not old native edges.
+inline void clearNormalQueue(uint8_t* r,unsigned p){
+    for(unsigned at=0xcc;at<=0xd0;at+=2)
+        sw(r,p+at,w(r,p+at)&0x000fu);
+}
 inline int choose(unsigned mask){
     // Strongest new normal wins, like the native simultaneous-input priority.
     for(int i=5;i>=0;--i)if(mask&bitFor(i))return i;
@@ -209,7 +217,7 @@ inline bool startNormal(uint8_t* r,unsigned p,const uint8_t* rom,unsigned n,int 
     // let native pending buttons from the preceding move trigger a
     // second attack. Preserve directional bits; fresh routed attacks
     // still reach the native handler on subsequent frames.
-    sw(r,p+0xd0,w(r,p+0xd0)&0x000fu);
+    clearNormalQueue(r,p);
     sw(r,p+0xa0,fromDash?0x283c:0x2828);
     const unsigned kind=i<3?0x0400:0x0402;
     sw(r,p+0xa4,kind);sw(r,p+0xa6,0x0401+unsigned(i%3));
@@ -349,13 +357,27 @@ struct Frame {
             a.previous=raw;a.blocked&=raw;
             *inputs[s]=uint16_t(raw&~a.blocked);
             const bool fromDash=dashActive(r,p);
-            const bool chain=sjNormal(r,p)&&a.connected;
+            const bool inSeries=sjNormal(r,p);
+            const bool chain=inSeries&&a.connected;
             // PPP is owned exclusively by the dash recognizer.
             if((raw&0x70)==0x70)continue;
-            if(!fromDash&&!chain)continue;
+            if(!fromDash&&!inSeries)continue;
             const unsigned candidates=fresh&~a.spent;
+            // Record the next distinct normal even if the current
+            // normal has not connected yet. An early MK edge must
+            // survive into LK hitstop, not be discarded at startup.
             if(candidates)a.pending=bitFor(choose(candidates));
-            if(!a.pending||r[p+0x85])continue;
+            // If a real new normal is queued, own its dispatch rather
+            // than also feeding the edge to the native chain buffer.
+            if(a.pending){
+                a.blocked|=raw&(a.pending<<4);
+                *inputs[s]=uint16_t(raw&~a.blocked);
+            }
+            // During host-owned airborne normals/dashes, no stale
+            // native button queue may start a different normal. Keep
+            // directional history and current stick inputs intact.
+            clearNormalQueue(r,p);
+            if(!a.pending||r[p+0x85]||(!fromDash&&!chain))continue;
             const int i=choose(a.pending&~a.spent);
             if(i>=0&&startNormal(r,p,rom,n,i,fromDash)){
                 if(i==3)lk[s].explicitEntry();
